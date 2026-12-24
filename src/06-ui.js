@@ -1,0 +1,173 @@
+/* ===== 홈 · 결과 화면 ===== */
+const UI = {
+  wake: null,
+  show(id) { for (const s of ['home', 'ride', 'summary']) $(s).classList.toggle('hidden', s !== id); window.scrollTo(0, 0); },
+
+  init() {
+    Store.load();
+    try { if (localStorage.getItem('ride.double') === '1') { Store.d.settings.double = true; localStorage.removeItem('ride.double'); } } catch (e) { }
+    R.init($('view'));
+    Sensors.onChange = () => this.renderSensors();
+    Sensors.checkEnv();
+    const S = Store.d.settings;
+    // 입력칸
+    const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); this.renderHome(); }); };
+    bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
+    $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
+    $('btnPower').addEventListener('click', () => { if (!Sensors.bleOk) return; if (Sensors.src === 'sim') Sensors.useSim(false); Sensors.connectPower(); });
+    $('btnHr').addEventListener('click', () => { if (Sensors.bleOk) Sensors.connectHR(); });
+    $('btnSim').addEventListener('click', () => Sensors.useSim(Sensors.src !== 'sim'));
+    $('btnStart').addEventListener('click', () => this.startRide());
+    $('modeTabs').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; S.mode = b.dataset.mode; Store.save(); this.renderHome(); });
+    $('routes').addEventListener('click', e => { const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
+    $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
+    $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
+    $('workouts').addEventListener('click', e => { const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome(); });
+    $('jerseys').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (!b || b.disabled) return; S.jersey = +b.dataset.j; Store.save(); this.renderHome(); });
+    // 주행 중 버튼
+    $('btnMenu').addEventListener('click', () => Game.pause(true));
+    $('btnResume').addEventListener('click', () => Game.pause(false));
+    $('btnEnd').addEventListener('click', () => { $('pause').classList.add('hidden'); Game.finish(false); });
+    $('btnSound').addEventListener('click', () => { S.sound = !S.sound; Store.save(); $('btnSound').textContent = '소리 ' + (S.sound ? '켜짐' : '꺼짐'); });
+    $('btnFull').addEventListener('click', () => this.fullscreen());
+    $('btnRecon').addEventListener('click', () => { if (Sensors.bleOk && !Sensors.pConn) Sensors.connectPower(); });
+    const setSim = v => { Sensors.simTarget = clamp(v, 0, 800); Sensors.simAuto = false; $('simRange').value = Sensors.simTarget; $('simVal').textContent = Math.round(Sensors.simTarget); };
+    $('simRange').addEventListener('input', e => setSim(+e.target.value));
+    $('simDn').addEventListener('click', () => setSim(Sensors.simTarget - 25)); $('simUp').addEventListener('click', () => setSim(Sensors.simTarget + 25));
+    window.addEventListener('keydown', e => { if ($('ride').classList.contains('hidden') || Sensors.src !== 'sim') return; if (e.key === 'ArrowUp') setSim(Sensors.simTarget + 10); if (e.key === 'ArrowDown') setSim(Sensors.simTarget - 10); });
+    window.addEventListener('resize', () => { if (!$('ride').classList.contains('hidden')) { R.resize(); if (Game.ride) Profile.build(Game.ride.rt); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Game.running) this.keepAwake(true); });
+    $('sumBody').addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      if (b.dataset.act === 'home') { this.renderHome(); this.show('home'); }
+      if (b.dataset.act === 'again') this.startRide();
+      if (b.dataset.act === 'tcx') this.exportTcx();
+      if (b.dataset.act === 'ftp') { S.ftp = +b.dataset.v; $('inFtp').value = S.ftp; Store.save(); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
+    });
+    setInterval(() => this.renderLive(), 500);
+    this.renderHome(); this.renderSensors(); this.show('home');
+  },
+
+  // 홈 화면: 파워미터에서 지금 들어오는 값 (가민 숫자와 비교해 연결·두 배 설정을 확인하는 용도)
+  renderLive() {
+    const el = $('sensorLive'), on = Sensors.pConn && Sensors.src === 'ble' && !$('home').classList.contains('hidden');
+    el.classList.toggle('hidden', !on); if (!on) return;
+    if (!Sensors.pkts) { el.innerHTML = '연결은 됐는데 아직 데이터가 안 왔어요. 페달을 돌려 보세요.'; return; }
+    const stale = Date.now() - Sensors.tData > 3000, dbl = Store.d.settings.double;
+    el.innerHTML = '지금 받는 값 <b>' + Math.round(Sensors.power()) + '</b> W · <b>' + Math.round(Sensors.cadence()) + '</b> rpm'
+      + '<small>' + (stale ? '3초 넘게 새 데이터가 없어요. 페달을 돌려 보세요.' : (dbl ? '×2 적용 중 (파워미터가 보낸 값 ' + Math.round(Sensors.raw) + ' W). ' : '') + '가민 530의 파워 숫자와 비슷한지 비교해 보세요.') + '</small>';
+  },
+
+  async keepAwake(on) { try { if (on) { if ('wakeLock' in navigator && !this.wake) { this.wake = await navigator.wakeLock.request('screen'); this.wake.addEventListener('release', () => { this.wake = null; }); } } else if (this.wake) { await this.wake.release(); this.wake = null; } } catch (e) { } },
+  fullscreen() { try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { }); else if (document.exitFullscreen) document.exitFullscreen(); } catch (e) { } },
+
+  startRide() {
+    if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
+    $('startMsg').textContent = '';
+    $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐');
+    this.show('ride'); $('pause').classList.add('hidden');
+    this.keepAwake(true); Sound.soft();
+    Game.start();
+  },
+
+  renderSensors() {
+    const e = $('envMsg'); e.textContent = Sensors.bleMsg; e.classList.toggle('hidden', !Sensors.bleMsg);
+    $('btnPower').disabled = !Sensors.bleOk; $('btnHr').disabled = !Sensors.bleOk;
+    $('btnPower').textContent = Sensors.pConn ? '파워미터 연결 끊기' : '파워미터 연결';
+    $('btnHr').textContent = Sensors.hConn ? '심박계 연결 끊기' : '심박계 연결 (선택)';
+    $('btnSim').textContent = Sensors.src === 'sim' ? '시뮬레이션 끄기' : '시뮬레이션으로 타보기';
+    let st = '';
+    if (Sensors.pConn) st += '<span class="ok">● ' + esc(Sensors.pName) + ' 연결됨' + (Sensors.pBatt != null ? ' · 배터리 ' + Sensors.pBatt + '%' : '') + '</span>';
+    else if (Sensors.retrying) st += '<span class="warn">● 파워미터 다시 연결 중…</span>';
+    if (Sensors.hConn) st += '<span class="ok">● ' + esc(Sensors.hName) + ' 연결됨</span>';
+    if (Sensors.src === 'sim') st += '<span class="warn">● 시뮬레이션 — 실제 페달 값이 아니라 화면의 슬라이더로 파워를 넣어요</span>';
+    if (Sensors.err && !Sensors.pConn) st += '<span class="bad">● ' + esc(Sensors.err) + '</span>';
+    if (!st) st = '<span class="dim">연결된 센서가 없어요. 페달을 몇 바퀴 돌려 깨운 뒤 연결해 주세요.</span>';
+    $('sensorState').innerHTML = st;
+    $('sensorLog').textContent = Sensors.logs.slice(-8).join('\n');
+    $('simCtl').classList.toggle('hidden', Sensors.src !== 'sim');
+    this.renderLive();
+  },
+
+  miniProfile(rt) {
+    const W = 200, H = 46, span = Math.max(14, rt.maxE - rt.minE); let d = 'M0,' + H;
+    for (let i = 0; i <= 100; i++) { const z = Math.min(rt.len - 0.01, i / 100 * rt.len); d += ' L' + (i * 2) + ',' + (H - 4 - (elevAt(rt, z) - rt.minE) / span * (H - 10)).toFixed(1); }
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + ' L' + W + ',' + H + ' Z"/></svg>';
+  },
+
+  renderHome() {
+    const D = Store.d, S = D.settings, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
+    $('lvNum').textContent = 'Lv.' + lv; $('xpFill').style.width = ((D.xp - a) / (b - a) * 100) + '%'; $('xpTxt').textContent = Math.round(D.xp - a) + ' / ' + (b - a) + ' XP';
+    $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
+    const ms = todayMission(), mDone = D.missionDay === dayStr();
+    $('mission').innerHTML = '<span>' + (mDone ? '✅' : '🎯') + '</span><div><small>오늘의 미션 · +100 XP</small><b>' + ms.text + '</b></div>' + (mDone ? '<em>완료</em>' : ''); $('mission').classList.toggle('done', mDone);
+    for (const el of $('modeTabs').children) el.classList.toggle('on', el.dataset.mode === S.mode);
+    $('modeDesc').textContent = { race: '봇 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
+    $('routes').innerHTML = ROUTE_DEFS.map(d => {
+      const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps];
+      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + d.name + '</b><span class="tag">' + d.tag + '</span></div>' + this.miniProfile(rt) +
+        '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + d.desc + '</div>' +
+        '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div></button>';
+    }).join('');
+    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout');
+    for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
+    for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
+    $('workouts').innerHTML = WORKOUTS.map(w => {
+      const tot = w.steps.reduce((x, y) => x + y[0], 0);
+      const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
+      return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + w.name + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small></button>';
+    }).join('');
+    $('jerseys').innerHTML = JERSEYS.map((j, i) => '<button data-j="' + i + '" class="jersey' + (S.jersey === i ? ' on' : '') + '"' + (lv < j.lv ? ' disabled' : '') + ' title="' + j.name + '"><i style="background:' + j.c + '"></i><small>' + (lv < j.lv ? 'Lv.' + j.lv : j.name) + '</small></button>').join('');
+    const rt = ROUTES[S.route], est = S.mode === 'race' ? ' · ' + (rt.len * S.laps / 1000).toFixed(1) + ' km' : S.mode === 'workout' ? ' · ' + (WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]).name : '';
+    $('btnStart').textContent = '라이드 시작 — ' + rt.def.name + est;
+    // 기록
+    const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
+    const wk = D.history.filter(h => h.date >= mon).reduce((x, h) => x + h.dist, 0) / 1000, pct = clamp(wk / S.weeklyGoal * 100, 0, 100);
+    $('weekTxt').textContent = wk.toFixed(1) + ' / ' + S.weeklyGoal + ' km'; $('weekFill').style.width = pct + '%';
+    $('totals').innerHTML = [['라이드', D.totals.rides + '회'], ['누적 거리', (D.totals.dist / 1000).toFixed(1) + ' km'], ['누적 상승', Math.round(D.totals.climb) + ' m'], ['누적 시간', fmtTime(D.totals.time)], ['에너지', Math.round(D.totals.kj) + ' kJ']].map(x => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('');
+    $('bests').innerHTML = [[5, '5초'], [60, '1분'], [300, '5분'], [1200, '20분']].map(x => '<div><small>최고 ' + x[1] + '</small><b>' + (D.best[x[0]] ? D.best[x[0]] + ' W' : '–') + '</b></div>').join('');
+    $('achs').innerHTML = ACHS.map(x => '<div class="ach' + (D.ach[x.id] ? ' got' : '') + '" title="' + x.desc + '"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('');
+    $('achCount').textContent = Object.keys(D.ach).length + ' / ' + ACHS.length;
+    $('history').innerHTML = D.history.length ? D.history.slice(0, 8).map(h => '<div class="hrow"><span>' + h.day.slice(5).replace('-', '/') + '</span><b>' + esc(h.routeName) + '</b><span>' + ({ race: '레이스', free: '자유', workout: '워크아웃' }[h.mode]) + (h.place ? ' ' + h.place + '위' : '') + '</span><span>' + (h.dist / 1000).toFixed(1) + ' km</span><span>' + fmtTime(h.time) + '</span><span>' + h.avgP + ' W</span></div>').join('') : '<div class="dim">아직 기록이 없어요. 첫 라이드를 시작해 보세요.</div>';
+  },
+
+  exportTcx() {
+    const res = this.lastRes; if (!res || !res.track) return;
+    const k = res.track, iso = ms => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z'), n = k.p.length;
+    let x = '<?xml version="1.0" encoding="UTF-8"?>\n<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">\n<Activities><Activity Sport="Biking"><Id>' + iso(k.t0) + '</Id>\n<Lap StartTime="' + iso(k.t0) + '"><TotalTimeSeconds>' + n + '</TotalTimeSeconds><DistanceMeters>' + res.dist.toFixed(1) + '</DistanceMeters><Calories>' + res.kj + '</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>\n<Track>\n';
+    for (let i = 0; i < n; i++) {
+      const v = i ? k.d[i] - k.d[i - 1] : 0;
+      x += '<Trackpoint><Time>' + iso(k.t0 + (i + 1) * 1000) + '</Time><AltitudeMeters>' + (100 + k.e[i]).toFixed(1) + '</AltitudeMeters><DistanceMeters>' + k.d[i] + '</DistanceMeters>' + (k.h[i] ? '<HeartRateBpm><Value>' + k.h[i] + '</Value></HeartRateBpm>' : '') + '<Cadence>' + k.c[i] + '</Cadence><Extensions><ns3:TPX><ns3:Speed>' + v.toFixed(2) + '</ns3:Speed><ns3:Watts>' + k.p[i] + '</ns3:Watts></ns3:TPX></Extensions></Trackpoint>\n';
+    }
+    x += '</Track></Lap><Notes>' + esc(res.routeName) + ' (가상 코스)</Notes></Activity></Activities></TrainingCenterDatabase>\n';
+    try {
+      const d = new Date(k.t0), name = 'indoor-ride-' + dayStr(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.tcx';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([x], { type: 'application/vnd.garmin.tcx+xml' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (e) { }
+  },
+
+  showSummary(res) {
+    this.keepAwake(false); this.lastRes = res;
+    const D = Store.d, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
+    const stat = (k, v, u) => '<div class="s-stat"><small>' + k + '</small><b>' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</div>';
+    let h = '<div class="sum-head"><div class="sum-title">' + (res.mode === 'race' ? (res.completed ? (res.place === 1 ? '🥇 우승!' : res.place <= 3 ? '🏅 ' + res.place + '위 포디움!' : res.place + '위로 완주') : '레이스 중단') : res.mode === 'workout' ? (res.completed ? '🎯 워크아웃 완료' : '워크아웃 중단') : '라이드 완료') + '</div>' +
+      '<div class="sum-sub">' + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + res.woName : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
+    if (!res.saved) h += '<div class="card dim">300 m 미만이라 기록에 남기지 않았어요.</div>';
+    h += '<div class="s-grid">' + stat('시간', fmtTime(res.time)) + stat('거리', (res.dist / 1000).toFixed(2), 'km') + stat('평균 속도', res.time > 0 ? (res.dist / res.time * 3.6).toFixed(1) : '0', 'km/h') + stat('상승', Math.round(res.climb), 'm') +
+      stat('평균 파워', res.avgP, 'W') + stat(res.np ? '표준화 파워(NP)' : '최대 파워', res.np || res.maxP, 'W') + stat('평균 케이던스', res.avgCad || '–', 'rpm') + stat(res.avgHr ? '평균 심박' : '에너지', res.avgHr || res.kj, res.avgHr ? 'bpm' : 'kJ') + '</div>';
+    if (res.saved) {
+      h += '<div class="card xp-card"><div class="xp-top"><b>+' + res.xp + ' XP</b><span>Lv.' + lv + (res.levelUp ? ' <em>레벨 업!</em>' : '') + '</span></div><div class="xpbar big"><i style="width:' + ((D.xp - a) / (b - a) * 100) + '%"></i></div><small class="dim">다음 레벨까지 ' + Math.round(b - D.xp) + ' XP' + (res.levelUp && JERSEYS.some(j => j.lv === res.levelUp) ? ' · 새 저지 「' + JERSEYS.find(j => j.lv === res.levelUp).name + '」 해금!' : '') + '</small></div>';
+    }
+    if (res.mission) h += '<div class="card mission done"><span>✅</span><div><small>오늘의 미션 완료 · +100 XP</small><b>' + res.mission + '</b></div></div>';
+    if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>20분 평균의 95% → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
+    if (res.mode === 'workout' && res.woScore) h += '<div class="card"><h2>워크아웃 정확도</h2><p><b class="hl">' + res.woScore + '%</b> — 목표 파워 ±10% 안에 머문 시간 비율</p></div>';
+    if (res.newAch.length) h += '<div class="card"><h2>새 업적</h2><div class="achs">' + res.newAch.map(x => '<div class="ach got"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('') + '</div></div>';
+    if (res.segs.length) h += '<div class="card"><h2>구간 기록</h2>' + res.segs.map(s => '<div class="hrow"><b>' + (s.type === 'kom' ? '⛰️ ' : '⚡ ') + esc(s.name) + (res.laps > 1 || res.mode !== 'race' ? ' <small>' + s.lap + '랩</small>' : '') + '</b><span>' + fmtT1(s.time) + '</span>' + (s.rank ? '<span class="' + (s.rank <= 3 ? 'warn' : 'dim') + '">' + s.rank + '위/' + s.of + '</span>' : '') + '<span class="' + (s.isPr ? 'ok' : 'dim') + '">' + (s.isPr ? (s.prev == null ? '첫 기록' : 'PR −' + (s.prev - s.time).toFixed(1) + '초') : 'PR +' + (s.time - s.prev).toFixed(1) + '초') + '</span></div>').join('') + '</div>';
+    if (res.table.length) h += '<div class="card"><h2>레이스 결과' + (res.ghostBeat ? ' <small class="ok">· 내 최고 기록 경신!</small>' : '') + '</h2>' + res.table.map((x, i) => '<div class="hrow' + (x.me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b><i class="dotc" style="background:' + x.c + '"></i>' + esc(x.name) + '</b><span>' + (x.t != null ? fmtTime(x.t) : (x.pos / 1000).toFixed(2) + ' km') + '</span></div>').join('') + '</div>';
+    h += '<div class="card"><h2>최고 파워</h2><div class="totals">' + [[5, '5초'], [60, '1분'], [300, '5분'], [1200, '20분']].map(x => '<div><small>' + x[1] + '</small><b>' + (res.best[x[0]] ? res.best[x[0]] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
+    h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
+    $('sumBody').innerHTML = h; this.show('summary');
+    if (res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();
+  }
+};
+window.addEventListener('DOMContentLoaded', () => UI.init());

@@ -1,0 +1,129 @@
+<div id="home" class="screen">
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">인도어 <b>라이드</b></div>
+      <div id="streak" class="chip hidden"></div>
+      <div class="lvl"><span id="lvNum">Lv.1</span><div class="xpbar"><i id="xpFill"></i></div><small id="xpTxt"></small></div>
+    </header>
+
+    <section class="card" id="cardSensor">
+      <h2>센서</h2>
+      <div id="envMsg" class="env hidden"></div>
+      <div class="row">
+        <button id="btnPower" class="btn">파워미터 연결</button>
+        <button id="btnHr" class="btn ghost">심박계 연결 (선택)</button>
+        <button id="btnSim" class="btn ghost">시뮬레이션으로 타보기</button>
+      </div>
+      <div id="sensorState" class="sensor-state"></div>
+      <div id="sensorLive" class="sensor-live hidden"></div>
+      <label class="check"><input type="checkbox" id="optDouble"><span>외발 파워 ×2 <small>가민에 뜨는 숫자의 절반으로 나올 때만 켜세요.</small></span></label>
+      <details><summary>연결 기록</summary><pre id="sensorLog"></pre></details>
+    </section>
+
+    <section class="card">
+      <h2>라이더</h2>
+      <div class="fields">
+        <label>체중<span><input id="inWeight" type="number" inputmode="decimal" min="30" max="150" step="0.5"><i>kg</i></span></label>
+        <label>자전거<span><input id="inBike" type="number" inputmode="decimal" min="5" max="25" step="0.5"><i>kg</i></span></label>
+        <label>FTP<span><input id="inFtp" type="number" inputmode="numeric" min="60" max="500" step="5"><i>W</i></span></label>
+      </div>
+      <p class="hint">FTP는 1시간 버틸 수 있는 파워예요. 모르면 워크아웃의 「FTP 테스트」로 잴 수 있어요. 봇의 실력과 파워 존이 FTP에 맞춰져요.</p>
+      <div id="jerseys" class="jerseys"></div>
+    </section>
+
+    <section class="card">
+      <h2>오늘의 라이드</h2>
+      <div id="mission" class="mission"></div>
+      <div class="tabs" id="modeTabs">
+        <button data-mode="race">레이스</button><button data-mode="free">자유 라이드</button><button data-mode="workout">워크아웃</button>
+      </div>
+      <p class="hint" id="modeDesc"></p>
+      <div id="routes" class="routes"></div>
+      <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
+      <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
+      <div id="workouts" class="workouts"></div>
+    </section>
+
+    <div class="start-bar"><div id="startMsg" class="warn"></div><button id="btnStart" class="btn start">라이드 시작</button></div>
+
+    <section class="card">
+      <h2>이번 주 목표 <small id="weekTxt"></small></h2>
+      <div class="xpbar big"><i id="weekFill"></i></div>
+      <label class="goal">주간 목표<span><input id="inGoal" type="number" inputmode="numeric" min="5" max="1000" step="5"><i>km</i></span></label>
+      <div id="totals" class="totals"></div>
+      <div id="bests" class="totals"></div>
+    </section>
+
+    <section class="card">
+      <h2>업적 <small id="achCount"></small></h2>
+      <div id="achs" class="achs"></div>
+    </section>
+
+    <section class="card">
+      <h2>최근 라이드</h2>
+      <div id="history"></div>
+    </section>
+    <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.</p>
+  </div>
+</div>
+
+<div id="ride" class="screen hidden">
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <div class="h-left">
+      <div class="pbox">
+        <div class="pline"><span id="hPower">0</span><small>W</small></div>
+        <div class="zbar"><i id="hZone"></i></div>
+        <div class="psub"><span id="hWkg">0.0</span> W/kg · <span id="hZoneName">Z1</span></div>
+      </div>
+      <div class="mini">
+        <div><b id="hCad">–</b><small>rpm</small></div>
+        <div id="hrBox" class="hidden"><b id="hHr">–</b><small>bpm</small></div>
+      </div>
+      <div id="hDraft" class="badge hidden">드래프트 중 💨</div>
+    </div>
+
+    <div class="h-top">
+      <div class="pill">
+        <div><b id="hSpeed">0.0</b><small>km/h</small></div>
+        <div><b id="hDist">0.00</b><small>km</small></div>
+        <div><b id="hClimb">0</b><small>m ↑</small></div>
+        <div><b id="hTime">0:00</b><small id="hLap"></small></div>
+      </div>
+      <div id="segPanel" class="seg hidden">
+        <div class="seg-top"><b id="segName"></b><span id="segLeft"></span></div>
+        <div class="seg-mid"><span id="segTime">0:00.0</span><span id="segDelta"></span></div>
+        <div class="bar"><i id="segBar"></i></div>
+      </div>
+      <div id="woPanel" class="wo hidden">
+        <div class="seg-top"><b id="woStep"></b><span id="woLeft"></span></div>
+        <div class="wo-mid"><span>목표 <b id="woTarget">0</b> W</span><span id="woHint"></span></div>
+        <div class="wo-track"><em></em><i id="woMark"></i></div>
+        <div class="seg-top"><small id="woNext"></small></div>
+        <div class="bar thin"><i id="woProg"></i></div>
+      </div>
+      <div id="toast" class="toast hidden"></div>
+    </div>
+
+    <div class="h-right">
+      <div class="btns"><button id="btnFull" aria-label="전체 화면">⛶</button><button id="btnMenu" aria-label="일시정지">Ⅱ</button></div>
+      <div id="riders" class="riders"></div>
+    </div>
+
+    <div class="h-bottom">
+      <div id="simCtl" class="sim hidden"><button id="simDn">−25</button><input id="simRange" type="range" min="0" max="600" step="5"><button id="simUp">+25</button><span>시뮬레이션 <b id="simVal">150</b> W</span></div>
+      <div class="prof"><div id="gradeBox"><b id="hGrade">0.0</b><small>%</small></div><canvas id="profile"></canvas></div>
+    </div>
+  </div>
+  <div id="pause" class="overlay hidden">
+    <div class="sheet">
+      <h2>일시정지</h2>
+      <button id="btnResume" class="btn">계속 타기</button>
+      <button id="btnSound" class="btn ghost">소리 켜짐</button>
+      <button id="btnRecon" class="btn ghost">파워미터 다시 연결</button>
+      <button id="btnEnd" class="btn ghost danger">라이드 끝내기</button>
+    </div>
+  </div>
+</div>
+
+<div id="summary" class="screen hidden"><div class="wrap" id="sumBody"></div></div>

@@ -1,0 +1,310 @@
+/* ===== 라이드 진행 ===== */
+const Game = {
+  ride: null, timeScale: 1, last: 0, hudT: 0, toastQ: [], toastUntil: 0, running: false,
+
+  start() {
+    const s = Store.d.settings, rt = ROUTES[s.route] || ROUTES.river, mode = s.mode, laps = mode === 'race' ? s.laps : 0;
+    const r = this.ride = {
+      rt, mode, laps, total: laps * rt.len, mass: s.weight + s.bike, weight: s.weight, ftp: s.ftp, jersey: JERSEYS[s.jersey] || JERSEYS[0],
+      t: 0, started: false, dist: 0, v: 0, climbed: 0, lap: 1, lapT0: 0, power: 0, cad: 0, hr: 0, acc: 0,
+      sp: [], sc: [], sh: [], sd: [], se: [], kj: 0, t0wall: Date.now(), res: null, bots: [], ghost: null, rec: [], segs: [], segRes: [], newPr: 0, xpBonus: 0,
+      x: 0.4, phase: 0, draft: 0, wo: null, paused: false, done: false, finT: 0, flags: {}, moving: false
+    };
+    r.segs = rt.def.timed.map((d, i) => ({ d, key: rt.id + ':' + i, on: false, next: d.start, t0: 0, splits: [], ann: false, pr: null }));
+    if (mode === 'race') {
+      const diff = DIFFS[s.difficulty] || DIFFS[1], lanes = [-0.45, -0.05, 0.3, 0.65];
+      r.bots = BOTS.map((b, i) => ({ name: b.name, f: b.f + diff.d + (Math.random() - 0.5) * 0.05, c: b.c, pos: 4 + (i % 4) * 2.6 + Math.floor(i / 4) * 1.3, x: lanes[i % 4], v: 0, p: 0, phase: i * 1.7, ph: i * 2.1, fin: null, ahead: true }));
+      const gh = Store.d.ghosts[rt.id + ':' + laps]; if (gh && gh.d && gh.d.length > 3) r.ghost = gh;
+    }
+    if (mode === 'free') {       // 자유 라이드: 곁에서 같이 달리는 동행 라이더
+      r.bots = [BOTS[1], BOTS[3], BOTS[5]].map((b, i) => ({ name: b.name, f: b.f, c: b.c, pos: 5 + i * 3, x: [-0.4, 0.05, 0.6][i], v: 0, p: 0, phase: i * 1.7, ph: i * 2.1, fin: null, ahead: true, buddy: true }));
+    }
+    for (const b of r.bots) b.seg = r.segs.map(s => ({ next: s.d.start, t0: -1 }));
+    if (mode === 'workout') { const def = WORKOUTS.find(w => w.id === s.workout) || WORKOUTS[0]; r.wo = { def, i: 0, ts: 0, ok: 0, work: 0, tsum: 0, tn: 0, done: false, total: def.steps.reduce((a, x) => a + x[0], 0), el: 0 }; }
+    R.setRoute(rt); R.resize(); Profile.build(rt);
+    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0;
+    this.toast('페달을 밟으면 출발해요');
+    HUD.setup(r);
+    if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); this.frame(ts); }; requestAnimationFrame(this._loop); }
+  },
+
+  toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
+
+  frame(ts) {
+    const r = this.ride; if (!r || !this.running) return;
+    const dtReal = this.last ? Math.min(0.1, (ts - this.last) / 1000) : 0.016; this.last = ts;
+    let dt = 0;
+    if (r.done && r.res) { r.dist += r.v * dtReal; r.v *= (1 - 0.35 * dtReal); r.phase += 3 * dtReal; for (const b of r.bots) { b.pos += b.v * dtReal; b.phase += 8 * dtReal; } }
+    if (!r.paused && !r.done) {
+      dt = dtReal * this.timeScale; const steps = Math.max(1, Math.ceil(dt / 0.1)), h = dt / steps;
+      for (let k = 0; k < steps && !r.done; k++) this.step(h);
+    }
+    const riders = [{ z: r.dist, x: r.x, phase: r.phase, color: r.jersey.c, effort: clamp(r.power / r.ftp, 0.2, 1.6) }];
+    for (const b of r.bots) { if (b.fin != null && b.pos > r.total + 80) continue; riders.push({ z: b.pos, x: b.x, phase: b.phase, color: b.c, helmet: '#22262c', name: b.name, sub: (b.p / r.weight).toFixed(1) + ' W/kg', effort: 0.6 }); }
+    const gp = this.ghostPos(r.t); if (gp != null && r.started) riders.push({ z: gp, x: -0.25, phase: r.t * 9, color: '#9fd0ff', ghost: true, alpha: 0.5, name: '내 최고 기록' });
+    const t0 = performance.now();
+    R.frame({ camZ: r.dist - CAM_BACK, playerX: r.x, grade: gradeAt(r.rt, r.dist), curve: curveAt(r.rt, r.dist), speed: r.v, dt, now: ts / 1000, riders });
+    R.ms = R.ms * 0.95 + (performance.now() - t0) * 0.05;
+    if (R.ms > 20 && R.draw > 170) { R.draw -= 2; }           // 느린 기기에서는 시야를 조금 줄임
+    if (ts - this.hudT > 160) { this.hudT = ts; HUD.update(r, ts); }
+  },
+
+  ghostPos(t) {
+    const g = this.ride.ghost; if (!g) return null;
+    const u = t / 2, j = Math.floor(u); if (j >= g.d.length) return null;
+    const a = j === 0 ? 0 : g.d[j - 1], b = g.d[j]; return lerp(a, b, u - j);
+  },
+
+  step(h) {
+    const r = this.ride, rt = r.rt, grade = gradeAt(rt, r.dist), lapPos = r.dist % rt.len;
+    const inSprint = r.segs.some(s => s.on && s.d.type === 'sprint');
+    const woStep = r.wo && !r.wo.done ? r.wo.def.steps[r.wo.i] : null;
+    Sensors.update(h, { grade, sprint: inSprint, ftp: r.ftp, woTarget: woStep ? woStep[1] * r.ftp : 0 });
+    r.power = Sensors.power(); r.cad = Sensors.cadence(); r.hr = Sensors.hr();
+    r.phase += r.cad / 60 * 6.283 * h;
+
+    if (!r.started) {
+      if (r.power > 10) { r.started = true; Sound.start(); this.toast(r.mode === 'race' ? '출발! 봇들과 레이스 시작' : '출발!', 'go'); }
+      else return;
+    }
+    // 드래프트
+    let dr = 0, near = null, ng = 99;
+    for (const b of r.bots) { const gap = b.pos - r.dist; if (gap > 0.8 && gap < 9) dr = Math.max(dr, 1 - (gap - 0.8) / 8.2); if (Math.abs(gap) < Math.abs(ng)) { ng = gap; near = b; } }
+    r.draft += (dr - r.draft) * Math.min(1, h * 2);
+    let tx = 0.4; if (near) { if (ng > 2.2 && ng < 10) tx = near.x; else if (Math.abs(ng) <= 2.2) tx = near.x + (near.x > 0.1 ? -0.5 : 0.5); }
+    r.x += (tx - r.x) * Math.min(1, h * 1.5);
+
+    // 내 속도
+    const e0 = elevAt(rt, r.dist);
+    r.v = stepSpeed(r.v, r.power, grade, r.mass, CDA * (1 - 0.27 * r.draft), h);
+    r.dist += r.v * h;
+    const de = elevAt(rt, r.dist) - e0; if (de > 0 && de < 5) r.climbed += de;
+    r.moving = r.v > 0.3 || r.power > 10;
+    if (!r.moving && r.mode !== 'race') return;      // 자유/워크아웃은 멈추면 시간도 멈춤
+    r.t += h; r.kj += r.power * h / 1000;
+
+    // 봇
+    for (const b of r.bots) {
+      const g = gradeAt(rt, b.pos), lp = b.pos % rt.len;
+      let P = b.f * r.ftp * (1 + 0.10 * Math.tanh(g * 25)) * (1 + 0.04 * Math.sin(r.t / 13 + b.ph));
+      for (const s of r.segs) if (s.d.type === 'sprint' && lp >= s.d.start && lp < s.d.start + s.d.len) P *= 1.22;
+      if (r.total - b.pos < 300 && b.pos < r.total) P *= 1.18;
+      if (b.fin != null) P = b.f * r.ftp * 0.45;
+      if (b.buddy) { const gap = b.pos - r.dist; P *= gap > 40 ? 0.7 : gap < -40 ? 1.45 : 1; }
+      for (let k = 0; k < r.segs.length; k++) {      // 봇의 구간 기록 (구간 순위용)
+        const sg = b.seg[k], d = r.segs[k].d;
+        if (sg.t0 < 0) { if (b.pos >= sg.next) sg.t0 = r.t; }
+        else if (b.pos >= sg.next + d.len) { (r.segs[k].board || (r.segs[k].board = [])).push(r.t - sg.t0); sg.t0 = -1; sg.next += rt.len; }
+      }
+      b.p = P; b.v = stepSpeed(b.v, P, g, r.mass, CDA, h); b.pos += b.v * h; b.phase += (78 + b.f * 14) / 60 * 6.283 * h;
+      if (b.fin == null && r.total && b.pos >= r.total) b.fin = r.t - (b.pos - r.total) / Math.max(1, b.v);
+      const ahead = b.pos > r.dist;
+      if (ahead !== b.ahead) {
+        b.ahead = ahead;
+        if (r.t > 15 && b.fin == null && !b.buddy) { if (ahead) { this.toast(b.name + '에게 추월당했어요'); Sound.soft(); } else { this.toast('🚴 ' + b.name + ' 추월!', 'good'); Sound.tick(); } }
+      }
+    }
+
+    // 구간 기록
+    for (const s of r.segs) {
+      const d = s.d;
+      if (!s.on) {
+        if (!s.ann && r.dist >= s.next - 200 && r.dist < s.next) { s.ann = true; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '200 m 앞 ' + d.name); Sound.soft(); }
+        if (r.dist >= s.next) { s.on = true; s.t0 = r.t - (r.dist - s.next) / Math.max(1, r.v); s.splits = []; s.pr = Store.d.prs[s.key] || null; this.toast(d.name + ' 시작!' + (s.pr ? ' (PR ' + fmtT1(s.pr.time) + ')' : ''), 'go'); Sound.start(); }
+      } else {
+        const prog = (r.dist - s.next) / d.len;
+        while (s.splits.length < 9 && prog >= (s.splits.length + 1) / 10) s.splits.push(+(r.t - s.t0).toFixed(1));
+        if (prog >= 1) {
+          const time = r.t - (r.dist - s.next - d.len) / Math.max(1, r.v) - s.t0, prev = s.pr ? s.pr.time : null, isPr = prev == null || time < prev;
+          if (isPr) { Store.d.prs[s.key] = { time: +time.toFixed(2), splits: s.splits.slice(), date: dayStr() }; r.newPr++; r.xpBonus += 40; Sound.good(); this.toast('🏆 ' + (prev == null ? '첫 기록 ' : 'PR 갱신! ') + fmtT1(time) + (prev != null ? ' (−' + (prev - time).toFixed(1) + '초)' : ''), 'good'); }
+          else { r.xpBonus += 15; this.toast(d.name + ' ' + fmtT1(time) + ' (PR +' + (time - prev).toFixed(1) + '초)'); Sound.tick(); }
+          let rank = 0, of = 0; if (r.mode === 'race') { of = r.bots.length + 1; rank = 1 + (s.board || []).filter(x => x < time).length; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '구간 ' + rank + '위 / ' + of + '명', rank <= 3 ? 'good' : ''); if (rank === 1) r.xpBonus += 30; }
+          r.segRes.push({ key: s.key, name: d.name, type: d.type, time, prev, isPr, lap: r.lap, rank, of });
+          s.on = false; s.ann = false; s.next += rt.len;
+        }
+      }
+    }
+
+    // 랩 · 결승
+    const lapNow = Math.floor(r.dist / rt.len) + 1;
+    if (lapNow > r.lap) { const lt = r.t - r.lapT0; r.lapT0 = r.t; if (!r.laps || lapNow <= r.laps) { this.toast((lapNow - 1) + '랩 완료 · ' + fmtTime(lt)); Sound.tick(); } r.lap = lapNow; }
+    if (r.total) {
+      const left = r.total - r.dist;
+      if (!r.flags.half && r.dist >= r.total / 2) { r.flags.half = true; this.toast('절반 지났어요! 💪'); }
+      if (!r.flags.last && left <= 1000 && r.total > 2500) { r.flags.last = true; this.toast('마지막 1 km!', 'go'); Sound.soft(); }
+      if (!r.flags.s300 && left <= 300 && left > 0) { r.flags.s300 = true; this.toast('결승까지 300 m — 전력 질주!', 'go'); Sound.start(); }
+      if (left <= 0) { r.finT = r.t - (-left) / Math.max(1, r.v); this.finish(true); return; }
+    }
+
+    // 1초마다 기록
+    r.acc += h;
+    while (r.acc >= 1) {
+      r.acc -= 1; r.sp.push(Math.round(r.power)); r.sc.push(Math.round(r.cad)); r.sh.push(r.hr); r.sd.push(+r.dist.toFixed(1)); r.se.push(+elevAt(rt, r.dist).toFixed(1));
+      if (r.sp.length % 2 === 0) r.rec.push(Math.round(r.dist));
+      if (r.wo && !r.wo.done) this.woTick();
+    }
+  },
+
+  woTick() {
+    const r = this.ride, w = r.wo, st = w.def.steps[w.i], target = st[1] * r.ftp;
+    w.ts++; w.el++;
+    if (st[1] >= 0.75) { w.work++; if (w.def.ftpTest ? r.power >= target * 0.85 : Math.abs(r.power - target) <= target * 0.1) w.ok++; }
+    if (w.def.ftpTest && st[1] >= 1) { w.tsum += r.power; w.tn++; }
+    const left = st[0] - w.ts;
+    if (left > 0 && left <= 3) Sound.tick();
+    if (left <= 0) {
+      w.i++; w.ts = 0;
+      if (w.i >= w.def.steps.length) { w.done = true; Sound.good(); this.finish(true); return; }
+      const nx = w.def.steps[w.i]; Sound.go(); this.toast(nx[2] + ' · ' + Math.round(nx[1] * r.ftp) + ' W · ' + fmtTime(nx[0]), 'go');
+    }
+  },
+
+  pause(on) { const r = this.ride; if (!r || r.done) return; r.paused = on; $('pause').classList.toggle('hidden', !on); $('btnRecon').classList.toggle('hidden', Sensors.src === 'sim' || Sensors.pConn); },
+
+  /* --- 종료 · 정산 --- */
+  finish(completed) {
+    const r = this.ride; if (!r || r.done) return; r.done = true;
+    const S = Store.d, n = r.sp.length, sum = a => a.reduce((x, y) => x + y, 0);
+    const time = completed && r.mode === 'race' ? r.finT : r.t;
+    const cadOn = r.sc.filter(x => x > 0), hrOn = r.sh.filter(x => x > 0);
+    const best = {}; for (const d of [5, 60, 300, 1200]) { if (n < d) { best[d] = 0; continue; } let s = 0, m = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= d) s -= r.sp[i - d]; if (i >= d - 1) m = Math.max(m, s / d); } best[d] = Math.round(m); }
+    let np = 0; if (n >= 60) { let s = 0, q = 0, c = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= 30) s -= r.sp[i - 30]; if (i >= 29) { q += Math.pow(s / 30, 4); c++; } } np = Math.round(Math.pow(q / c, 0.25)); }
+    const res = { date: Date.now(), day: dayStr(), route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
+      avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
+      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim' };
+    if (r.mode === 'race') {
+      const tb = r.bots.map(b => ({ name: b.name, c: b.c, t: b.fin != null ? b.fin : (completed ? r.t + (r.total - b.pos) / Math.max(2, b.v) : null), pos: b.pos }));
+      tb.push({ name: '나', me: true, c: r.jersey.c, t: completed ? time : null, pos: r.dist });
+      tb.sort((a, b) => (a.t != null && b.t != null) ? a.t - b.t : b.pos - a.pos);
+      res.table = tb; res.field = tb.length; res.place = tb.findIndex(x => x.me) + 1;
+    }
+    if (r.wo) { res.woScore = r.wo.work ? Math.round(r.wo.ok / r.wo.work * 100) : 0; if (r.wo.def.ftpTest && r.wo.tn >= 1100) res.newFtp = Math.round(r.wo.tsum / r.wo.tn * 0.95); }
+
+    if (r.dist >= 300) {
+      res.saved = true;
+      let xp = r.dist / 1000 * 30 + r.climbed * 1.0 + r.xpBonus;
+      if (r.mode === 'race' && completed) xp += 80 + ([0, 60, 40, 20][res.place] || 0);
+      if (r.wo && r.wo.done) xp += 100;
+      const ms = todayMission(); let mOk = false; try { mOk = ms.test(res); } catch (e) { }
+      if (S.missionDay !== dayStr() && mOk) { S.missionDay = dayStr(); res.mission = ms.text; xp += 100; }
+      res.xp = Math.round(xp);
+      const lv0 = levelFor(S.xp); S.xp += res.xp; const lv1 = levelFor(S.xp); if (lv1 > lv0) res.levelUp = lv1;
+      S.totals.dist += r.dist; S.totals.climb += r.climbed; S.totals.time += r.t; S.totals.rides++; S.totals.kj += r.kj;
+      const today = dayStr(), y = new Date(); y.setDate(y.getDate() - 1);
+      if (S.lastDay !== today) { S.streak = S.lastDay === dayStr(y) ? S.streak + 1 : 1; S.lastDay = today; }
+      if (r.dist >= r.rt.len) S.routesDone[r.rt.id] = 1;
+      for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
+      if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
+      for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+    }
+    Store.save();
+    res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se };
+    r.res = res;
+    const show = () => { if (this.ride === r) { this.running = false; UI.showSummary(res); } };
+    if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); Sound.good(); setTimeout(show, 2600); } else show();
+  }
+};
+
+/* ===== 고도 프로필 띠 ===== */
+const Profile = {
+  base: null, w: 0, h: 0, rt: null,
+  build(rt) {
+    this.rt = rt; const c = $('profile'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); this.w = c.width; this.h = c.height;
+    const b = this.base = document.createElement('canvas'); b.width = this.w; b.height = this.h;
+    const g = b.getContext('2d'), span = Math.max(12, rt.maxE - rt.minE), pad = 6 * dpr;
+    this.yAt = e => this.h - pad - (e - rt.minE) / span * (this.h - pad * 2.2);
+    const path = (from, to) => { g.beginPath(); g.moveTo(from / rt.len * this.w, this.h); for (let x = Math.floor(from / rt.len * this.w); x <= Math.ceil(to / rt.len * this.w); x++) g.lineTo(x, this.yAt(elevAt(rt, clamp(x / this.w * rt.len, 0, rt.len - 0.01)))); g.lineTo(to / rt.len * this.w, this.h); g.closePath(); };
+    g.fillStyle = 'rgba(255,255,255,.22)'; path(0, rt.len); g.fill();
+    for (const t of rt.def.timed) { g.fillStyle = t.type === 'kom' ? 'rgba(229,72,77,.75)' : 'rgba(34,176,125,.8)'; path(t.start, t.start + t.len); g.fill(); }
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5 * dpr; g.beginPath();
+    for (let x = 0; x <= this.w; x++) { const y = this.yAt(elevAt(rt, clamp(x / this.w * rt.len, 0, rt.len - 0.01))); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    this.dpr = dpr;
+  },
+  draw(r, ghostPos) {
+    if (!this.base) { this.build(r.rt); if (!this.base) return; }
+    const c = $('profile'), g = c.getContext('2d'), rt = this.rt, d = this.dpr;
+    g.clearRect(0, 0, this.w, this.h); g.drawImage(this.base, 0, 0);
+    const dot = (pos, col, rad, ring) => { const z = ((pos % rt.len) + rt.len) % rt.len, x = z / rt.len * this.w, y = this.yAt(elevAt(rt, z)); g.beginPath(); g.arc(x, y, rad * d, 0, 6.3); if (ring) { g.strokeStyle = col; g.lineWidth = 1.5 * d; g.stroke(); } else { g.fillStyle = col; g.fill(); } return x; };
+    for (const b of r.bots) if (b.fin == null) dot(b.pos, b.c, 2.6);
+    if (ghostPos != null) dot(ghostPos, '#9fd0ff', 3.5, true);
+    const x = dot(r.dist, r.jersey.c, 5.5); g.strokeStyle = '#fff'; g.lineWidth = 1.5 * d; g.beginPath(); g.arc(x, this.yAt(elevAt(rt, r.dist)), 5.5 * d, 0, 6.3); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 0.5 * d, 0, d, this.h);
+  }
+};
+
+/* ===== 주행 화면 계기판 ===== */
+const HUD = {
+  setup(r) {
+    $('riders').classList.toggle('hidden', r.mode !== 'race'); $('riders').innerHTML = '';
+    $('woPanel').classList.toggle('hidden', !r.wo);
+    $('segPanel').classList.add('hidden'); $('toast').classList.add('hidden'); $('hDraft').classList.add('hidden');
+    $('simCtl').classList.toggle('hidden', Sensors.src !== 'sim');
+    $('hrBox').classList.toggle('hidden', !Sensors.hConn);
+    $('simRange').value = Sensors.simTarget; $('simVal').textContent = Math.round(Sensors.simTarget);
+  },
+  update(r, ts) {
+    const p = Math.round(r.power), z = zoneOf(p, r.ftp), Z = ZONES[z];
+    $('hPower').textContent = p; $('hPower').style.color = Z.c;
+    $('hZone').style.width = clamp(p / (r.ftp * 1.5) * 100, 0, 100) + '%'; $('hZone').style.background = Z.c;
+    $('hWkg').textContent = (p / r.weight).toFixed(1); $('hZoneName').textContent = Z.name;
+    $('hCad').textContent = r.cad ? Math.round(r.cad) : '–'; $('hHr').textContent = r.hr || '–';
+    $('hSpeed').textContent = (r.v * 3.6).toFixed(1); $('hDist').textContent = (r.dist / 1000).toFixed(2);
+    $('hClimb').textContent = Math.round(r.climbed); $('hTime').textContent = fmtTime(r.t);
+    $('hLap').textContent = r.laps > 1 ? Math.min(r.lap, r.laps) + '/' + r.laps + '랩' : (r.laps === 1 ? '남은 ' + Math.max(0, (r.total - r.dist) / 1000).toFixed(1) + ' km' : r.lap + '랩');
+    const gr = gradeAt(r.rt, r.dist) * 100, gb = $('gradeBox');
+    $('hGrade').textContent = Math.abs(gr) < 0.05 ? '0.0' : (gr > 0 ? '+' : '') + gr.toFixed(1);
+    gb.style.background = gr >= 8 ? '#c0262d' : gr >= 5 ? '#d9661f' : gr >= 2 ? '#b98a12' : gr <= -2 ? '#1f6fb5' : 'rgba(10,14,19,.72)';
+    $('hDraft').classList.toggle('hidden', r.draft < 0.25);
+    if (Sensors.src === 'sim') $('simVal').textContent = Math.round(Sensors.simTarget);
+
+    // 구간
+    const s = r.segs.find(x => x.on), sp = $('segPanel');
+    sp.classList.toggle('hidden', !s);
+    if (s) {
+      const el = r.t - s.t0, prog = clamp((r.dist - s.next) / s.d.len, 0, 1);
+      $('segName').textContent = (s.d.type === 'kom' ? '⛰️ ' : '⚡ ') + s.d.name; $('segTime').textContent = fmtT1(el); $('segBar').style.width = (prog * 100) + '%';
+      let dl = s.pr ? 'PR ' + fmtT1(s.pr.time) : '첫 도전'; const k = s.splits.length;
+      if (s.pr && k > 0 && s.pr.splits && s.pr.splits[k - 1] != null) { const d = s.splits[k - 1] - s.pr.splits[k - 1]; dl = 'PR 대비 ' + (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(1) + '초'; $('segDelta').style.color = d <= 0 ? '#3ddc84' : '#ff8a8a'; } else $('segDelta').style.color = '';
+      $('segDelta').textContent = dl; $('segLeft').textContent = Math.round((1 - prog) * s.d.len) + ' m';
+    }
+    // 워크아웃
+    if (r.wo) {
+      const w = r.wo, st = w.def.steps[Math.min(w.i, w.def.steps.length - 1)], tg = Math.round(st[1] * r.ftp), nx = w.def.steps[w.i + 1];
+      $('woStep').textContent = st[2]; $('woTarget').textContent = tg; $('woLeft').textContent = fmtTime(st[0] - w.ts);
+      $('woNext').textContent = nx ? '다음: ' + nx[2] + ' ' + Math.round(nx[1] * r.ftp) + ' W' : '마지막 단계';
+      const diff = p - tg, ok = Math.abs(diff) <= tg * 0.1;
+      $('woMark').style.left = clamp(50 + diff / tg * 100, 2, 98) + '%'; $('woMark').style.background = ok ? '#3ddc84' : diff < 0 ? '#4aa3ff' : '#ff8a8a';
+      $('woHint').textContent = ok ? '좋아요, 유지!' : diff < 0 ? '조금 더 세게 ▲' : '조금 살살 ▼';
+      $('woProg').style.width = (w.el / w.total * 100) + '%';
+    }
+    // 순위표
+    if (r.mode === 'race') {
+      const list = r.bots.map(b => ({ name: b.name, c: b.c, pos: b.pos, wkg: (b.p / r.weight).toFixed(1), fin: b.fin != null }));
+      list.push({ name: '나', me: true, c: r.jersey.c, pos: r.dist, wkg: (r.power / r.weight).toFixed(1) });
+      list.sort((a, b) => b.pos - a.pos);
+      const mi = list.findIndex(x => x.me), from = clamp(mi - 2, 0, Math.max(0, list.length - 5));
+      let h = '<div class="rk-h">' + (mi + 1) + ' <small>/ ' + list.length + '위</small></div>';
+      for (let i = from; i < Math.min(list.length, from + 5); i++) {
+        const x = list[i], gap = (x.pos - r.dist) / Math.max(4, r.v);
+        h += '<div class="rk' + (x.me ? ' me' : '') + '"><i style="background:' + x.c + '"></i><span class="n">' + (i + 1) + '. ' + esc(x.name) + '</span><span class="g">' + (x.me ? x.wkg + ' W/kg' : x.fin ? '완주' : (gap >= 0 ? '앞 ' : '뒤 ') + (Math.abs(gap) >= 60 ? fmtTime(Math.abs(gap)) : Math.abs(gap).toFixed(0) + '초')) + '</span></div>';
+      }
+      const gp = Game.ghostPos(r.t);
+      if (gp != null) { const gap = (gp - r.dist) / Math.max(4, r.v); h += '<div class="rk gh"><i style="background:#9fd0ff"></i><span class="n">내 최고 기록</span><span class="g">' + (gap >= 0 ? '앞 ' : '뒤 ') + Math.abs(gap).toFixed(0) + '초</span></div>'; }
+      $('riders').innerHTML = h;
+    }
+    Profile.draw(r, r.started ? Game.ghostPos(r.t) : null);
+    // 알림
+    const t = $('toast');
+    if (r.done && !Game.toastQ.length) { /* 완주 알림 유지 */ } else if (ts > Game.toastUntil) {
+      const nx = Game.toastQ.shift();
+      if (nx) { t.textContent = nx.msg; t.className = 'toast ' + (nx.kind || ''); Game.toastUntil = ts + 2600; }
+      else if (Sensors.src === 'ble' && !Sensors.pConn) { t.textContent = '파워미터 연결이 끊겼어요 — 다시 연결 중… (안 되면 Ⅱ 메뉴에서 다시 연결)'; t.className = 'toast'; }
+      else if (!r.started) { t.textContent = '페달을 밟으면 출발해요'; t.className = 'toast'; }
+      else if (!r.moving && r.mode !== 'race') { t.textContent = '일시정지 — 페달을 밟으면 계속돼요'; t.className = 'toast'; }
+      else t.classList.add('hidden');
+    }
+  }
+};
