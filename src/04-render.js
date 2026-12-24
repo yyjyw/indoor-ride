@@ -1,21 +1,22 @@
 /* ===== 입체 도로 화면 ===== */
 const ROAD_W = 3.4, DRAW_MAX = 320, CAM_H = 2.5, CAM_BACK = 6.2, DEPTH = 1.235;
+const T_IN = 1.3, T_OUT = 13;   // 길옆 지형: 길 폭의 1.3배 지점부터 13배 지점까지 기울어진다 (그 바깥은 같은 높이)
 
 const THEMES = {
   river: {
-    sky: ['#3f93df', '#bfe4f8'], haze: '#cfe7f3', grass: ['#63b356', '#5aa94e'], road: ['#5b6068', '#565b63'], line: '#f3f3ee', center: '#f2c230',
+    sky: ['#3f93df', '#bfe4f8'], haze: '#cfe7f3', grass: ['#63b356', '#5aa94e'], road: ['#5b6068', '#565b63'], shoulder: ['#8f9a7a', '#8a9575'], line: '#f3f3ee', center: '#f2c230',
     water: ['#3f8fc8', '#4697cf'], far: '#8fb0cb', near: '#4c8f63', sun: [0.76, 0.25, '#fff7d6'], cloud: '#ffffff', city: true
   },
   hills: {
-    sky: ['#e8743f', '#ffdca3'], haze: '#ffdcb0', grass: ['#93a84c', '#8a9f45'], road: ['#5d5952', '#58544e'], line: '#f5efe2', center: '#f2c230',
+    sky: ['#e8743f', '#ffdca3'], haze: '#ffdcb0', grass: ['#93a84c', '#8a9f45'], road: ['#5d5952', '#58544e'], shoulder: ['#a8996b', '#a29365'], line: '#f5efe2', center: '#f2c230',
     far: '#a4627c', near: '#6c7a3c', sun: [0.3, 0.72, '#fff1c4'], cloud: '#ffd9c2'
   },
   alpine: {
-    sky: ['#2a66b8', '#b3d7f3'], haze: '#d7e7f3', grass: ['#5c9a58', '#559252'], road: ['#676b72', '#62666d'], line: '#f6f6f6', center: '#f2c230',
+    sky: ['#2a66b8', '#b3d7f3'], haze: '#d7e7f3', grass: ['#5c9a58', '#559252'], road: ['#676b72', '#62666d'], shoulder: ['#8d9388', '#878d82'], line: '#f6f6f6', center: '#f2c230',
     far: '#8ea4c2', near: '#476a5a', sun: [0.2, 0.2, '#ffffff'], cloud: '#ffffff', snow: true
   },
   night: {
-    sky: ['#070b1f', '#2a2f63'], haze: '#23284f', grass: ['#18242c', '#15202a'], road: ['#3b3e47', '#373a43'], line: '#e6e6e6', center: '#f2c230',
+    sky: ['#070b1f', '#2a2f63'], haze: '#23284f', grass: ['#18242c', '#15202a'], road: ['#3b3e47', '#373a43'], shoulder: ['#2a2d36', '#272a33'], line: '#e6e6e6', center: '#f2c230',
     far: '#151a3a', near: '#0f1430', sun: [0.72, 0.62, '#f3f1e4'], cloud: '#3b4170', city: true, night: true
   }
 };
@@ -101,6 +102,10 @@ const R = {
       sx[n] = W / 2 + sc * (x - camX); sy[n] = Math.round(hy - sc * (rt.elev[i] - camY)); sw[n] = sc * ROAD_W; zc[n] = z; xw[n] = x;
       x += dx; dx += rt.curve[i] * SEG * SEG;
     }
+    {  // 카메라 바로 앞에서 잘리는 줄은 0.7 m 지점으로 보간한다 (맨 아래 차선이 비뚤어지지 않게)
+      const k = zc[1] < 0.7 ? 1 : 0;
+      if (zc[k] < 0.7) { const t = clamp((0.7 - zc[k]) / SEG, 0, 1), sc = f / 0.7, i = (base + k) % N; sx[k] = W / 2 + sc * (lerp(xw[k], xw[k + 1], t) - camX); sy[k] = Math.round(hy - sc * (lerp(rt.elev[i], rt.elev[i + 1], t) - camY)); }
+    }
     // 하늘
     const farY = clamp(sy[draw], hy - H * 0.13, hy); this.bgY = this.bgY == null ? farY : this.bgY + (farY - this.bgY) * 0.08;
     const by = Math.round(this.bgY);
@@ -136,45 +141,69 @@ const R = {
     }
     tagged.sort((a, b) => a.rel - b.rel); for (let k = 0; k < Math.min(3, tagged.length); k++) tagged[k].tag = true;
 
-    // 먼 곳부터 가까운 곳 순서로 그리기
-    const lineMax = Math.min(draw, 170);
-    for (let n = draw - 1; n >= 0; n--) {
-      if (zc[n + 1] < 0.7) break;
-      const i = (base + n) % N, y1 = sy[n], y2 = sy[n + 1], x1 = sx[n], x2 = sx[n + 1], w1 = sw[n], w2 = sw[n + 1];
-      const q = Math.min(15, Math.round(15 * Math.pow(n / draw, 2.4))), band = ((i / 3) | 0) & 1;
-      const top = Math.min(y1, y2), ht = Math.abs(y1 - y2);
-      if (top < H && ht >= 1) {
-        g.fillStyle = this.fog(rt.gcol[i], q); g.fillRect(0, top, W, ht);
-        if (th.water) { g.fillStyle = this.fog(th.water[band], q); quad(g, x1 + w1 * 1.55, y1, x1 + w1 * 9, y1, x2 + w2 * 9, y2, x2 + w2 * 1.55, y2); }
-        g.fillStyle = this.fog(th.road[band], q); quad(g, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2);
-        if (n < lineMax) {
-          g.fillStyle = this.fog(th.line, q);
-          quad(g, x1 - w1 * 0.95, y1, x1 - w1 * 0.90, y1, x2 - w2 * 0.90, y2, x2 - w2 * 0.95, y2);
-          quad(g, x1 + w1 * 0.90, y1, x1 + w1 * 0.95, y1, x2 + w2 * 0.95, y2, x2 + w2 * 0.90, y2);
-          if (band) { g.fillStyle = this.fog(th.center, q); quad(g, x1 - w1 * 0.022, y1, x1 + w1 * 0.022, y1, x2 + w2 * 0.022, y2, x2 - w2 * 0.022, y2); }
+    // 먼 곳부터 가까운 곳 순서로 그리기 (지형 → 도로 → 길가 사물 → 라이더)
+    const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN;
+    let fb = draw;                                   // 아직 지형을 그리지 않은 가장 먼 줄
+    for (let nb = draw - 1; nb >= 0; nb--) {
+      if (nb >= 48 && nb % 4) continue;              // 먼 곳은 4칸씩 묶어 지형을 그린다
+      if (zc[nb + 1] < 0.7) break;
+      // 길옆 지형 (왼쪽·오른쪽)
+      {
+        const i1 = (base + nb) % N, i2 = (base + fb) % N, q = Math.min(15, Math.round(15 * Math.pow(nb / draw, 2.4)));
+        const xa = sx[nb], ya = sy[nb], wa = sw[nb], xb = sx[fb], yb = sy[fb], wb = sw[fb];
+        if (Math.min(ya, yb) < H || slL[i1] > 0 || slR[i1] > 0) {
+          for (let s = -1; s <= 1; s += 2) {
+            const ha = (s < 0 ? slL[i1] : slR[i1]) * TW, hb = (s < 0 ? slL[i2] : slR[i2]) * TW;
+            const cax = xa + s * T_OUT * wa, cay = ya - wa * ha, cbx = xb + s * T_OUT * wb, cby = yb - wb * hb;
+            g.fillStyle = this.fog((s < 0 ? rt.gcolL : rt.gcolR)[i1], q);
+            g.beginPath(); g.moveTo(xa + s * wa, ya); g.lineTo(xa + s * T_IN * wa, ya); g.lineTo(cax, cay);
+            g.lineTo(s > 0 ? Math.max(W, cax) : Math.min(0, cax), cay); g.lineTo(s > 0 ? Math.max(W, cbx) : Math.min(0, cbx), cby);
+            g.lineTo(cbx, cby); g.lineTo(xb + s * T_IN * wb, yb); g.lineTo(xb + s * wb, yb); g.fill();
+          }
         }
       }
-      // 길가 사물
-      const sp = rt.spr[i];
-      if (sp && zc[n] > 1.5) {
-        const sc = f / zc[n], fade = n > draw - 45 ? (draw - n) / 45 : 1;
-        if (fade < 1) g.globalAlpha = fade;
-        for (let k = 0; k < sp.length; k++) {
-          const s = sp[k], im = getSprite(s.k), hpx = s.h * sc; if (hpx < 2.5) continue;
-          const wpx = hpx * im.aspect, cx = x1 + s.o * w1;
-          if (cx + wpx < 0 || cx - wpx > W) continue;
-          g.drawImage(im.img, cx - wpx / 2, y1 - hpx, wpx, hpx);
+      for (let n = fb - 1; n >= nb; n--) {
+        const i = (base + n) % N, y1 = sy[n], y2 = sy[n + 1], x1 = sx[n], x2 = sx[n + 1], w1 = sw[n], w2 = sw[n + 1];
+        const q = Math.min(15, Math.round(15 * Math.pow(n / draw, 2.4))), band = ((i / 3) | 0) & 1;
+        const top = Math.min(y1, y2), ht = Math.abs(y1 - y2);
+        if (top < H && ht >= 1) {
+          if (th.water) { g.fillStyle = this.fog(th.water[band], q); quad(g, x1 + w1 * 1.55, y1, x1 + w1 * 9, y1, x2 + w2 * 9, y2, x2 + w2 * 1.55, y2); }
+          if (n < lineMax) { g.fillStyle = this.fog(th.shoulder[band], q); quad(g, x1 - w1 * 1.13, y1, x1 + w1 * 1.13, y1, x2 + w2 * 1.13, y2, x2 - w2 * 1.13, y2); }
+          g.fillStyle = this.fog(th.road[band], q); quad(g, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2);
+          if (n < lineMax) {
+            g.fillStyle = this.fog(th.line, q);
+            quad(g, x1 - w1 * 0.95, y1, x1 - w1 * 0.90, y1, x2 - w2 * 0.90, y2, x2 - w2 * 0.95, y2);
+            quad(g, x1 + w1 * 0.90, y1, x1 + w1 * 0.95, y1, x2 + w2 * 0.95, y2, x2 + w2 * 0.90, y2);
+            if (band) { g.fillStyle = this.fog(th.center, q); quad(g, x1 - w1 * 0.022, y1, x1 + w1 * 0.022, y1, x2 + w2 * 0.022, y2, x2 - w2 * 0.022, y2); }
+          }
         }
-        if (fade < 1) g.globalAlpha = 1;
-      }
-      const dl = this.dyn[n];
-      if (dl.length) {
-        if (dl.length > 1) dl.sort((a, b) => b.rel - a.rel);
-        for (const d of dl) {
-          drawRider(g, d.px, d.py, d.sc, d.r);
-          if (d.tag) this.tag(d.px, d.py - 1.95 * d.sc, d.r, d.sc);
+        // 길가 사물
+        const sp = rt.spr[i];
+        if (sp && zc[n] > 1.5) {
+          const sc = f / zc[n], fade = n > draw - 45 ? (draw - n) / 45 : 1;
+          for (let k = 0; k < sp.length; k++) {
+            const s = sp[k], im = getSprite(s.k), hpx = s.h * sc; if (hpx < 2.5) continue;
+            const wpx = hpx * im.aspect, cx = x1 + s.o * w1;
+            if (cx + wpx < 0 || cx - wpx > W) continue;
+            const ao = Math.abs(s.o), yb = y1 - w1 * (s.o < 0 ? slL[i] : slR[i]) * clamp(ao - T_IN, 0, TW);   // 비탈 위에 세운다
+            let al = fade; if (s.arch) al *= clamp((zc[n] - 3.5) / 9, 0, 1);                                  // 아치는 바로 앞에서 흐려져 시야를 가리지 않는다
+            if (al <= 0.02) continue;
+            if (al < 1) g.globalAlpha = al;
+            if (s.sh && hpx > 16) { g.fillStyle = 'rgba(0,0,0,.17)'; g.beginPath(); g.ellipse(cx + wpx * 0.1, yb, wpx * 0.42, Math.max(1.5, hpx * 0.03), 0, 0, 6.3); g.fill(); }
+            g.drawImage(im.img, cx - wpx / 2, yb - hpx, wpx, hpx);
+            if (al < 1) g.globalAlpha = 1;
+          }
+        }
+        const dl = this.dyn[n];
+        if (dl.length) {
+          if (dl.length > 1) dl.sort((a, b) => b.rel - a.rel);
+          for (const d of dl) {
+            drawRider(g, d.px, d.py, d.sc, d.r);
+            if (d.tag) this.tag(d.px, d.py - 1.95 * d.sc, d.r, d.sc);
+          }
         }
       }
+      fb = nb;
     }
     this.wind(v, hy);
   },
@@ -205,43 +234,68 @@ const R = {
 function quad(g, x1, y1, x2, y2, x3, y3, x4, y4) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.lineTo(x4, y4); g.fill(); }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); }
 
-/* --- 라이더(뒷모습) : 단위 m, y는 위쪽 --- */
+/* --- 라이더(뒷모습) : 단위 m, y는 위쪽 ---
+   r.lean  굽잇길에서 기울이는 각도(rad, +면 오른쪽)   r.stand  0~1, 안장에서 일어선 정도(댄싱) */
 function drawRider(g, x, y, s, r) {
-  const ph = r.phase || 0, a = r.alpha || 1, col = r.color || '#ff8a1f';
-  const sway = Math.sin(ph) * 0.012 * (r.effort || 0.5);
+  const ph = r.phase || 0, a = r.alpha || 1, col = r.color || '#ff8a1f', gh = !!r.ghost, st = r.stand || 0, sn = Math.sin(ph);
+  const skin = gh ? col : '#e2ad86', skinD = gh ? col : '#c58f69', bib = gh ? col : '#17191d', frame = gh ? col : '#22262c';
+  const sway = sn * (0.012 * (r.effort || 0.5) + 0.055 * st), rise = 0.085 * st;
   g.save(); g.translate(x, y); g.scale(s, -s); if (a < 1) g.globalAlpha = a;
   // 그림자
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 0.42, 0.07, 0, 0, 6.3); g.fill();
-  // 뒷바퀴
-  g.fillStyle = '#15171a'; rr(g, -0.03, 0, 0.06, 0.70, 0.03); g.fill();
-  g.fillStyle = '#3a3f46'; g.fillRect(-0.012, 0.08, 0.024, 0.54);
-  // 핸들바 · 안장
-  g.fillStyle = '#1b1d21'; g.fillRect(-0.22, 1.0, 0.44, 0.035);
-  // 다리
-  const fl = 0.36 + 0.17 * Math.sin(ph), fr = 0.36 - 0.17 * Math.sin(ph);
+  if (!gh) { g.fillStyle = 'rgba(0,0,0,.30)'; g.beginPath(); g.ellipse(0.07, 0, 0.47, 0.075, 0, 0, 6.3); g.fill(); }
+  g.rotate(-(r.lean || 0) + sn * 0.045 * st);          // 자전거 전체가 기운다 (댄싱 때는 좌우로 흔들림)
+  // 뒷바퀴 · 구동계
+  g.fillStyle = gh ? col : '#0f1114'; rr(g, -0.034, 0, 0.068, 0.70, 0.034); g.fill();
+  if (!gh) {
+    g.fillStyle = '#4d545d'; g.fillRect(-0.012, 0.07, 0.024, 0.56); g.fillStyle = '#c3c9d1'; g.fillRect(-0.004, 0.09, 0.008, 0.52);
+    g.fillStyle = '#9aa1ab'; g.fillRect(0.03, 0.30, 0.034, 0.09); g.fillStyle = '#2a2d33'; g.fillRect(0.044, 0.19, 0.02, 0.12);   // 스프라켓 · 뒷변속기
+  }
+  g.strokeStyle = frame; g.lineWidth = 0.022; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-0.052, 0.35); g.lineTo(-0.018, 0.92); g.moveTo(0.052, 0.35); g.lineTo(0.018, 0.92); g.stroke();       // 시트 스테이
+  g.fillStyle = frame; g.fillRect(-0.215, 1.0, 0.43, 0.032);                                                                       // 핸들바
+  // 다리 (발은 위아래로, 무릎은 따라서)
+  const hipY = 0.97 + rise;
   const leg = (sx, fy) => {
-    const kn = fy + 0.36;
-    g.fillStyle = r.ghost ? col : '#e7b58f'; rr(g, sx - 0.05, fy + 0.03, 0.10, kn - fy, 0.045); g.fill();      // 종아리
-    g.fillStyle = r.ghost ? col : '#16181c'; quad(g, sx - 0.065, kn - 0.04, sx + 0.065, kn - 0.04, sx * 0.9 + 0.085, 0.98, sx * 0.9 - 0.085, 0.98); // 허벅지(빕)
-    g.fillStyle = r.ghost ? col : '#f2f2f2'; rr(g, sx - 0.055, fy - 0.035, 0.11, 0.085, 0.03); g.fill();        // 신발
+    const kn = fy + 0.37;
+    g.fillStyle = skin; rr(g, sx - 0.052, fy + 0.03, 0.104, kn - fy, 0.048); g.fill();                                             // 종아리
+    if (!gh) { g.fillStyle = skinD; rr(g, sx - 0.052 + (sx > 0 ? 0.062 : 0), fy + 0.06, 0.042, kn - fy - 0.08, 0.02); g.fill(); } // 종아리 음영
+    g.fillStyle = bib; quad(g, sx - 0.068, kn - 0.05, sx + 0.068, kn - 0.05, sx * 0.9 + 0.09, hipY + 0.01, sx * 0.9 - 0.09, hipY + 0.01);  // 허벅지(빕)
+    if (!gh) { g.fillStyle = '#f4f4f4'; g.fillRect(sx - 0.05, fy + 0.035, 0.1, 0.055); }                                           // 양말
+    g.fillStyle = gh ? col : '#e9e9e9'; rr(g, sx - 0.058, fy - 0.04, 0.116, 0.085, 0.03); g.fill();                                // 신발
+    if (!gh) { g.fillStyle = '#1a1c20'; g.fillRect(sx - 0.058, fy - 0.045, 0.116, 0.018); }                                        // 페달
   };
-  leg(-0.115, fl); leg(0.115, fr);
-  g.translate(sway, 0);
+  leg(-0.118, 0.36 + 0.17 * sn); leg(0.118, 0.36 - 0.17 * sn);
+  if (!gh) { g.fillStyle = '#0c0d10'; rr(g, -0.06, 0.9, 0.12, 0.05, 0.02); g.fill(); g.fillStyle = '#ff3b3b'; g.fillRect(-0.02, 0.86, 0.04, 0.035); }  // 안장 · 후미등
+  g.translate(sway, rise);
   // 엉덩이
-  g.fillStyle = r.ghost ? col : '#16181c'; rr(g, -0.185, 0.86, 0.37, 0.22, 0.09); g.fill();
+  g.fillStyle = bib; rr(g, -0.188, 0.86, 0.376, 0.225, 0.09); g.fill();
   // 팔
-  g.fillStyle = r.ghost ? col : '#e7b58f';
-  quad(g, -0.235, 1.30, -0.17, 1.32, -0.185, 1.02, -0.245, 1.02); quad(g, 0.235, 1.30, 0.17, 1.32, 0.185, 1.02, 0.245, 1.02);
+  g.fillStyle = skin;
+  quad(g, -0.238, 1.30, -0.172, 1.32, -0.188, 1.02, -0.248, 1.02); quad(g, 0.238, 1.30, 0.172, 1.32, 0.188, 1.02, 0.248, 1.02);
+  if (!gh) { g.fillStyle = '#17191d'; g.fillRect(-0.25, 1.0, 0.066, 0.05); g.fillRect(0.184, 1.0, 0.066, 0.05); }                  // 장갑
   // 상체(저지)
-  g.fillStyle = col; g.beginPath(); g.moveTo(-0.17, 1.0); g.lineTo(0.17, 1.0); g.lineTo(0.225, 1.33); g.quadraticCurveTo(0, 1.47, -0.225, 1.33); g.closePath(); g.fill();
-  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(-0.1, 1.04, 0.2, 0.05);        // 뒷주머니
-  g.fillStyle = 'rgba(0,0,0,.18)'; quad(g, 0, 1.0, 0.17, 1.0, 0.225, 1.33, 0.02, 1.42);
+  const torso = () => { g.beginPath(); g.moveTo(-0.172, 1.0); g.lineTo(0.172, 1.0); g.lineTo(0.228, 1.33); g.quadraticCurveTo(0, 1.475, -0.228, 1.33); g.closePath(); };
+  g.fillStyle = col; torso(); g.fill();
+  if (!gh) {
+    g.save(); torso(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-0.25, 1.0, 0.13, 0.5);                    // 빛 받는 쪽
+    g.fillStyle = 'rgba(0,0,0,.20)'; g.fillRect(0.04, 1.0, 0.25, 0.5);                           // 그늘
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-0.25, 1.0, 0.5, 0.035);                         // 밑단
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(-0.25, 1.215, 0.5, 0.032);                 // 가슴띠
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-0.105, 1.05, 0.21, 0.012); g.fillRect(-0.036, 1.05, 0.008, 0.07); g.fillRect(0.028, 1.05, 0.008, 0.07);  // 뒷주머니
+    g.restore();
+  }
   // 소매
-  g.fillStyle = col; quad(g, -0.25, 1.31, -0.16, 1.36, -0.165, 1.2, -0.245, 1.18); quad(g, 0.25, 1.31, 0.16, 1.36, 0.165, 1.2, 0.245, 1.18);
+  g.fillStyle = col; quad(g, -0.253, 1.31, -0.16, 1.36, -0.165, 1.2, -0.248, 1.18); quad(g, 0.253, 1.31, 0.16, 1.36, 0.165, 1.2, 0.248, 1.18);
+  if (!gh) { g.fillStyle = 'rgba(0,0,0,.20)'; quad(g, 0.253, 1.31, 0.16, 1.36, 0.165, 1.2, 0.248, 1.18); }
   // 머리 · 헬멧
-  g.fillStyle = r.ghost ? col : '#e7b58f'; g.fillRect(-0.04, 1.38, 0.08, 0.08);
-  g.fillStyle = r.ghost ? col : (r.helmet || '#f4f4f4'); g.beginPath(); g.ellipse(0, 1.53, 0.108, 0.115, 0, 0, 6.3); g.fill();
-  if (!r.ghost) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-0.085, 1.47, 0.17, 0.02); g.fillRect(-0.016, 1.5, 0.032, 0.13); }
+  g.fillStyle = skin; g.fillRect(-0.042, 1.38, 0.084, 0.085);
+  g.fillStyle = gh ? col : (r.helmet || '#f4f4f4'); g.beginPath(); g.ellipse(0, 1.535, 0.11, 0.118, 0, 0, 6.3); g.fill();
+  if (!gh) {
+    g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(-0.088, 1.468, 0.176, 0.02);
+    for (const vx of [-0.05, 0, 0.05]) { g.beginPath(); g.ellipse(vx, 1.56, 0.012, 0.055 - Math.abs(vx) * 0.3, 0, 0, 6.3); g.fill(); }  // 통풍구
+    g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(-0.05, 1.59, 0.035, 0.03, -0.5, 0, 6.3); g.fill();
+  }
   g.restore();
 }
 
@@ -307,7 +361,8 @@ function getSprite(key) {
 /* --- 코스에 풍경 배치 --- */
 function buildScenery(rt) {
   const r = rng(hashStr(rt.id) + 7), n = rt.n, th = rt.def.theme, T = THEMES[th], spr = new Array(n), gcol = new Array(n);
-  const add = (i, k, o, h) => { (spr[i] || (spr[i] = [])).push({ k, o, h }); };
+  const SH = /^(tree|pine|bush|rock)/;
+  const add = (i, k, o, h) => { (spr[i] || (spr[i] = [])).push({ k, o, h, sh: SH.test(k), arch: k.startsWith('arch') }); };
   const span = Math.max(1, rt.maxE - rt.minE);
   for (let i = 0; i < n; i++) {
     const band = ((i / 3) | 0) & 1, e = (rt.elev[i] - rt.minE) / span;
@@ -358,5 +413,21 @@ function buildScenery(rt) {
   add(0, 'arch:finish', 0, AH);
   for (const t of rt.def.timed) { add(at(t.start), 'arch:' + t.type, 0, AH); add(at(t.start + t.len), 'arch:end', 0, AH); }
   for (let km = 1; km * 1000 < rt.len - 100; km++) add(at(km * 1000), 'sign:' + km + ' km', -1.32, 2.6);
-  rt.spr = spr; rt.gcol = gcol;
+  // 길옆 지형의 기울기 (바깥으로 1 m 갈 때 오르내리는 높이). 산악은 굽이 안쪽이 산비탈, 바깥쪽이 낭떠러지.
+  const sl = new Float32Array(n), sr = new Float32Array(n), p1 = r() * 6.283, p2 = r() * 6.283, p3 = r() * 6.283, p4 = r() * 6.283;
+  for (let i = 0; i < n; i++) {
+    const u = i / n * 6.283;
+    if (th === 'alpine') {
+      const k = clamp(Math.abs(rt.grade[i]) / 0.035, 0.12, 1), outer = rt.curve[i] >= 0 ? -1 : 1, wob = 1 + 0.25 * Math.sin(u * 23 + p1);
+      sl[i] = (outer < 0 ? -0.42 : 0.78) * k * wob; sr[i] = (outer > 0 ? -0.42 : 0.78) * k * wob;
+    } else if (th === 'hills') {
+      sl[i] = 0.07 + 0.17 * Math.sin(u * 3 + p1) + 0.10 * Math.sin(u * 8 + p2); sr[i] = 0.07 + 0.17 * Math.sin(u * 4 + p3) + 0.10 * Math.sin(u * 9 + p4);
+    } else if (th === 'river') { sl[i] = 0.07 + 0.05 * Math.sin(u * 5 + p1); sr[i] = 0; }
+  }
+  const smooth = (a, win) => { for (let p = 0; p < 2; p++) { const b = new Float32Array(n); let sum = 0; for (let k = -win; k <= win; k++) sum += a[(k + n) % n]; for (let k = 0; k < n; k++) { b[k] = sum / (2 * win + 1); sum += a[(k + win + 1) % n] - a[(k - win + n) % n]; } a.set(b); } };
+  smooth(sl, 22); smooth(sr, 22);
+  const tint = (c, sl) => sl > 0.02 ? mixToHex(c, '#10241a', Math.min(0.30, sl * 0.42)) : sl < -0.02 ? mixToHex(c, T.haze, Math.min(0.22, -sl * 0.5)) : c;
+  const gcolL = new Array(n), gcolR = new Array(n), q8 = x => Math.round(x * 12) / 12;
+  for (let i = 0; i < n; i++) { gcolL[i] = tint(gcol[i], q8(sl[i])); gcolR[i] = tint(gcol[i], q8(sr[i])); }
+  rt.spr = spr; rt.gcol = gcol; rt.sl = sl; rt.sr = sr; rt.gcolL = gcolL; rt.gcolR = gcolR;
 }

@@ -68,6 +68,10 @@ const ZONES = [
 ];
 function zoneOf(p, ftp) { const r = p / Math.max(1, ftp); for (let i = 0; i < ZONES.length; i++) if (r <= ZONES[i].max) return i; return 6; }
 
+/* --- 오르막 코치 (구형 로라용): 경사 3% 이상이면 기어를 무겁게 해서 맞출 목표 회전수. 0이면 안내 없음 --- */
+const COACH_BAND = 7;
+function coachCadence(gradePct) { return gradePct >= 3 ? Math.round(clamp(82 - (gradePct - 3) * 2.6, 62, 82)) : 0; }
+
 /* --- 워크아웃: [초, FTP 비율, 이름] --- */
 const rep = (n, arr) => { const out = []; for (let i = 0; i < n; i++) out.push(...arr); return out; };
 const WORKOUTS = [
@@ -100,7 +104,8 @@ const MISSIONS = [
   { id: 'top5', text: '레이스 5위 안에 들기', test: r => r.mode === 'race' && r.completed && r.place <= 5 },
   { id: 'cad85', text: '10분 이상, 평균 케이던스 85 rpm 넘기기', test: r => r.time >= 600 && r.avgCad >= 85 },
   { id: 'z2', text: '15분 이상, 평균 파워를 FTP의 65% 위로', test: r => r.time >= 900 && r.avgP >= r.ftp * 0.65 },
-  { id: 'wo', text: '워크아웃 하나 끝까지 하기', test: r => r.mode === 'workout' && r.completed }
+  { id: 'wo', text: '워크아웃 하나 끝까지 하기', test: r => r.mode === 'workout' && r.completed },
+  { id: 'form', text: '오르막 폼 70% 이상 (오르막 2분 이상)', test: r => r.coachN >= 120 && r.coach >= 70 }
 ];
 function todayMission() { return MISSIONS[hashStr(dayStr()) % MISSIONS.length]; }
 
@@ -121,5 +126,6 @@ const ACHS = [
   { id: 'streak3', icon: '📅', name: '3일 연속', desc: '3일 연속 라이드', test: s => s.streak >= 3 },
   { id: 'streak7', icon: '🗓️', name: '7일 연속', desc: '7일 연속 라이드', test: s => s.streak >= 7 },
   { id: 'all', icon: '🧭', name: '코스 수집가', desc: '모든 코스 완주', test: s => ROUTE_DEFS.every(d => s.routesDone[d.id]) },
-  { id: 'wo', icon: '🎯', name: '모범생', desc: '워크아웃 정확도 85% 이상', test: (s, r) => r.mode === 'workout' && r.woScore >= 85 }
+  { id: 'wo', icon: '🎯', name: '모범생', desc: '워크아웃 정확도 85% 이상', test: (s, r) => r.mode === 'workout' && r.woScore >= 85 },
+  { id: 'form', icon: '🦵', name: '오르막 장인', desc: '오르막 3분 이상, 오르막 폼 80% 이상', test: (s, r) => r.coachN >= 180 && r.coach >= 80 }
 ];

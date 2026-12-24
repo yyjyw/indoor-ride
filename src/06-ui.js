@@ -14,6 +14,7 @@ const UI = {
     const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); this.renderHome(); }); };
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
+    $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('btnPower').addEventListener('click', () => { if (!Sensors.bleOk) return; if (Sensors.src === 'sim') Sensors.useSim(false); Sensors.connectPower(); });
     $('btnHr').addEventListener('click', () => { if (Sensors.bleOk) Sensors.connectHR(); });
     $('btnSim').addEventListener('click', () => Sensors.useSim(Sensors.src !== 'sim'));
@@ -109,7 +110,7 @@ const UI = {
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + d.desc + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div></button>';
     }).join('');
-    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout');
+    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
     $('workouts').innerHTML = WORKOUTS.map(w => {
@@ -146,6 +147,33 @@ const UI = {
     } catch (e) { }
   },
 
+  // 결과 화면 그래프: 시간에 따른 파워(존 색)와 고도
+  drawAnalysis(res) {
+    const c = $('anChart'), k = res.track; if (!c || !k) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = c.width = Math.round(c.clientWidth * dpr), H = c.height = Math.round(c.clientHeight * dpr); if (!W || !H) return;
+    const g = c.getContext('2d'), n = k.p.length, padL = 36 * dpr, padB = 18 * dpr, padT = 8 * dpr, pw = W - padL - 6 * dpr, ph = H - padB - padT;
+    const sm = new Float32Array(n); let acc = 0; for (let i = 0; i < n; i++) { acc += k.p[i]; if (i >= 5) acc -= k.p[i - 5]; sm[i] = acc / Math.min(i + 1, 5); }     // 5초 평균
+    let pMax = res.ftp * 1.25; for (let i = 0; i < n; i++) if (sm[i] > pMax) pMax = sm[i]; pMax = Math.ceil(pMax / 50) * 50;
+    let e0 = Infinity, e1 = -Infinity; for (let i = 0; i < n; i++) { if (k.e[i] < e0) e0 = k.e[i]; if (k.e[i] > e1) e1 = k.e[i]; } const es = Math.max(10, e1 - e0);
+    const X = i => padL + i / Math.max(1, n - 1) * pw, Y = p => padT + ph - p / pMax * ph;
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(padL, padT + ph);                                   // 고도
+    for (let i = 0; i < n; i++) g.lineTo(X(i), padT + ph - (0.08 + (k.e[i] - e0) / es * 0.5) * ph);
+    g.lineTo(padL + pw, padT + ph); g.fill();
+    for (let x = 0; x < pw; x++) {                                                                                      // 파워 막대
+      const a = Math.floor(x / pw * n), b = Math.max(a + 1, Math.floor((x + 1) / pw * n)); let s = 0; for (let i = a; i < b && i < n; i++) s += sm[i]; const p = s / (Math.min(b, n) - a || 1);
+      g.fillStyle = ZONES[zoneOf(p, res.ftp)].c; g.globalAlpha = 0.9; g.fillRect(padL + x, Y(p), 1.2, padT + ph - Y(p));
+    }
+    g.globalAlpha = 1; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5 * dpr; g.beginPath();                    // 고도 선 (막대 위에 다시)
+    for (let i = 0; i < n; i++) { const y = padT + ph - (0.08 + (k.e[i] - e0) / es * 0.5) * ph; i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke();
+    g.font = (10.5 * dpr) + 'px system-ui, sans-serif'; g.fillStyle = '#8b9aad'; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = dpr;
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let p = 0; p <= pMax; p += pMax > 400 ? 200 : 100) { g.beginPath(); g.moveTo(padL, Y(p)); g.lineTo(padL + pw, Y(p)); g.stroke(); g.fillText(p, padL - 5 * dpr, Y(p)); }
+    g.setLineDash([5 * dpr, 4 * dpr]); g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(padL, Y(res.ftp)); g.lineTo(padL + pw, Y(res.ftp)); g.stroke(); g.setLineDash([]);
+    g.textAlign = 'center'; g.textBaseline = 'top'; const step = [60, 120, 300, 600, 900, 1800, 3600].find(s => n / s <= 7) || 3600;
+    for (let t = 0; t <= n; t += step) g.fillText(fmtTime(t), clamp(X(t), padL + 12 * dpr, W - 16 * dpr), padT + ph + 4 * dpr);
+  },
+
   showSummary(res) {
     this.keepAwake(false); this.lastRes = res;
     const D = Store.d, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
@@ -161,13 +189,22 @@ const UI = {
     if (res.mission) h += '<div class="card mission done"><span>✅</span><div><small>오늘의 미션 완료 · +100 XP</small><b>' + res.mission + '</b></div></div>';
     if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>20분 평균의 95% → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
     if (res.mode === 'workout' && res.woScore) h += '<div class="card"><h2>워크아웃 정확도</h2><p><b class="hl">' + res.woScore + '%</b> — 목표 파워 ±10% 안에 머문 시간 비율</p></div>';
+    if (res.coachN >= 30) h += '<div class="card"><h2>오르막 폼</h2><p><b class="hl">' + res.coach + '%</b> — 오르막 ' + fmtTime(res.coachN) + ' 가운데 목표 회전수(무거운 기어)를 지킨 시간 비율</p></div>';
+    const k = res.track, nS = k ? k.p.length : 0;
+    if (nS >= 30) {
+      const zt = ZONES.map(() => 0); for (let i = 0; i < nS; i++) zt[zoneOf(k.p[i], res.ftp)]++;
+      h += '<div class="card"><h2>라이드 분석</h2><canvas id="anChart" class="an-chart"></canvas><div class="an-legend"><span><i style="background:#ffd23f"></i>파워 (색 = 파워 존)</span><span><i style="background:#fff;height:2px;vertical-align:3px"></i>고도</span><span>┄ FTP ' + res.ftp + ' W</span></div>' +
+        ZONES.map((z, i) => zt[i] ? '<div class="zrow"><b style="color:' + z.c + '">' + z.name + '</b><div class="zb"><i style="width:' + (zt[i] / nS * 100).toFixed(1) + '%;background:' + z.c + '"></i></div><span>' + fmtTime(zt[i]) + ' · ' + Math.round(zt[i] / nS * 100) + '%</span></div>' : '').join('') + '</div>';
+    }
     if (res.newAch.length) h += '<div class="card"><h2>새 업적</h2><div class="achs">' + res.newAch.map(x => '<div class="ach got"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('') + '</div></div>';
     if (res.segs.length) h += '<div class="card"><h2>구간 기록</h2>' + res.segs.map(s => '<div class="hrow"><b>' + (s.type === 'kom' ? '⛰️ ' : '⚡ ') + esc(s.name) + (res.laps > 1 || res.mode !== 'race' ? ' <small>' + s.lap + '랩</small>' : '') + '</b><span>' + fmtT1(s.time) + '</span>' + (s.rank ? '<span class="' + (s.rank <= 3 ? 'warn' : 'dim') + '">' + s.rank + '위/' + s.of + '</span>' : '') + '<span class="' + (s.isPr ? 'ok' : 'dim') + '">' + (s.isPr ? (s.prev == null ? '첫 기록' : 'PR −' + (s.prev - s.time).toFixed(1) + '초') : 'PR +' + (s.time - s.prev).toFixed(1) + '초') + '</span></div>').join('') + '</div>';
     if (res.table.length) h += '<div class="card"><h2>레이스 결과' + (res.ghostBeat ? ' <small class="ok">· 내 최고 기록 경신!</small>' : '') + '</h2>' + res.table.map((x, i) => '<div class="hrow' + (x.me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b><i class="dotc" style="background:' + x.c + '"></i>' + esc(x.name) + '</b><span>' + (x.t != null ? fmtTime(x.t) : (x.pos / 1000).toFixed(2) + ' km') + '</span></div>').join('') + '</div>';
     h += '<div class="card"><h2>최고 파워</h2><div class="totals">' + [[5, '5초'], [60, '1분'], [300, '5분'], [1200, '20분']].map(x => '<div><small>' + x[1] + '</small><b>' + (res.best[x[0]] ? res.best[x[0]] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
     h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
-    $('sumBody').innerHTML = h; this.show('summary');
+    $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res);
     if (res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();
   }
 };
 window.addEventListener('DOMContentLoaded', () => UI.init());
+// 홈 화면에 설치해 앱처럼 쓰고, 인터넷이 없어도 열리게 한다 (https 주소에서만 동작)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });

@@ -107,7 +107,9 @@ const Sensors = {
     const noise = 0.035 * Math.sin(this.simT * 1.3) + 0.03 * Math.sin(this.simT * 0.41 + 1) + 0.015 * Math.sin(this.simT * 3.7);
     const want = Math.max(0, target * (1 + noise));
     this.raw += (want - this.raw) * Math.min(1, dt / 1.2);
-    this.cad = target > 5 ? clamp(70 + (target / Math.max(100, ctx.ftp)) * 20 + 3 * Math.sin(this.simT * 0.5), 50, 125) : 0;
+    let cadWant = target > 5 ? clamp(70 + (target / Math.max(100, ctx.ftp)) * 20 + 3 * Math.sin(this.simT * 0.5), 50, 125) : 0;
+    if (this.simAuto && ctx.cadT && cadWant) cadWant = ctx.cadT + 5 * Math.sin(this.simT * 0.37);      // 자동 시뮬레이션은 오르막 코치의 목표 회전수를 따라간다
+    this.cad = this.cad > 5 && cadWant ? this.cad + (cadWant - this.cad) * Math.min(1, dt / 2.5) : cadWant;
     this.tData = this.tCrank = Date.now();
   },
 
