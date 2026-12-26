@@ -1649,7 +1649,11 @@ const Game = {
     r.v = stepSpeed(r.v, r.power, grade, r.mass, CDA * (1 - 0.27 * r.draft), h);
     r.dist += r.v * h;
     const de = elevAt(rt, r.dist) - e0; if (de > 0 && de < 5) r.climbed += de;
-    r.moving = r.v > 0.3 || r.power > 10;
+    r.zeroT = r.power > 10 ? 0 : (r.zeroT || 0) + h;
+    const wasMoving = r.moving; r.moving = r.v > 0.3 || r.power > 10;
+    // 워크아웃은 페달을 3초 멈추면 (자전거가 굴러가고 있어도) 바로 시간을 멈춘다. 물 마시는 동안 인터벌이 흘러가지 않게. FTP·램프 테스트는 빼 둔다
+    if (r.wo && !r.wo.def.ramp && !r.wo.def.ftpTest && r.zeroT > 3) r.moving = false;
+    if (r.wo && wasMoving !== r.moving && r.t > 5) Voice.say(r.moving ? '다시 시작' : '일시정지. 페달을 밟으면 이어서 해요', 2);
     if (!r.moving && r.mode !== 'race') return;      // 자유/워크아웃은 멈추면 시간도 멈춤
     r.t += h; r.kj += r.power * h / 1000;
 
