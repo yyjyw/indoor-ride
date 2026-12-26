@@ -117,6 +117,7 @@ async def main():
         await ev(f"Game.ride.dist = {a0[0] + 1000}; HUD.update(Game.ride, 0); 0"); t2 = await pg.inner_text('#hTop')
         await ev(f"Game.ride.dist = {a0[1] + 300}; HUD.update(Game.ride, 0); 0"); t3 = await pg.is_visible('#hTop')
         check('오르막 안내: 앞에서는 길이·평균 경사, 오르는 중에는 정상까지 남은 거리·높이, 넘으면 사라짐', '앞 오르막' in t1 and '평균' in t1 and '정상까지' in t2 and ' km' in t2 and '+' in t2 and not t3, [t1, t2, t3])
+        await pg.wait_for_timeout(600)      # 방금 옮긴 자리로 오토바이가 따라오게 몇 프레임 기다린다
         mz = await ev("(() => { const r = Game.ride; let lead = r.dist; for (const b of r.bots) lead = Math.max(lead, b.pos); return [r.motoZ - lead, r.mode]; })()")
         check('레이스: 진행 오토바이가 선두 앞 28 m 쯤', 10 < mz[0] < 60, mz)
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)')
