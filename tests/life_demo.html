@@ -14,6 +14,7 @@
 /* 살아 있는 것들(T3Life) 모델을 눈으로 확인하는 화면.
    ?mode=lineup&page=people|flags|vehicles|water|animals|small|sky[&row=N]   종류·변형을 줄 세워 본다 (주황 상자 = 키 1.75 m)
    ?mode=scene&scene=finish|country|water|city&cam=0|1|2             너비 9 m 곧은 길 옆에 놓아 본다
+   ?mode=close&items=fan/0/0,fan/1/1&ry=-1.1&gap=1.2&d=5&h=1.6&ly=0.9&fov=30[&water=1][&y=0]   가까이서 원근 카메라로 본다 (종류/변형/lod[/돌림]). 게임에서 자전거로 지나가며 보는 거리
    &anim=1 이면 게임에서 쓸 움직임을 건다(사람 6 cm 2 Hz 들썩, 깃발 ±15°, 날개 ±35°, 배 ±3°). &t=초 를 주면 그 시각에 멈춘 화면. A 키로 켜고 끈다. */
 const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'lineup', page = Q.get('page') || 'people', sceneName = Q.get('scene') || 'finish', camNo = +(Q.get('cam') || 0);
 let animOn = Q.get('anim') === '1'; const fixedT = Q.get('t') === null ? null : +Q.get('t');
@@ -166,13 +167,21 @@ function cityScene() {
   for (let i = 0; i < 12; i++) for (const s of [-1, 1]) prop('tree2', i, 0, 7 + r() * 2, s * 9.2, 0, -8 - i * 14, r() * 6);
   cam([[0, 2.2, 8], [0, 1.6, -30]], [[1, 1.7, -4], [9, 1.2, -14]], [[0.5, 1.7, 2], [-9, 1.2, -8]]);
 }
+/* ---------- 가까이 보기: 원근 카메라, 눈높이 h, 거리 d ---------- */
+function closeup() {
+  const items = (Q.get('items') || 'fan/0/0').split(',').map(x => x.split('/')), gap = +(Q.get('gap') || 1.2), d = +(Q.get('d') || 5), h = +(Q.get('h') || 1.6), ry = +(Q.get('ry') || -1.1), W = items.length * gap;
+  plane(600, 600, Q.get('water') ? E.water : '#7fae6a', 0, 0, 0);
+  items.forEach((c, i) => life(c[0], +c[1] || 0, +c[2] || 0, (i + 0.5) * gap - W / 2, +(Q.get('y') || 0), 0, c[3] !== undefined ? +c[3] : ry));
+  camera = new THREE.PerspectiveCamera(+(Q.get('fov') || 30), innerWidth / innerHeight, 0.1, 800); camera.position.set(+(Q.get('cx') || 0), h, d); camera.lookAt(0, Q.get('ly') === null ? h * 0.6 : +Q.get('ly'), 0);
+  shadowBox(0, 0, Math.max(W, 8));
+}
 function cam(...c) {
   const C = c[Math.min(camNo, c.length - 1)];
   camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 2500); camera.position.fromArray(C[0]); camera.lookAt(C[1][0], C[1][1], C[1][2]);
   scene.fog = new THREE.Fog(E.fog, 120, 900); shadowBox(C[0][0] * 0.5 + C[1][0] * 0.5, C[0][2] - 38, 62);
 }
 
-if (mode === 'scene') ({ finish: finishScene, country: countryScene, water: waterScene, city: cityScene })[sceneName](); else lineup();
+if (mode === 'close') closeup(); else if (mode === 'scene') ({ finish: finishScene, country: countryScene, water: waterScene, city: cityScene })[sceneName](); else lineup();
 window.__stats = { tris: nTris, inst: nInst };
 addEventListener('keydown', e => { if (e.key === 'a' || e.key === 'A') animOn = !animOn; });
 let frames = 0;
@@ -183,7 +192,7 @@ requestAnimationFrame(loop);
 window.__tris = () => T3Life.kinds.map(k => { const I = T3Life.info(k), o = { kind: k, v: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Life.tris(T3Life.geo(k, v, l))); o.v.push(a); } return o; });
 window.__sizes = () => T3Life.kinds.map(k => { const I = T3Life.info(k), b = new THREE.Box3(); for (let v = 0; v < I.variants; v++) b.union(T3Life.geo(k, v, 0).boundingBox); return { kind: k, size: [b.max.x - b.min.x, b.max.y, b.max.z - b.min.z].map(x => +x.toFixed(2)), min: [b.min.x, b.min.y, b.min.z].map(x => +x.toFixed(2)), info: I.size }; });
 // 삼각형 한도 [lod0, lod1]
-const BUDGET = { fan: [180, 50], 'flag:cloth': [80], tent: [80], car: [260], truck: [260], bus: [220], motorbike: [300], heron: [60], cow: [160, 50], horse: [160, 50], sheep: [160, 50], dog: [160, 50] };
+const BUDGET = { fan: [246, 70], 'flag:cloth': [108], banner: [135], tent: [80], car: [363], truck: [366], bus: [321], motorbike: [405], boat: [334], heron: [60], cow: [234, 80], horse: [240, 80], sheep: [216, 72], dog: [234, 80], bikerack: [300], kite: [42] };
 window.__audit = () => {
   const bad = [];
   for (const k of T3Life.kinds) { const I = T3Life.info(k); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {
@@ -191,6 +200,7 @@ window.__audit = () => {
     for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
     for (const at of ['normal', 'color']) { const A = g.attributes[at]; if (!A || A.count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음'); else for (const x of A.array) if (!isFinite(x)) { bad.push(id + ': ' + at + ' NaN'); break; } }
     if (BUDGET[k] && n > BUDGET[k][l]) bad.push(id + ': 삼각형 ' + n + ' > ' + BUDGET[k][l]);
+    if (l > 0 && n > 0.35 * T3Life.tris(T3Life.geo(k, v, 0))) bad.push(id + ': lod' + l + ' 삼각형 ' + n + ' 이 lod0 의 35% 를 넘는다');
     if (n < 2) bad.push(id + ': 삼각형이 거의 없음');
     if (g !== T3Life.geo(k, v, l) || T3Life.mat(k) !== T3Life.mat('fan')) bad.push(id + ': 캐시 안 됨');
     const sz = [bb.max.x - bb.min.x, bb.max.y, bb.max.z - bb.min.z];

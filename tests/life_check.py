@@ -1,6 +1,7 @@
 # 살아 있는 것들 3D 모델(src/04g-life.js) 검사: tests/life_demo.html 을 열어 줄 세운 화면과 길가 장면을 찍고,
 # 콘솔 오류·NaN·빠진 종류·삼각형 한도를 보고, 종류·변형·LOD 별 삼각형 수를 찍는다.
 # 사용법: python tests/life_check.py [찍을 것 이름 일부 ...]   (예: python tests/life_check.py scene-finish lineup-people)
+#         python tests/life_check.py "이름=?mode=close&items=fan/0/0,fan/1/1&d=5"   (그 화면만 life-이름.jpg 로 찍는다. life_demo.html 맨 위 설명 참고)
 import os, sys, pathlib
 from playwright.sync_api import sync_playwright
 
@@ -18,7 +19,9 @@ VIEWS += [('anim-finish-a', '?mode=scene&scene=finish&cam=1&anim=1&t=0.10&bare=1
           ('anim-flags-a', '?mode=lineup&page=flags&row=0&anim=1&t=0.2&bare=1'), ('anim-flags-b', '?mode=lineup&page=flags&row=0&anim=1&t=0.9&bare=1'),
           ('anim-birds-a', '?mode=lineup&page=water&row=2&anim=1&t=0.05&bare=1'), ('anim-birds-b', '?mode=lineup&page=water&row=2&anim=1&t=0.22&bare=1'),
           ('anim-boats-a', '?mode=lineup&page=water&row=0&anim=1&t=0.6&bare=1'), ('anim-boats-b', '?mode=lineup&page=water&row=0&anim=1&t=3.0&bare=1')]
-want = sys.argv[1:]
+want = [a for a in sys.argv[1:] if '=?' not in a]
+adhoc = [tuple(a.split('=', 1)) for a in sys.argv[1:] if '=?' in a]
+if adhoc: VIEWS = [(n, q + '&bare=1') for n, q in adhoc]; want = []
 errors = []
 with sync_playwright() as p:
     kw = dict(headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
