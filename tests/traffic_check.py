@@ -74,6 +74,7 @@ async def main():
             check(f'{rid}: 걷는 사람이 사물에 박히지 않음', st['prop'] > 0.3, {'prop': st['prop'], 'k': st['propK'], 'walkers': st['wn'], 'lanes': st['lanes'], 'L': st['L']})
             if st['night']: check(f'{rid}: 밤에는 전조등이 켜짐', await ev("T3.lv.cars.some(c => c.on) ? T3.carL.visible : true") and st['lights'] is not None, st['lights'])
             await home()
+        check('코스 12개 모두 걷는 사람이 다닐 자리가 있음(새만금은 난간 안쪽)', all(sum(st['lanes']) > 0 for _, st, _ in table), [(rid, st['lanes']) for rid, st, _ in table if sum(st['lanes']) == 0])
         print('\n코스          그리기  삼각형   걷는 사람(최대)  걸을 자리[왼,오]   배(보임)  물살  차(종류·km/h)  라이더와 틈  유도봉과 틈  사물과 틈')
         for rid, st, c in table: print(f"{rid:12s} {st['calls']:5d} {st['tris']:8d}   {st['wn']:3d}            {str(st['lanes']):16s} {st['ships']:3d}({st['shipsVis']})   {st['wake']}    {c['k']:5s} {c['kmh']:3.0f}     {st['gap']:5.2f}      {st['post']:5.2f}     {st['prop']:5.2f} {st['propK']}")
         if ONLY: await b.close(); print('\n실패:', fails or '없음'); sys.exit(1 if fails else 0)
@@ -98,7 +99,7 @@ async def main():
         # 배: 실제로 나아간다
         sh0 = await ev("T3.rt.t3.ships.filter(s => s.vis).map(s => [s.k, s.x, s.z, s.sp])"); await pg.wait_for_timeout(2000); sh1 = await ev("T3.rt.t3.ships.filter(s => s.vis).map(s => [s.k, s.x, s.z, s.sp])")
         smv = [round(((b_[1] - a[1]) ** 2 + (b_[2] - a[2]) ** 2) ** 0.5, 1) for a, b_ in zip(sh0, sh1)]
-        check('배가 물 위를 나아감(2초에 속도만큼), 물살이 붙음', len(sh0) >= 1 and all(1.2 * a[3] < m < 2.9 * a[3] for a, m in zip(sh0, smv)) and st['wake'] >= 1, {'ships': [(a[0], round(a[3], 1), m) for a, m in zip(sh0, smv)], 'wake': st['wake']})
+        check('배가 물 위를 나아감(2초에 속도만큼, 뱃길 끝에서는 0.4배까지 느려진다), 물살이 붙음', len(sh0) >= 1 and all(0.6 * a[3] < m < 2.9 * a[3] for a, m in zip(sh0, smv)) and st['wake'] >= 1, {'ships': [(a[0], round(a[3], 1), m) for a, m in zip(sh0, smv)], 'wake': st['wake']})
         # 배가 뭍이나 다른 배와 겹치지 않는다(뱃길 한 바퀴를 훑어본다)
         bad = await ev("""(() => { const L = T3.rt.t3.ships, out = [], A = { x: 0, z: 0 }, B = { x: 0, z: 0 }; let shallow = 0, near = 9e9;
           for (const s of L) for (let d = 0; d < s.per; d += 4) { const a = s.a, b = s.b, q = Math.PI * b; let al, lt; if (d < 2 * a) { al = d - a; lt = -b; } else if (d < 2 * a + q) { const f = (d - 2 * a) / b; al = a + b * Math.sin(f); lt = -b * Math.cos(f); } else if (d < 4 * a + q) { al = a - (d - 2 * a - q); lt = b; } else { const f = (d - 4 * a - q) / b; al = -a - b * Math.sin(f); lt = b * Math.cos(f); }
@@ -138,9 +139,12 @@ async def main():
         mid = await ev("({ walk: T3.wkM.count, lite: T3.lite })")
         check('품질 단계 1: 걷는 사람이 다시 나타남', mid['walk'] >= 3, mid)
         await ev("T3.level(R.qH); T3.resize(R.W, R.H); 0"); await pg.wait_for_timeout(300)
-        # 「옆에서」 시점(카메라가 맞은편 차로에 선다)에서는 차를 내지 않는다
-        await car(200); await ev("T3.camMode = 3; 0"); await pg.wait_for_timeout(300); await ev("T3.lv.t = 0; 0"); await pg.wait_for_timeout(400)
-        check('「옆에서」 시점에서는 차가 없음', await ev("T3.lv.cars.filter(c => c.on || (c.mesh && c.mesh.visible)).length === 0")); await shot('sidecam'); await ev("T3.camMode = 0; 0")
+        # 「옆에서」 시점: 차가 다니는 모드에서는 카메라가 오른쪽 길섶으로 옮겨 가고 차는 그대로 다닌다
+        await car(200); await ev("T3.camMode = 3; 0"); await pg.wait_for_timeout(500)
+        sv = await ev("(() => { const c = T3.lv.cars.find(c => c.on), p = T3.at(Game.ride.dist - 5.2, { x: 0, y: 0, z: 0, h: 0, g: 0 }), dx = T3.cam.position.x + T3.ox - p.x, dz = T3.cam.position.z + T3.oz - p.z; return { cars: T3.lv.cars.filter(c => c.on && c.mesh.visible).length, lat: +(dx * Math.cos(p.h) + dz * Math.sin(p.h)).toFixed(2), clash: T3.lv.clash, spin: c ? c.spin.value : 0 }; })()")
+        check('「옆에서」 시점에서도 차가 다님', sv['cars'] >= 1 and sv['clash'] == 0, sv)
+        check('「옆에서」 카메라가 오른쪽 길섶에 있음(맞은편 차로 밖)', sv['lat'] > 2.2, sv)
+        check('차 바퀴가 돎', sv['spin'] != 0, sv); await shot('sidecam'); await ev("T3.camMode = 0; 0")
         check('강변 자유 라이드: 콘솔 오류 없음', len(errs) == n0, errs[n0:n0 + 3]); await home()
 
         # --- 3. 레이스에는 차가 없다(진행 오토바이는 그대로), 걷는 사람·배는 있다 ---
