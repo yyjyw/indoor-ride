@@ -639,10 +639,10 @@ const T3 = {
     }
     if (this.q < 2 && this.lv && meZ != null && !this.liveOff) {      // 가끔 한두 마리가 길 앞을 낮게 가로질러 날아간다
       const S = this.lv, X = S.xb;
-      if (!X) { if ((S.xt -= dt) <= 0) { S.xt = 20 + Math.random() * 28; S.xb = { z: meZ + 55 + Math.random() * 45, s: -1, dir: Math.random() < 0.5 ? -1 : 1, y: 4.5 + Math.random() * 3.5, n: 1 + Math.floor(Math.random() * 3), ph: Math.random() * 6.283 }; } }
-      else { X.s += dt * 9 / 55; X.z += dt * 3;
-        if (X.s > 1 || X.z < meZ - 4) S.xb = null;
-        else { const p = this.at(X.z, this.pt), ch = Math.cos(p.h), sh = Math.sin(p.h), k = bk[0], yaw = Math.atan2(-(9 * X.dir * ch + 3 * sh), -(9 * X.dir * sh - 3 * ch)), sc = 1.5;
+      if (!X) { if ((S.xt -= dt) <= 0) { S.xt = 20 + Math.random() * 28; let live = 0; for (const c of S.cars) if (c.on) live++; if (live < 2) S.xb = { z: meZ + 38 + Math.random() * 24, s: -1, dir: Math.random() < 0.5 ? -1 : 1, y: 3.2 + Math.random() * 2.8, n: 1 + Math.floor(Math.random() * 3), ph: Math.random() * 6.283 }; } }      // (차가 두 대 다닐 때는 쉰다: 그리기 호출을 아끼려고)
+      else { X.s += dt * 9 / 55; X.z += dt * 5;      // 옆으로 초속 9 m, 앞으로 초속 5 m
+        if (X.s > 1 || X.z < meZ - 9) S.xb = null;
+        else { const p = this.at(X.z, this.pt), ch = Math.cos(p.h), sh = Math.sin(p.h), k = bk[1].b.n > bk[0].b.n ? bk[1] : bk[0], yaw = Math.atan2(-(9 * X.dir * ch + 5 * sh), -(9 * X.dir * sh - 5 * ch)), sc = 1.5;
           for (let q = 0; q < X.n && k.b.n < k.b.cap; q++) { const lat = X.dir * (X.s * 55 - q * 2.6), fw = -q * 1.7, fa = 0.6 * Math.sin(t * 9 + X.ph + q * 1.9);
             E.set(0, yaw, 0, 'YXZ'); Q.setFromEuler(E); M.compose(P1.set(p.x + ch * lat + sh * fw - this.ox, p.y + X.y + Math.sin((X.s + 1) * 1.5708) * 1.6 + q * 0.5, p.z + sh * lat - ch * fw - this.oz), Q, S1.set(sc, sc, sc));
             M.toArray(k.b.a, k.b.n++ * 16);
