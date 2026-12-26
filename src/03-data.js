@@ -264,6 +264,9 @@ const ACHS = [
   { id: 'q1', icon: '🎯', name: '첫 퀘스트', desc: '주행 중 퀘스트 1개 성공', test: (s, r) => !!r.quest && r.quest.ok >= 1 },
   { id: 'q5', icon: '🎪', name: '퀘스트 사냥꾼', desc: '한 번의 라이드에서 퀘스트 5개 성공', test: (s, r) => !!r.quest && r.quest.ok >= 5 },
   { id: 'qc4', icon: '🔥', name: '불붙었다', desc: '퀘스트 4연속 성공', test: (s, r) => !!r.quest && r.quest.best >= 4 },
+  { id: 'stage1', icon: '🚩', name: '스테이지 우승', desc: '투어의 스테이지 하나에서 1위', test: (s, r) => !!r.tour && r.tour.place === 1 },
+  { id: 'tour1', icon: '🗺️', name: '완주자', desc: '스테이지 투어를 끝까지 달리기', test: (s, r) => !!r.tour && !!r.tour.final },
+  { id: 'tourWin', icon: '💛', name: '옐로 저지', desc: '스테이지 투어 종합 우승', test: (s, r) => !!r.tour && !!r.tour.final && r.tour.final.gc === 1 },
   { id: 'q50', icon: '🏵️', name: '퀘스트 50', desc: '퀘스트 누적 50개 성공', test: s => !!s.quest && s.quest.ok >= 50 },
   { id: 'form', icon: '🦵', name: '오르막 장인', desc: '오르막 3분 이상, 오르막 폼 80% 이상', test: (s, r) => r.coachN >= 180 && r.coach >= 80 }
 ];

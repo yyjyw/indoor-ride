@@ -82,7 +82,8 @@ const R = {
   build3d() {
     const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
     if (this.t3) {
-      try { this.qH = clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH); T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
+      try { const gq = Store.d.settings.gq; this.qH = gq === 'best' ? 0 : gq === 'smooth' ? 2 : gq === 'light' ? 3 : clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH);      // 화질을 직접 골랐으면 그 단계에서(선명하게 0 · 부드럽게 2 · 가볍게 3), 자동이면
+        T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
       catch (e) { console.warn('고급 3D 장면을 만들지 못해 가벼운 화면으로 그립니다: ' + e.message); this.noT3 = true; this.use3d(true); }
     }
     if (this.g3) {
@@ -148,8 +149,9 @@ const R = {
       {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로
         const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
         if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-        this.slow3 = !this.lock3d && this.fint > (this.qH < 3 ? 21 : 40) ? this.slow3 + 1 : 0;
-        if (this.slow3 > 90) { this.slow3 = 0; this.fint = 16; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); } else { this.fall3d(true); return this.frame(v); } }
+        const gq = Store.d.settings.gq;      // 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다
+        this.slow3 = !this.lock3d && this.fint > (gq === 'best' && this.qH < 3 ? 45 : this.qH < 3 ? 21 : 40) ? this.slow3 + 1 : 0;
+        if (this.slow3 > 90) { this.slow3 = 0; this.fint = 16; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); if (!gq) { Store.d.settings.t3lv = this.qH; Store.save(); } } else { this.fall3d(true); return this.frame(v); } }
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
       try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }

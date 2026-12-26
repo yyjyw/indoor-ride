@@ -3,7 +3,7 @@ const Game = {
   ride: null, timeScale: 1, last: 0, hudT: 0, toastQ: [], toastUntil: 0, running: false,
 
   start() {
-    const s = Store.d.settings, rt = ROUTES[s.route] || ROUTES.river, mode = s.mode, laps = mode === 'race' ? s.laps : 0;
+    const s = Store.d.settings, ts = Tour.take(), rt = ROUTES[ts ? ts.route : s.route] || ROUTES.river, mode = ts ? 'race' : s.mode, laps = mode === 'race' ? (ts ? ts.laps : s.laps) : 0;      // ts: 스테이지 투어의 이번 스테이지
     const r = this.ride = {
       rt, mode, laps, total: laps * rt.len, mass: s.weight + s.bike, weight: s.weight, ftp: s.ftp, jersey: JERSEYS[s.jersey] || JERSEYS[0],
       t: 0, started: false, dist: 0, v: 0, climbed: 0, lap: 1, lapT0: 0, power: 0, cad: 0, hr: 0, acc: 0,
@@ -16,6 +16,7 @@ const Game = {
       const diff = DIFFS[s.difficulty] || DIFFS[1], lanes = [-0.45, -0.05, 0.3, 0.65];
       r.bots = BOTS.map((b, i) => ({ name: b.name, f: b.f + diff.d + (Math.random() - 0.5) * 0.05, c: b.c, pos: 4 + (i % 4) * 2.6 + Math.floor(i / 4) * 1.3, x: lanes[i % 4], v: 0, p: 0, phase: i * 1.7, ph: i * 2.1, fin: null, ahead: true }));
       const gh = Store.d.ghosts[rt.id + ':' + laps]; if (gh && gh.d && gh.d.length > 3) r.ghost = gh;
+      if (ts) Tour.apply(r, ts);
     }
     if (mode === 'free') {       // 자유 라이드: 곁에서 같이 달리는 동행 라이더
       r.bots = [BOTS[1], BOTS[3], BOTS[5]].map((b, i) => ({ name: b.name, f: b.f, c: b.c, pos: 5 + i * 3, x: [-0.4, 0.05, 0.6][i], v: 0, p: 0, phase: i * 1.7, ph: i * 2.1, fin: null, ahead: true, buddy: true }));
@@ -54,7 +55,7 @@ const Game = {
     this.start(); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
     const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; Object.assign(r, o, keep);
     if (keep.wo && woS) Object.assign(r.wo, woS, { def: keep.wo.def });
-    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
+    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; if (r.tour) Tour.dress(r); this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
     return true;
   },
   toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
@@ -140,7 +141,7 @@ const Game = {
       for (let k = 0; k < r.segs.length; k++) {      // 봇의 구간 기록 (구간 순위용)
         const sg = b.seg[k], d = r.segs[k].d;
         if (sg.t0 < 0) { if (b.pos >= sg.next) sg.t0 = r.t; }
-        else if (b.pos >= sg.next + d.len) { (r.segs[k].board || (r.segs[k].board = [])).push(r.t - sg.t0); sg.t0 = -1; sg.next += rt.len; }
+        else if (b.pos >= sg.next + d.len) { (r.segs[k].board || (r.segs[k].board = [])).push(r.t - sg.t0); (r.segs[k].who || (r.segs[k].who = [])).push(b.name); sg.t0 = -1; sg.next += rt.len; }
       }
       b.p = P; b.v = stepSpeed(b.v, P, g, r.mass, CDA, h); b.pos += b.v * h; b.phase += (78 + b.f * 14) / 60 * 6.283 * h;
       if (b.fin == null && r.total && b.pos >= r.total) b.fin = r.t - (b.pos - r.total) / Math.max(1, b.v);
@@ -260,6 +261,7 @@ const Game = {
       let xp = r.dist / 1000 * 30 + r.climbed * 1.0 + r.xpBonus + r.coachOk * 0.15;
       if (r.mode === 'race' && completed) xp += 80 + ([0, 60, 40, 20][res.place] || 0);
       if (r.wo && r.wo.done) xp += 100;
+      if (r.tour) xp += Tour.record(r, res, completed);      // 스테이지 투어
       const ms = todayMission(); let mOk = false; try { mOk = ms.test(res); } catch (e) { }
       if (S.missionDay !== dayStr() && mOk) { S.missionDay = dayStr(); res.mission = ms.text; xp += 100; }
       { const st = chalStatus(S, res), cs = S.chal && S.chal.week === st.week ? S.chal : (S.chal = { week: st.week, done: {} }); res.chal = [];      // 이번 주 챌린지: 이번 라이드로 채웠으면 +150 XP
@@ -274,7 +276,7 @@ const Game = {
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; if (h.tour) h.tour = { i: h.tour.i, place: h.tour.place, gcPlace: h.tour.gcPlace, final: !!h.tour.final }; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
     }
     Store.save();
     res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw };

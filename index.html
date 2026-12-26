@@ -71,6 +71,13 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .chal { background:var(--panel2); border:1px solid #2c3a4d; border-radius:11px; padding:9px 12px; margin-bottom:12px; display:grid; gap:7px; }
 .chal > small { color:var(--dim); font-size:12px; } .chal-row { display:grid; grid-template-columns:1.6em 1fr auto; align-items:center; gap:4px 8px; font-size:13.5px; font-weight:700; }
 .chal-row em { font-style:normal; color:var(--dim); font-size:12.5px; font-weight:700; } .chal-row.done em { color:var(--ok); } .chal-row .bar { grid-column:2 / 4; height:5px; background:#243142; border-radius:99px; overflow:hidden; } .chal-row .bar i { display:block; height:100%; background:var(--acc); border-radius:99px; } .chal-row.done .bar i { background:var(--ok); }
+.t-lead, .t-past { color:var(--dim); font-size:13px; margin:0 0 10px; } .t-past { margin:10px 0 0; } .t-pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .t-pick .btn { display:grid; gap:3px; text-align:left; padding:12px 14px; } .t-pick small { color:var(--dim); font-size:12.5px; font-weight:600; }
+.t-stages { display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:6px; margin-bottom:10px; } .t-st { display:grid; grid-template-columns:1.5em 1fr auto; gap:6px; align-items:center; background:var(--panel2); border:1px solid transparent; border-radius:9px; padding:7px 10px; font-size:13px; } .t-st b { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .t-st em { font-style:normal; color:var(--dim); font-size:12px; font-weight:700; }
+.t-st.done { opacity:.62; } .t-st.done em { color:var(--ok); } .t-st.now { border-color:var(--acc); }
+.t-gc { background:var(--panel2); border-radius:10px; padding:9px 12px; display:grid; gap:5px; margin-bottom:10px; } .t-gc > small { color:var(--dim); font-size:12px; } .t-row { display:grid; grid-template-columns:1.4em auto 1fr auto; gap:7px; align-items:center; font-size:13.5px; } .t-row span { color:var(--dim); font-weight:800; } .t-row em { font-style:normal; color:var(--dim); font-weight:700; font-size:12.5px; } .t-row.me b, .t-row.me em { color:var(--acc); }
+.t-dot { display:inline-block; width:.75em; height:.75em; border-radius:50%; margin-right:.3em; vertical-align:-.05em; } .t-row .t-dot { margin:0; } .t-jer { margin:4px 0 0; color:var(--dim); font-size:12.5px; }
+.t-go { display:flex; gap:10px; flex-wrap:wrap; } .t-go .primary { flex:1; min-width:200px; } .t-sum h3 { margin:0 0 6px; font-size:16px; } .t-sum h3 em { font-style:normal; color:var(--ok); font-size:13px; margin-left:6px; } .t-sum p { margin:0 0 9px; font-size:14px; }
+.diag summary { cursor:pointer; font-weight:800; font-size:15px; } .diag summary small { color:var(--dim); font-weight:600; font-size:12.5px; margin-left:6px; } .diag pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; background:var(--panel2); border-radius:9px; padding:10px 12px; margin:10px 0; max-height:340px; overflow:auto; user-select:text; }
 .mission.done { border-style:solid; border-color:rgba(61,220,132,.45); } .card.mission { margin:0; background:var(--panel); }
 .route { text-align:left; background:var(--panel2); border:2px solid transparent; border-radius:12px; padding:11px; display:grid; gap:5px; }
 .route.on { border-color:var(--acc); box-shadow:0 0 0 3px rgba(255,178,36,.15); }
@@ -249,6 +256,11 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <div id="jerseys" class="jerseys"></div>
     </section>
 
+    <section class="card" id="cardTour">
+      <h2>스테이지 투어 <small id="tourTxt"></small></h2>
+      <div id="tourBox"></div>
+    </section>
+
     <section class="card" id="cardPlan">
       <h2>이번 주 훈련 계획 <small id="planTxt"></small></h2>
       <div id="planRow" class="opt-row"><span>목표</span></div>
@@ -282,6 +294,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
       <div id="todRow" class="opt-row"><span>시간·날씨</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button><button data-tod="fog">안개</button><button data-tod="rain">비</button></div>
+      <div id="gqRow" class="opt-row"><span>화질</span><button data-gq="">자동</button><button data-gq="best">선명하게</button><button data-gq="smooth">부드럽게</button><button data-gq="light">가볍게</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
       <label class="check" id="questRow"><input type="checkbox" id="optQuest"><span>주행 중 퀘스트 <small>레이스·자유 라이드에서 2~3분마다 짧은 도전이 나와요(전력 질주, 스피드 게이트, 추격, 오르막 공략 등). 성공하면 경험치를 받고, 연속으로 성공하면 더 많이 받아요.</small></span></label>
@@ -318,6 +331,10 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <div id="history"></div>
     </section>
     <div class="row end" style="margin-top:6px"><small id="bakMsg" class="gpx-msg"></small><button id="btnBackup" class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 백업 파일 저장</button><label class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px;cursor:pointer">백업 불러오기<input type="file" id="bakFile" accept=".json,application/json,text/plain,application/octet-stream" hidden></label><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
+    <details class="card diag" id="cardDiag"><summary>기기 점검 <small>태블릿·폰에서 처음 탈 때: 연결과 화면 속도를 한 번에 확인하고 복사할 수 있어요</small></summary>
+      <pre id="diagTxt"></pre>
+      <div class="row end"><small id="diagMsg" class="gpx-msg"></small><button id="btnDiag" class="btn ghost">다시 읽기</button><button id="btnDiagCopy" class="btn">복사</button></div>
+    </details>
     <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 기기를 바꿀 때를 대비해 가끔 「기록 백업 파일 저장」을 눌러 두세요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
   </div>
 </div>
@@ -426,7 +443,7 @@ const Store = {
       v: 1,
       settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
-      history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }
+      history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }, tour: null, tours: []
     };
   },
   load() {
@@ -533,6 +550,7 @@ const Sensors = {
     this.retrying = false; this.log('다시 연결하지 못했어요. 페달을 돌려 깨운 뒤 다시 연결해 주세요.');
   },
   _onPower(dv) {
+    if (this.tap) { try { this.tap(dv); } catch (e) { } }      // 기기 점검(Diag)이 받은 그대로를 적어 둔다
     if (dv.byteLength < 4) return;
     if (!this.pkts++) this.log('첫 데이터 받음: ' + dv.byteLength + '바이트, flags 0x' + dv.getUint16(0, true).toString(16).padStart(4, '0') + ', ' + dv.getInt16(2, true) + ' W');
     const flags = dv.getUint16(0, true), power = dv.getInt16(2, true);
@@ -860,6 +878,9 @@ const ACHS = [
   { id: 'q1', icon: '🎯', name: '첫 퀘스트', desc: '주행 중 퀘스트 1개 성공', test: (s, r) => !!r.quest && r.quest.ok >= 1 },
   { id: 'q5', icon: '🎪', name: '퀘스트 사냥꾼', desc: '한 번의 라이드에서 퀘스트 5개 성공', test: (s, r) => !!r.quest && r.quest.ok >= 5 },
   { id: 'qc4', icon: '🔥', name: '불붙었다', desc: '퀘스트 4연속 성공', test: (s, r) => !!r.quest && r.quest.best >= 4 },
+  { id: 'stage1', icon: '🚩', name: '스테이지 우승', desc: '투어의 스테이지 하나에서 1위', test: (s, r) => !!r.tour && r.tour.place === 1 },
+  { id: 'tour1', icon: '🗺️', name: '완주자', desc: '스테이지 투어를 끝까지 달리기', test: (s, r) => !!r.tour && !!r.tour.final },
+  { id: 'tourWin', icon: '💛', name: '옐로 저지', desc: '스테이지 투어 종합 우승', test: (s, r) => !!r.tour && !!r.tour.final && r.tour.final.gc === 1 },
   { id: 'q50', icon: '🏵️', name: '퀘스트 50', desc: '퀘스트 누적 50개 성공', test: s => !!s.quest && s.quest.ok >= 50 },
   { id: 'form', icon: '🦵', name: '오르막 장인', desc: '오르막 3분 이상, 오르막 폼 80% 이상', test: (s, r) => r.coachN >= 180 && r.coach >= 80 }
 ];
@@ -948,7 +969,8 @@ const R = {
   build3d() {
     const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
     if (this.t3) {
-      try { this.qH = clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH); T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
+      try { const gq = Store.d.settings.gq; this.qH = gq === 'best' ? 0 : gq === 'smooth' ? 2 : gq === 'light' ? 3 : clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH);      // 화질을 직접 골랐으면 그 단계에서(선명하게 0 · 부드럽게 2 · 가볍게 3), 자동이면
+        T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
       catch (e) { console.warn('고급 3D 장면을 만들지 못해 가벼운 화면으로 그립니다: ' + e.message); this.noT3 = true; this.use3d(true); }
     }
     if (this.g3) {
@@ -1014,8 +1036,9 @@ const R = {
       {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로
         const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
         if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-        this.slow3 = !this.lock3d && this.fint > (this.qH < 3 ? 21 : 40) ? this.slow3 + 1 : 0;
-        if (this.slow3 > 90) { this.slow3 = 0; this.fint = 16; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); } else { this.fall3d(true); return this.frame(v); } }
+        const gq = Store.d.settings.gq;      // 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다
+        this.slow3 = !this.lock3d && this.fint > (gq === 'best' && this.qH < 3 ? 45 : this.qH < 3 ? 21 : 40) ? this.slow3 + 1 : 0;
+        if (this.slow3 > 90) { this.slow3 = 0; this.fint = 16; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); if (!gq) { Store.d.settings.t3lv = this.qH; Store.save(); } } else { this.fall3d(true); return this.frame(v); } }
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
       try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }
@@ -5762,7 +5785,7 @@ const Game = {
   ride: null, timeScale: 1, last: 0, hudT: 0, toastQ: [], toastUntil: 0, running: false,
 
   start() {
-    const s = Store.d.settings, rt = ROUTES[s.route] || ROUTES.river, mode = s.mode, laps = mode === 'race' ? s.laps : 0;
+    const s = Store.d.settings, ts = Tour.take(), rt = ROUTES[ts ? ts.route : s.route] || ROUTES.river, mode = ts ? 'race' : s.mode, laps = mode === 'race' ? (ts ? ts.laps : s.laps) : 0;      // ts: 스테이지 투어의 이번 스테이지
     const r = this.ride = {
       rt, mode, laps, total: laps * rt.len, mass: s.weight + s.bike, weight: s.weight, ftp: s.ftp, jersey: JERSEYS[s.jersey] || JERSEYS[0],
       t: 0, started: false, dist: 0, v: 0, climbed: 0, lap: 1, lapT0: 0, power: 0, cad: 0, hr: 0, acc: 0,
@@ -5775,6 +5798,7 @@ const Game = {
       const diff = DIFFS[s.difficulty] || DIFFS[1], lanes = [-0.45, -0.05, 0.3, 0.65];
       r.bots = BOTS.map((b, i) => ({ name: b.name, f: b.f + diff.d + (Math.random() - 0.5) * 0.05, c: b.c, pos: 4 + (i % 4) * 2.6 + Math.floor(i / 4) * 1.3, x: lanes[i % 4], v: 0, p: 0, phase: i * 1.7, ph: i * 2.1, fin: null, ahead: true }));
       const gh = Store.d.ghosts[rt.id + ':' + laps]; if (gh && gh.d && gh.d.length > 3) r.ghost = gh;
+      if (ts) Tour.apply(r, ts);
     }
     if (mode === 'free') {       // 자유 라이드: 곁에서 같이 달리는 동행 라이더
       r.bots = [BOTS[1], BOTS[3], BOTS[5]].map((b, i) => ({ name: b.name, f: b.f, c: b.c, pos: 5 + i * 3, x: [-0.4, 0.05, 0.6][i], v: 0, p: 0, phase: i * 1.7, ph: i * 2.1, fin: null, ahead: true, buddy: true }));
@@ -5813,7 +5837,7 @@ const Game = {
     this.start(); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
     const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; Object.assign(r, o, keep);
     if (keep.wo && woS) Object.assign(r.wo, woS, { def: keep.wo.def });
-    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
+    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; if (r.tour) Tour.dress(r); this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
     return true;
   },
   toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
@@ -5899,7 +5923,7 @@ const Game = {
       for (let k = 0; k < r.segs.length; k++) {      // 봇의 구간 기록 (구간 순위용)
         const sg = b.seg[k], d = r.segs[k].d;
         if (sg.t0 < 0) { if (b.pos >= sg.next) sg.t0 = r.t; }
-        else if (b.pos >= sg.next + d.len) { (r.segs[k].board || (r.segs[k].board = [])).push(r.t - sg.t0); sg.t0 = -1; sg.next += rt.len; }
+        else if (b.pos >= sg.next + d.len) { (r.segs[k].board || (r.segs[k].board = [])).push(r.t - sg.t0); (r.segs[k].who || (r.segs[k].who = [])).push(b.name); sg.t0 = -1; sg.next += rt.len; }
       }
       b.p = P; b.v = stepSpeed(b.v, P, g, r.mass, CDA, h); b.pos += b.v * h; b.phase += (78 + b.f * 14) / 60 * 6.283 * h;
       if (b.fin == null && r.total && b.pos >= r.total) b.fin = r.t - (b.pos - r.total) / Math.max(1, b.v);
@@ -6019,6 +6043,7 @@ const Game = {
       let xp = r.dist / 1000 * 30 + r.climbed * 1.0 + r.xpBonus + r.coachOk * 0.15;
       if (r.mode === 'race' && completed) xp += 80 + ([0, 60, 40, 20][res.place] || 0);
       if (r.wo && r.wo.done) xp += 100;
+      if (r.tour) xp += Tour.record(r, res, completed);      // 스테이지 투어
       const ms = todayMission(); let mOk = false; try { mOk = ms.test(res); } catch (e) { }
       if (S.missionDay !== dayStr() && mOk) { S.missionDay = dayStr(); res.mission = ms.text; xp += 100; }
       { const st = chalStatus(S, res), cs = S.chal && S.chal.week === st.week ? S.chal : (S.chal = { week: st.week, done: {} }); res.chal = [];      // 이번 주 챌린지: 이번 라이드로 채웠으면 +150 XP
@@ -6033,7 +6058,7 @@ const Game = {
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; if (h.tour) h.tour = { i: h.tour.i, place: h.tour.place, gcPlace: h.tour.gcPlace, final: !!h.tour.final }; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
     }
     Store.save();
     res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw };
@@ -6234,6 +6259,12 @@ const UI = {
     $('btnHr').addEventListener('click', () => { if (Sensors.bleOk) Sensors.connectHR(); });
     $('btnSim').addEventListener('click', () => Sensors.useSim(Sensors.src !== 'sim'));
     $('btnStart').addEventListener('click', () => this.startRide());
+    $('tourBox').addEventListener('click', e => {      // 스테이지 투어: 고르기·출발·그만두기
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.tour) { Tour.begin(b.dataset.tour); this.renderHome(); }
+      else if (b.id === 'btnTourQuit') { if (confirm('투어를 그만둘까요? 지금까지의 스테이지 기록이 사라져요.')) { Tour.quit(); this.renderHome(); } }
+      else if (b.id === 'btnTourGo') { Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
+    });
     $('cardLive').addEventListener('click', e => {      // 중단된 라이드: 이어 타기 · 여기까지 저장 · 버리기
       const b = e.target.closest('[data-live]'); if (!b) return; const a = b.dataset.live;
       if (a === 'drop') { if (confirm('중단된 라이드를 버릴까요? 되돌릴 수 없어요.')) { Game.unsnap(); this.renderHome(); } return; }
@@ -6256,6 +6287,7 @@ const UI = {
       if (del) { const rt = ROUTES[del.dataset.del]; if (rt && confirm('「' + rt.def.name + '」 코스를 지울까요? 이 코스의 구간 기록과 최고 기록도 함께 지워져요.')) { Gpx.remove(del.dataset.del); this.renderHome(); $('gpxMsg').className = 'gpx-msg'; $('gpxMsg').textContent = '코스를 지웠어요.'; } return; }
       const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
+    $('gqRow').addEventListener('click', e => { const b = e.target.closest('[data-gq]'); if (!b) return; S.gq = b.dataset.gq; Store.save(); this.renderHome(); });      // 화질: 고급 3D 의 시작 단계를 직접 고른다
     $('todRow').addEventListener('click', e => { const b = e.target.closest('[data-tod]'); if (!b) return; S.tod = b.dataset.tod; Store.save(); this.renderHome(); });      // 시간대: 고급 3D 화면의 빛과 하늘
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
     $('workouts').addEventListener('click', e => {
@@ -6376,6 +6408,7 @@ const UI = {
     const D = Store.d, S = D.settings, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
     $('lvNum').textContent = 'Lv.' + lv; $('xpFill').style.width = ((D.xp - a) / (b - a) * 100) + '%'; $('xpTxt').textContent = Math.round(D.xp - a) + ' / ' + (b - a) + ' XP';
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
+    { const t = Tour.cur(), d = Tour.def(t); $('tourTxt').textContent = t ? d.name + ' · ' + t.st.length + ' / ' + d.stages.length : ''; $('tourBox').innerHTML = Tour.homeHtml(); }      // 스테이지 투어
     { const st = chalStatus(D), f = v => v >= 100 ? Math.round(v) : +v.toFixed(1);      // 이번 주 챌린지
       $('chalBox').innerHTML = '<small>이번 주 챌린지 · 하나에 +150 XP</small>' + st.list.map(x => '<div class="chal-row' + (x.done ? ' done' : '') + '"><span>' + x.c.icon + '</span><span>' + x.c.text + '</span><em>' + (x.done ? '완료 ✓' : f(x.v) + ' / ' + x.c.goal + ' ' + x.c.unit) + '</em><div class="bar"><i style="width:' + Math.round(x.v / x.c.goal * 100) + '%"></i></div></div>').join(''); }
     const ms = todayMission(), mDone = D.missionDay === dayStr();
@@ -6403,6 +6436,7 @@ const UI = {
     $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('myWoRow').classList.toggle('hidden', S.mode !== 'workout'); if (S.mode !== 'workout') $('myWoEdit').classList.add('hidden'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
+    for (const el of $('gqRow').querySelectorAll('[data-gq]')) el.classList.toggle('on', el.dataset.gq === (S.gq || '')); $('gqRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
       $('woCats').innerHTML = WO_CATS.filter(c => c[0] === 'all' || WORKOUTS.some(w => w.cat === c[0])).map(c => '<button type="button" data-wcat="' + c[0] + '"' + (this.woCat === c[0] ? ' class="on"' : '') + '>' + c[1] + (c[0] === 'all' ? ' ' + WORKOUTS.length : '') + '</button>').join(''); $('woCats').classList.toggle('hidden', S.mode !== 'workout'); }
@@ -6514,6 +6548,7 @@ const UI = {
     }
     const pst = res.saved ? planStatus(D) : null;
     if (pst) h += '<div class="card mission' + (pst.done >= pst.items.length ? ' done' : '') + '"><span>📅</span><div><small>이번 주 훈련 계획 · ' + pst.plan.name + '</small><b>' + pst.done + ' / ' + pst.items.length + ' 완료' + (pst.done >= pst.items.length ? ' — 이번 주 목표 달성!' : '') + '</b></div></div>';
+    if (res.tour) h += Tour.sumHtml(res);
     if (res.quest) h += '<div class="card mission' + (res.quest.ok ? ' done' : '') + '"><span>🎯</span><div><small>주행 중 퀘스트 · +' + res.quest.xp + ' XP' + (res.quest.best >= 2 ? ' · 최고 ' + res.quest.best + '연속' : '') + '</small><b>' + res.quest.ok + ' / ' + res.quest.n + ' 성공</b>' +
       '<div class="q-list">' + (res.questLog || []).map(x => '<i class="' + (x.ok ? 'ok' : 'no') + '">' + x.icon + ' ' + x.name + (x.ok ? ' +' + x.xp : '') + '</i>').join('') + '</div></div></div>';
     for (const t of res.chal || []) h += '<div class="card mission done"><span>🏆</span><div><small>이번 주 챌린지 완료 · +150 XP</small><b>' + t + '</b></div></div>';
@@ -6595,6 +6630,86 @@ const Amb = {
   },
   mute() { if (!this.g || this.muted) return; this.muted = true; try { const t = this.g.ctx.currentTime; for (const k of ['wind', 'tyre', 'hub', 'clap']) this.g[k].g.gain.setTargetAtTime(0, t, 0.15); } catch (e) { } }
 };
+
+/* ============================================================
+   기기 점검 (Diag) — 실제 태블릿·폰과 파워미터로 처음 탈 때, 무엇이 되고 안 되는지를 글 한 덩이로 모아 복사할 수 있게 한다.
+   · 환경: 브라우저, 화면, https, 블루투스·화면 켜 두기·음성, 설치 여부, 그래픽 칩
+   · 마지막 주행의 화면 속도: 주행 화면이 떠 있는 동안 1초마다 프레임 수를 세어 평균·가장 느릴 때·느린 순간의 비율, 화면 종류와 단계
+   · 파워미터: 받은 패킷 수·간격, 최근 패킷의 16진수와 해석 (Sensors.tap 으로 받는다)
+   주행 코드에는 손대지 않고 밖에서 지켜보기만 한다. 저장: localStorage 'indoorRide.diag'
+   ============================================================ */
+const Diag = {
+  KEY: 'indoorRide.diag', pk: [], n: 0, tLast: 0, t0: 0, ride: null, frames: 0, looping: false, gpu: null,
+  init() {
+    Sensors.tap = dv => this.onPkt(dv);
+    setInterval(() => this.tick(), 1000);
+    const box = $('cardDiag'); if (!box) return;
+    box.addEventListener('toggle', () => { if (box.open) this.show(); });
+    $('btnDiag').addEventListener('click', () => this.show());
+    $('btnDiagCopy').addEventListener('click', () => this.copy());
+  },
+  onPkt(dv) {
+    const now = performance.now(); let hex = ''; for (let i = 0; i < Math.min(dv.byteLength, 20); i++) hex += dv.getUint8(i).toString(16).padStart(2, '0');
+    if (!this.n) this.t0 = now; this.n++;
+    this.pk.push({ dt: this.tLast ? Math.round(now - this.tLast) : 0, len: dv.byteLength, hex, flags: dv.byteLength >= 2 ? dv.getUint16(0, true) : 0, w: dv.byteLength >= 4 ? dv.getInt16(2, true) : 0 });
+    if (this.pk.length > 10) this.pk.shift(); this.tLast = now;
+  },
+  // 주행 화면이 떠 있고 달리는 중이면 1초마다 프레임 수를 적는다. 주행이 끝나면 요약을 저장한다
+  tick() {
+    const g = typeof Game !== 'undefined' ? Game.ride : null, on = !!g && g.started && !g.paused && !g.done && !$('ride').classList.contains('hidden') && !document.hidden;
+    if (on) {
+      if (!this.looping) { this.looping = true; this.frames = -1; const loop = () => { if (!this.looping) return; this.frames++; requestAnimationFrame(loop); }; requestAnimationFrame(loop); return; }
+      const f = this.frames; this.frames = 0; if (f < 0) return;
+      const mode = R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : '2D', lv = R.t3 ? R.qH : -1, s = this.ride || (this.ride = { n: 0, sum: 0, min: 999, slow: 0, mode0: mode, lv0: lv, route: g.rt.def.name, tris: 0, calls: 0 });
+      if (s.n++ < 2) return;      // 처음 2초는 준비 중이라 뺀다
+      s.sum += f; if (f < s.min) s.min = f; if (f < 30) s.slow++; s.mode = mode; s.lv = lv;
+      if (R.t3 && typeof T3 !== 'undefined') { s.tris = Math.max(s.tris, T3.tris || 0); try { s.calls = Math.max(s.calls, T3.rd.info.render.calls || 0); } catch (e) { } }
+    } else {
+      this.looping = false;
+      const s = this.ride; this.ride = null;
+      if (s && s.n >= 12) { const m = s.n - 2; try { localStorage.setItem(this.KEY, JSON.stringify({ at: Date.now(), sec: m, fps: Math.round(s.sum / m), min: s.min, slow: Math.round(s.slow / m * 100), mode0: s.mode0, mode: s.mode, lv0: s.lv0, lv: s.lv, route: s.route, tris: s.tris, calls: s.calls })); } catch (e) { } }
+    }
+  },
+  gpuName() {
+    if (this.gpu != null) return this.gpu; let name = '알 수 없음';
+    try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) name = 'WebGL 없음'; else { const x = gl.getExtension('WEBGL_debug_renderer_info'); name = (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + (c.getContext('webgl2') ? '' : ' (WebGL1)'); const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } } catch (e) { }
+    return this.gpu = String(name);
+  },
+  yn(v) { return v ? '예' : '아니오'; },
+  pktLine(p) {
+    const f = p.flags, parts = ['파워 ' + p.w + ' W']; if (f & 0x01) parts.push('좌우 균형 있음'); if (f & 0x04) parts.push('토크 있음'); if (f & 0x10) parts.push('바퀴 회전 있음'); parts.push(f & 0x20 ? '크랭크 회전 있음' : '크랭크 회전 없음(회전수 못 읽음)');
+    return '  ' + String(p.dt).padStart(5) + ' ms · ' + p.len + '바이트 · ' + p.hex + ' → flags 0x' + f.toString(16).padStart(4, '0') + ' ' + parts.join(', ');
+  },
+  report() {
+    const S = Store.d.settings, L = [], d = new Date(), p2 = n => String(n).padStart(2, '0');
+    L.push('[인도어 라이드 기기 점검] ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()));
+    L.push('브라우저: ' + navigator.userAgent);
+    L.push('화면: ' + innerWidth + '×' + innerHeight + ' · 화소 배율 ' + (+(devicePixelRatio || 1).toFixed(2)) + ' · 터치 ' + this.yn(navigator.maxTouchPoints > 0) + (navigator.hardwareConcurrency ? ' · 코어 ' + navigator.hardwareConcurrency : '') + (navigator.deviceMemory ? ' · 메모리 ' + navigator.deviceMemory + ' GB' : ''));
+    let voices = []; try { voices = (speechSynthesis.getVoices() || []).filter(v => /^ko/i.test(v.lang)).map(v => v.name); } catch (e) { }
+    L.push('보안 연결(https): ' + this.yn(isSecureContext) + ' · 블루투스: ' + (navigator.bluetooth ? '쓸 수 있음' : '없음') + ' · 화면 켜 두기: ' + ('wakeLock' in navigator ? '쓸 수 있음' : '없음') + ' · 앱으로 설치해 실행: ' + this.yn(matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) + ' · 오프라인 준비: ' + this.yn(!!(navigator.serviceWorker && navigator.serviceWorker.controller)));
+    L.push('그래픽 칩: ' + this.gpuName());
+    L.push('한국어 음성: ' + (voices.length ? voices.slice(0, 3).join(', ') + (voices.length > 3 ? ' 외 ' + (voices.length - 3) : '') : '없음(또는 아직 못 읽음 — 한 번 더 눌러 보세요)'));
+    L.push('설정: 화면 ' + (S.gfx || '3d') + ' · 화질 ' + ({ best: '선명하게', smooth: '부드럽게', light: '가볍게' }[S.gq] || '자동') + ' · 기억된 단계 ' + (S.t3lv | 0) + ' · 외발 ×2 ' + this.yn(S.double) + ' · FTP ' + S.ftp + ' W');
+    let last = null; try { last = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { }
+    if (last && last.sec) { const t = new Date(last.at);
+      L.push('마지막 주행의 화면: ' + last.mode0 + (last.lv0 >= 0 ? ' 단계 ' + last.lv0 : '') + (last.mode !== last.mode0 || last.lv !== last.lv0 ? ' → ' + last.mode + (last.lv >= 0 ? ' 단계 ' + last.lv : '') : '') + ' · 평균 초당 ' + last.fps + '장 · 가장 느릴 때 ' + last.min + '장 · 초당 30장 아래였던 시간 ' + last.slow + '%' + (last.tris ? ' · 삼각형 ' + Math.round(last.tris / 1000) + '천 · 그리기 ' + last.calls + '번' : '') + ' · ' + last.route + ' ' + Math.floor(last.sec / 60) + '분 ' + (last.sec % 60) + '초 (' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ')');
+    } else L.push('마지막 주행의 화면: 아직 없음 (12초 넘게 달리면 생겨요)');
+    const src = Sensors.src === 'ble' ? '블루투스 파워미터' : Sensors.src === 'sim' ? '시뮬레이션' : '없음';
+    L.push('입력: ' + src + (Sensors.pDev && Sensors.pDev.name ? ' 「' + Sensors.pDev.name + '」' : '') + ' · 지금 ' + Math.round(Sensors.raw || 0) + ' W · ' + Math.round(Sensors.cad || 0) + ' rpm');
+    if (this.n) { const span = (this.tLast - this.t0) / 1000; L.push('파워미터 패킷: ' + this.n + '개' + (span > 2 ? ' · 초당 ' + (this.n / span).toFixed(1) + '개' : '') + ' · 최근 ' + this.pk.length + '개 (앞 패킷과의 간격 · 길이 · 16진수 → 해석)'); for (const p of this.pk) L.push(this.pktLine(p)); }
+    else L.push('파워미터 패킷: 아직 받은 것 없음');
+    const logs = (Sensors.logs || []).slice(-8); if (logs.length) { L.push('연결 기록:'); for (const m of logs) L.push('  ' + m); }
+    return L.join('\n');
+  },
+  show() { const el = $('diagTxt'); if (el) el.textContent = this.report(); },
+  copy() {
+    const txt = this.report(), msg = $('diagMsg'); this.show();
+    const ok = () => { msg.textContent = '복사했어요. 채팅에 붙여 넣어 주세요.'; }, no = () => { try { const r = document.createRange(); r.selectNodeContents($('diagTxt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); msg.textContent = document.execCommand('copy') ? '복사했어요. 채팅에 붙여 넣어 주세요.' : '글을 길게 눌러 직접 복사해 주세요.'; } catch (e) { msg.textContent = '글을 길게 눌러 직접 복사해 주세요.'; } };
+    try { navigator.clipboard.writeText(txt).then(ok, no); } catch (e) { no(); }
+  }
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Diag.init()); else Diag.init();
 
 /* ===== 앱으로 설치 버튼 =====
    크롬이 「설치할 수 있다」고 알려 주면(beforeinstallprompt) 홈 화면 맨 위에 버튼을 보여 준다. 누르면 크롬의 설치 창이 뜬다.
@@ -6720,6 +6835,123 @@ const Quest = {
   },
   // 결과 화면·기록용
   result(r) { const Q = r.q; return Q && Q.n ? { n: Q.n, ok: Q.ok, xp: Q.xp, best: Q.best } : null; }
+};
+
+/* ============================================================
+   스테이지 투어 (Tour) — 며칠에 걸쳐 스테이지를 하나씩 달려 종합 순위를 겨룬다. 혼자 타도 이어 갈 긴 목표.
+   · 상대는 레이스의 봇 8명 그대로(이름·세기). 여기서는 성격(스프린터·클라이머·올라운더)이 있어 스테이지 종류에 따라 세기가 달라지고, 날마다 컨디션이 조금 다르다.
+   · 종합(옐로): 스테이지 시간의 합 − 보너스(1~3위 10·6·4초). 포인트(그린): 결승 순위 + 스프린트 구간. 산악(물방울): KOM 구간.
+   · 스테이지는 완주해야 기록된다. 하루에 몇 개를 타도 되고, 며칠을 쉬어도 된다.
+   저장: Store.d.tour = { id, at, seed, st: [{ tm: [9], pt: [9], km: [9], place }] }  (9 = 봇 8명 + 맨 끝이 나), 끝난 투어는 Store.d.tours
+   ============================================================ */
+const Tour = {
+  DEFS: {
+    mini: { name: '미니 투어', desc: '4 스테이지 · 하루 15~25분', stages: [
+      { route: 'crit', laps: 4, type: 'flat', name: '도심 야간 크리테' }, { route: 'gyeongju', laps: 1, type: 'flat', name: '경주 벚꽃 호반길' },
+      { route: 'hills', laps: 1, type: 'hilly', name: '노을 구릉' }, { route: 'namsan', laps: 1, type: 'mountain', name: '남산 업힐 결승' }] },
+    grand: { name: '그랜드 투어', desc: '7 스테이지 · 평지부터 지리산까지', stages: [
+      { route: 'crit', laps: 3, type: 'flat', name: '프롤로그 · 도심 크리테' }, { route: 'river', laps: 2, type: 'flat', name: '강변 스프린트' },
+      { route: 'hills', laps: 1, type: 'hilly', name: '노을 구릉' }, { route: 'jeju', laps: 1, type: 'hilly', name: '제주 해안도로' },
+      { route: 'bugak', laps: 1, type: 'mountain', name: '북악 팔각정' }, { route: 'saemangeum', laps: 1, type: 'flat', name: '새만금 방조제' },
+      { route: 'jirisan', laps: 1, type: 'mountain', name: '여왕 스테이지 · 지리산 정령치' }] }
+  },
+  TYPE: { flat: { icon: '➡️', name: '평지' }, hilly: { icon: '〰️', name: '구릉' }, mountain: { icon: '⛰️', name: '산악' } },
+  KIND: ['all', 'climb', 'all', 'sprint', 'climb', 'all', 'wild', 'sprint'],      // BOTS 순서: 느긋이·산책러·꾸준이·바람돌이·언덕왕·새벽반·다크호스·번개
+  MOD: { sprint: { flat: 0.03, hilly: -0.02, mountain: -0.05 }, climb: { flat: -0.03, hilly: 0.02, mountain: 0.05 }, all: { flat: 0, hilly: 0, mountain: 0 }, wild: { flat: 0, hilly: 0, mountain: 0 } },
+  PTS: [25, 20, 16, 13, 10, 8, 6, 4, 2], SEG: [5, 3, 1], BONUS: [10, 6, 4],
+  YELLOW: '#ffd60a', GREEN: '#22c55e', DOTS: '#ef4444',
+  pending: false,
+
+  cur() { const t = Store.d.tour; return t && this.DEFS[t.id] && Array.isArray(t.st) ? t : null; },
+  def(t) { t = t || this.cur(); return t ? this.DEFS[t.id] : null; },
+  begin(id) { if (!this.DEFS[id]) return; Store.d.tour = { id, at: Date.now(), seed: Math.floor(Math.random() * 1e6), st: [] }; Store.save(); },
+  quit() { Store.d.tour = null; Store.save(); },
+  next(t) { t = t || this.cur(); if (!t) return -1; return t.st.length < this.DEFS[t.id].stages.length ? t.st.length : -1; },
+  // 홈 화면의 「스테이지 출발」이 pending 을 세우고, Game.start 가 take() 로 가져간다
+  take() { if (!this.pending) return null; this.pending = false; const t = this.cur(), i = this.next(t); if (i < 0) return null; const s = this.DEFS[t.id].stages[i]; return ROUTES[s.route] ? Object.assign({ i }, s) : null; },
+
+  // 봇의 세기를 스테이지 종류와 그날 컨디션으로 바꾸고, 저지를 입힌다
+  apply(r, ts) {
+    const t = this.cur(); if (!t) return; r.tour = { id: t.id, i: ts.i, type: ts.type };
+    const rnd = rng(t.seed + ts.i * 131 + 7), diff = (DIFFS[Store.d.settings.difficulty] || DIFFS[1]).d;
+    r.bots.forEach((b, i) => { const k = this.KIND[i] || 'all', form = (rnd() - 0.5) * (k === 'wild' ? 0.10 : 0.05); b.f = BOTS[i].f + diff + this.MOD[k][ts.type] + form; });
+    this.dress(r);
+    const s = t.st.length ? this.standings(t) : null, me = s ? s.gc.findIndex(x => x.me) + 1 : 0;
+    setTimeout(() => { if (Game.ride === r) Game.toast('🚩 스테이지 ' + (ts.i + 1) + ' · ' + ts.name + (me ? ' — 종합 ' + me + '위' + (me > 1 ? ' (' + this.gapStr(s.gc[me - 1].t - s.gc[0].t) + ')' : '') : ''), 'go'); }, 800);
+  },
+  // 저지: 앞 스테이지까지의 선두가 입는다 (옐로 > 그린 > 물방울)
+  dress(r) {
+    const t = this.cur(); if (!t || !r.tour || !t.st.length) return; const s = this.standings(t), lead = { [s.gc[0].i]: this.YELLOW };
+    if (lead[s.pts[0].i] == null && s.pts[0].pts > 0) lead[s.pts[0].i] = this.GREEN; if (lead[s.kom[0].i] == null && s.kom[0].kom > 0) lead[s.kom[0].i] = this.DOTS;
+    r.bots.forEach((b, i) => { if (lead[i]) b.c = lead[i]; });
+    if (lead[8]) r.jersey = { name: lead[8] === this.YELLOW ? '옐로 저지' : lead[8] === this.GREEN ? '그린 저지' : '산악왕 저지', c: lead[8] };
+  },
+  // 종합 순위: rows[i] = { i, name, me, c, t(시간 합 − 보너스), pts, kom }
+  standings(t) {
+    t = t || this.cur(); const rows = []; for (let i = 0; i < 9; i++) rows.push({ i, name: i < 8 ? BOTS[i].name : '나', me: i === 8, c: i < 8 ? BOTS[i].c : (JERSEYS[Store.d.settings.jersey] || JERSEYS[0]).c, t: 0, pts: 0, kom: 0 });
+    if (t) for (const s of t.st) for (let i = 0; i < 9; i++) { rows[i].t += s.tm[i] || 0; rows[i].pts += s.pt[i] || 0; rows[i].kom += s.km[i] || 0; }
+    const by = f => rows.slice().sort(f);
+    return { rows, gc: by((a, b) => a.t - b.t), pts: by((a, b) => b.pts - a.pts || a.t - b.t), kom: by((a, b) => b.kom - a.kom || a.t - b.t) };
+  },
+  // 완주한 스테이지를 기록하고 결과 화면에 보일 내용을 res.tour 에 담는다. 더할 XP 를 돌려준다
+  record(r, res, completed) {
+    const t = this.cur(); if (!t || !r.tour || r.tour.id !== t.id || r.tour.i !== t.st.length) return 0;
+    const D = this.DEFS[t.id], st = D.stages[r.tour.i];
+    if (!completed || !res.table) { res.tour = { fail: true, i: r.tour.i, name: st.name }; return 0; }
+    const idx = n => n === '나' ? 8 : BOTS.findIndex(b => b.name === n), tm = new Array(9).fill(0), pt = new Array(9).fill(0), km = new Array(9).fill(0);
+    res.table.forEach((x, p) => { const i = x.me ? 8 : idx(x.name); if (i < 0) return; tm[i] = +(x.t - (this.BONUS[p] || 0)).toFixed(1); pt[i] += this.PTS[p] || 0; });
+    // 구간 점수: 구간마다 각자의 가장 빠른 기록으로 1~3위
+    r.segs.forEach(sg => { const best = {};
+      (sg.board || []).forEach((v, k) => { const i = idx((sg.who || [])[k]); if (i >= 0 && (best[i] == null || v < best[i])) best[i] = v; });
+      for (const m of r.segRes) if (m.key === sg.key && (best[8] == null || m.time < best[8])) best[8] = m.time;
+      Object.keys(best).sort((a, b) => best[a] - best[b]).slice(0, 3).forEach((i, p) => { (sg.d.type === 'kom' ? km : pt)[i] += this.SEG[p]; }); });
+    const place = res.place; t.st.push({ tm, pt, km, place, date: res.day });
+    const s = this.standings(t), gcPlace = s.gc.findIndex(x => x.me) + 1, last = t.st.length >= D.stages.length;
+    let xp = 60 + (place === 1 ? 60 : 0);
+    res.tour = { i: r.tour.i, n: D.stages.length, tourName: D.name, name: st.name, place, pts: pt[8], kom: km[8], bonus: this.BONUS[place - 1] || 0, gcPlace, gap: s.gc[gcPlace - 1].t - s.gc[0].t, behind: gcPlace > 1 ? 0 : (s.gc[1].t - s.gc[0].t),
+      gc: s.gc.slice(0, 9).map(x => ({ name: x.name, me: x.me, c: x.c, gap: x.t - s.gc[0].t })), yellow: s.gc[0].name, green: s.pts[0].pts > 0 ? s.pts[0].name : '', dots: s.kom[0].kom > 0 ? s.kom[0].name : '', last };
+    if (last) {
+      xp += 100 + ([0, 400, 250, 150][gcPlace] || 0);
+      const done = { id: t.id, date: res.day, gc: gcPlace, pts: s.pts.findIndex(x => x.me) + 1, kom: s.kom.findIndex(x => x.me) + 1, wins: t.st.filter(x => x.place === 1).length, time: Math.round(s.rows[8].t) };
+      (Store.d.tours || (Store.d.tours = [])).unshift(done); if (Store.d.tours.length > 20) Store.d.tours.length = 20; res.tour.final = done; Store.d.tour = null;
+    }
+    res.tour.xp = xp; return xp;
+  },
+
+  gapStr(g) { return g < 0.05 ? '선두' : '+' + (g >= 60 ? Math.floor(g / 60) + ':' + String(Math.floor(g % 60)).padStart(2, '0') : g.toFixed(0) + '초'); },
+  dot(c) { return '<i class="t-dot" style="background:' + c + '"></i>'; },
+  // 홈 화면 카드
+  homeHtml() {
+    const t = this.cur(), past = Store.d.tours || [];
+    if (!t) {
+      let h = '<p class="t-lead">며칠에 걸쳐 스테이지를 하나씩 달려 종합 순위를 겨룹니다. 스프린터는 평지에서, 클라이머는 산에서 강해요.</p><div class="t-pick">';
+      for (const id in this.DEFS) { const d = this.DEFS[id]; h += '<button class="btn" data-tour="' + id + '"><b>' + d.name + '</b><small>' + d.desc + '</small></button>'; }
+      h += '</div>'; if (past.length) { const p = past[0], d = this.DEFS[p.id]; h += '<p class="t-past">지난 투어: ' + (d ? d.name : '') + ' 종합 ' + p.gc + '위' + (p.wins ? ' · 스테이지 ' + p.wins + '승' : '') + ' (' + p.date + ')</p>'; }
+      return h;
+    }
+    const D = this.DEFS[t.id], i = this.next(t), s = this.standings(t), me = s.gc.findIndex(x => x.me) + 1;
+    let h = '<div class="t-stages">' + D.stages.map((st, k) => { const done = t.st[k]; return '<div class="t-st' + (done ? ' done' : k === i ? ' now' : '') + '"><span>' + this.TYPE[st.type].icon + '</span><b>' + (k + 1) + '. ' + st.name + '</b><em>' + (done ? done.place + '위' : (ROUTES[st.route] ? (ROUTES[st.route].len * st.laps / 1000).toFixed(1) + ' km' : '')) + '</em></div>'; }).join('') + '</div>';
+    if (t.st.length) {
+      h += '<div class="t-gc"><small>종합 순위 (' + t.st.length + ' / ' + D.stages.length + ' 스테이지)</small>';
+      const show = s.gc.slice(0, 3); if (me > 3) show.push(s.gc[me - 1]);
+      for (const x of show) { const p = s.gc.indexOf(x) + 1; h += '<div class="t-row' + (x.me ? ' me' : '') + '"><span>' + p + '</span>' + this.dot(p === 1 ? this.YELLOW : x.c) + '<b>' + x.name + '</b><em>' + this.gapStr(x.t - s.gc[0].t) + '</em></div>'; }
+      h += '<p class="t-jer">' + this.dot(this.YELLOW) + '옐로 ' + s.gc[0].name + (s.pts[0].pts > 0 ? ' · ' + this.dot(this.GREEN) + '그린 ' + s.pts[0].name + ' ' + s.pts[0].pts + '점' : '') + (s.kom[0].kom > 0 ? ' · ' + this.dot(this.DOTS) + '산악왕 ' + s.kom[0].name + ' ' + s.kom[0].kom + '점' : '') + '</p></div>';
+    }
+    const st = D.stages[i];
+    h += '<div class="t-go"><button class="btn primary" id="btnTourGo">스테이지 ' + (i + 1) + ' 출발 — ' + this.TYPE[st.type].name + '</button><button class="btn ghost" id="btnTourQuit">투어 그만두기</button></div>';
+    return h;
+  },
+  // 결과 화면 카드
+  sumHtml(res) {
+    const T = res.tour; if (!T) return '';
+    if (T.fail) return '<div class="card mission"><span>🚩</span><div><small>스테이지 투어</small><b>' + T.name + ' — 완주해야 기록돼요. 다시 도전할 수 있어요.</b></div></div>';
+    let h = '<div class="card t-sum"><h3>' + (T.final ? '🏆 ' + T.tourName + ' 완주 — 종합 ' + T.gcPlace + '위' : '🚩 ' + T.tourName + ' · 스테이지 ' + (T.i + 1) + ' / ' + T.n) + ' <em>+' + T.xp + ' XP</em></h3>';
+    h += '<p>' + T.name + ' <b>' + T.place + '위</b>' + (T.bonus ? ' (보너스 −' + T.bonus + '초)' : '') + (T.pts ? ' · 포인트 +' + T.pts : '') + (T.kom ? ' · 산악 +' + T.kom : '') + ' → 종합 <b>' + T.gcPlace + '위</b> ' + (T.gcPlace === 1 ? '(2위와 ' + this.gapStr(T.behind).replace('+', '') + ' 차)' : '(' + this.gapStr(T.gap) + ')') + '</p><div class="t-gc">';
+    T.gc.slice(0, 5).concat(T.gcPlace > 5 ? [T.gc[T.gcPlace - 1]] : []).forEach(x => { const p = T.gc.indexOf(x) + 1; h += '<div class="t-row' + (x.me ? ' me' : '') + '"><span>' + p + '</span>' + this.dot(p === 1 ? this.YELLOW : x.c) + '<b>' + x.name + '</b><em>' + this.gapStr(x.gap) + '</em></div>'; });
+    h += '<p class="t-jer">' + this.dot(this.YELLOW) + '옐로 ' + T.yellow + (T.green ? ' · ' + this.dot(this.GREEN) + '그린 ' + T.green : '') + (T.dots ? ' · ' + this.dot(this.DOTS) + '산악왕 ' + T.dots : '') + '</p></div>';
+    if (T.final) h += '<p class="t-past">스테이지 ' + T.final.wins + '승 · 포인트 ' + T.final.pts + '위 · 산악 ' + T.final.kom + '위. 홈 화면에서 새 투어를 시작할 수 있어요.</p>';
+    return h + '</div>';
+  }
 };
 
 /* ===== 음성 안내 · GPX 내 코스 · 훈련 부하(TSS) · 파워 커브 · FTP 제안 ===== */

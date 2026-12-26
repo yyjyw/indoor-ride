@@ -33,6 +33,11 @@
       <div id="jerseys" class="jerseys"></div>
     </section>
 
+    <section class="card" id="cardTour">
+      <h2>스테이지 투어 <small id="tourTxt"></small></h2>
+      <div id="tourBox"></div>
+    </section>
+
     <section class="card" id="cardPlan">
       <h2>이번 주 훈련 계획 <small id="planTxt"></small></h2>
       <div id="planRow" class="opt-row"><span>목표</span></div>
@@ -66,6 +71,7 @@
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
       <div id="todRow" class="opt-row"><span>시간·날씨</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button><button data-tod="fog">안개</button><button data-tod="rain">비</button></div>
+      <div id="gqRow" class="opt-row"><span>화질</span><button data-gq="">자동</button><button data-gq="best">선명하게</button><button data-gq="smooth">부드럽게</button><button data-gq="light">가볍게</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
       <label class="check" id="questRow"><input type="checkbox" id="optQuest"><span>주행 중 퀘스트 <small>레이스·자유 라이드에서 2~3분마다 짧은 도전이 나와요(전력 질주, 스피드 게이트, 추격, 오르막 공략 등). 성공하면 경험치를 받고, 연속으로 성공하면 더 많이 받아요.</small></span></label>
@@ -102,6 +108,10 @@
       <div id="history"></div>
     </section>
     <div class="row end" style="margin-top:6px"><small id="bakMsg" class="gpx-msg"></small><button id="btnBackup" class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 백업 파일 저장</button><label class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px;cursor:pointer">백업 불러오기<input type="file" id="bakFile" accept=".json,application/json,text/plain,application/octet-stream" hidden></label><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
+    <details class="card diag" id="cardDiag"><summary>기기 점검 <small>태블릿·폰에서 처음 탈 때: 연결과 화면 속도를 한 번에 확인하고 복사할 수 있어요</small></summary>
+      <pre id="diagTxt"></pre>
+      <div class="row end"><small id="diagMsg" class="gpx-msg"></small><button id="btnDiag" class="btn ghost">다시 읽기</button><button id="btnDiagCopy" class="btn">복사</button></div>
+    </details>
     <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 기기를 바꿀 때를 대비해 가끔 「기록 백업 파일 저장」을 눌러 두세요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
   </div>
 </div>

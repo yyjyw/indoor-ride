@@ -60,6 +60,12 @@ const UI = {
     $('btnHr').addEventListener('click', () => { if (Sensors.bleOk) Sensors.connectHR(); });
     $('btnSim').addEventListener('click', () => Sensors.useSim(Sensors.src !== 'sim'));
     $('btnStart').addEventListener('click', () => this.startRide());
+    $('tourBox').addEventListener('click', e => {      // 스테이지 투어: 고르기·출발·그만두기
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.tour) { Tour.begin(b.dataset.tour); this.renderHome(); }
+      else if (b.id === 'btnTourQuit') { if (confirm('투어를 그만둘까요? 지금까지의 스테이지 기록이 사라져요.')) { Tour.quit(); this.renderHome(); } }
+      else if (b.id === 'btnTourGo') { Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
+    });
     $('cardLive').addEventListener('click', e => {      // 중단된 라이드: 이어 타기 · 여기까지 저장 · 버리기
       const b = e.target.closest('[data-live]'); if (!b) return; const a = b.dataset.live;
       if (a === 'drop') { if (confirm('중단된 라이드를 버릴까요? 되돌릴 수 없어요.')) { Game.unsnap(); this.renderHome(); } return; }
@@ -82,6 +88,7 @@ const UI = {
       if (del) { const rt = ROUTES[del.dataset.del]; if (rt && confirm('「' + rt.def.name + '」 코스를 지울까요? 이 코스의 구간 기록과 최고 기록도 함께 지워져요.')) { Gpx.remove(del.dataset.del); this.renderHome(); $('gpxMsg').className = 'gpx-msg'; $('gpxMsg').textContent = '코스를 지웠어요.'; } return; }
       const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
+    $('gqRow').addEventListener('click', e => { const b = e.target.closest('[data-gq]'); if (!b) return; S.gq = b.dataset.gq; Store.save(); this.renderHome(); });      // 화질: 고급 3D 의 시작 단계를 직접 고른다
     $('todRow').addEventListener('click', e => { const b = e.target.closest('[data-tod]'); if (!b) return; S.tod = b.dataset.tod; Store.save(); this.renderHome(); });      // 시간대: 고급 3D 화면의 빛과 하늘
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
     $('workouts').addEventListener('click', e => {
@@ -202,6 +209,7 @@ const UI = {
     const D = Store.d, S = D.settings, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
     $('lvNum').textContent = 'Lv.' + lv; $('xpFill').style.width = ((D.xp - a) / (b - a) * 100) + '%'; $('xpTxt').textContent = Math.round(D.xp - a) + ' / ' + (b - a) + ' XP';
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
+    { const t = Tour.cur(), d = Tour.def(t); $('tourTxt').textContent = t ? d.name + ' · ' + t.st.length + ' / ' + d.stages.length : ''; $('tourBox').innerHTML = Tour.homeHtml(); }      // 스테이지 투어
     { const st = chalStatus(D), f = v => v >= 100 ? Math.round(v) : +v.toFixed(1);      // 이번 주 챌린지
       $('chalBox').innerHTML = '<small>이번 주 챌린지 · 하나에 +150 XP</small>' + st.list.map(x => '<div class="chal-row' + (x.done ? ' done' : '') + '"><span>' + x.c.icon + '</span><span>' + x.c.text + '</span><em>' + (x.done ? '완료 ✓' : f(x.v) + ' / ' + x.c.goal + ' ' + x.c.unit) + '</em><div class="bar"><i style="width:' + Math.round(x.v / x.c.goal * 100) + '%"></i></div></div>').join(''); }
     const ms = todayMission(), mDone = D.missionDay === dayStr();
@@ -229,6 +237,7 @@ const UI = {
     $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('myWoRow').classList.toggle('hidden', S.mode !== 'workout'); if (S.mode !== 'workout') $('myWoEdit').classList.add('hidden'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
+    for (const el of $('gqRow').querySelectorAll('[data-gq]')) el.classList.toggle('on', el.dataset.gq === (S.gq || '')); $('gqRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
       $('woCats').innerHTML = WO_CATS.filter(c => c[0] === 'all' || WORKOUTS.some(w => w.cat === c[0])).map(c => '<button type="button" data-wcat="' + c[0] + '"' + (this.woCat === c[0] ? ' class="on"' : '') + '>' + c[1] + (c[0] === 'all' ? ' ' + WORKOUTS.length : '') + '</button>').join(''); $('woCats').classList.toggle('hidden', S.mode !== 'workout'); }
@@ -340,6 +349,7 @@ const UI = {
     }
     const pst = res.saved ? planStatus(D) : null;
     if (pst) h += '<div class="card mission' + (pst.done >= pst.items.length ? ' done' : '') + '"><span>📅</span><div><small>이번 주 훈련 계획 · ' + pst.plan.name + '</small><b>' + pst.done + ' / ' + pst.items.length + ' 완료' + (pst.done >= pst.items.length ? ' — 이번 주 목표 달성!' : '') + '</b></div></div>';
+    if (res.tour) h += Tour.sumHtml(res);
     if (res.quest) h += '<div class="card mission' + (res.quest.ok ? ' done' : '') + '"><span>🎯</span><div><small>주행 중 퀘스트 · +' + res.quest.xp + ' XP' + (res.quest.best >= 2 ? ' · 최고 ' + res.quest.best + '연속' : '') + '</small><b>' + res.quest.ok + ' / ' + res.quest.n + ' 성공</b>' +
       '<div class="q-list">' + (res.questLog || []).map(x => '<i class="' + (x.ok ? 'ok' : 'no') + '">' + x.icon + ' ' + x.name + (x.ok ? ' +' + x.xp : '') + '</i>').join('') + '</div></div></div>';
     for (const t of res.chal || []) h += '<div class="card mission done"><span>🏆</span><div><small>이번 주 챌린지 완료 · +150 XP</small><b>' + t + '</b></div></div>';

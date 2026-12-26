@@ -59,6 +59,7 @@ const Sensors = {
     this.retrying = false; this.log('다시 연결하지 못했어요. 페달을 돌려 깨운 뒤 다시 연결해 주세요.');
   },
   _onPower(dv) {
+    if (this.tap) { try { this.tap(dv); } catch (e) { } }      // 기기 점검(Diag)이 받은 그대로를 적어 둔다
     if (dv.byteLength < 4) return;
     if (!this.pkts++) this.log('첫 데이터 받음: ' + dv.byteLength + '바이트, flags 0x' + dv.getUint16(0, true).toString(16).padStart(4, '0') + ', ' + dv.getInt16(2, true) + ' W');
     const flags = dv.getUint16(0, true), power = dv.getInt16(2, true);
