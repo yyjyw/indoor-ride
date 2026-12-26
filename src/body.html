@@ -47,10 +47,12 @@
       </div>
       <p class="hint" id="modeDesc"></p>
       <div id="routes" class="routes"></div>
+      <div id="gpxRow" class="opt-row"><span>내 코스</span><label class="gpx-btn">GPX 불러오기<input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream" hidden></label><small id="gpxMsg" class="gpx-msg">스트라바·가민에서 내보낸 GPX 파일로 실제 길을 코스로 만들어요. (5개까지)</small></div>
       <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
       <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
       <div id="workouts" class="workouts"></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
+      <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
     </section>
 
     <div class="start-bar"><div id="startMsg" class="warn"></div><button id="btnStart" class="btn start">라이드 시작</button></div>
@@ -61,6 +63,15 @@
       <label class="goal">주간 목표<span><input id="inGoal" type="number" inputmode="numeric" min="5" max="1000" step="5"><i>km</i></span></label>
       <div id="totals" class="totals"></div>
       <div id="bests" class="totals"></div>
+    </section>
+
+    <section class="card" id="cardFit">
+      <h2>체력 추이 <small>최근 8주</small></h2>
+      <div id="fitNums" class="totals"></div>
+      <p class="hint" id="fitDesc"></p>
+      <canvas id="fitChart" class="an-chart fit-chart"></canvas>
+      <div class="an-legend"><span><i style="background:rgba(255,178,36,.7)"></i>하루 훈련 부하 (TSS)</span><span><i style="background:#4aa3ff;height:3px;vertical-align:3px"></i>체력 CTL (42일 평균)</span><span><i style="background:#ff7aa8;height:2px;vertical-align:3px"></i>피로 ATL (7일 평균)</span></div>
+      <p class="hint">TSS는 라이드의 강도와 시간을 합친 훈련량이에요(FTP로 1시간 = 100). 컨디션 = 체력 − 피로. FTP 값이 맞아야 숫자도 맞아요.</p>
     </section>
 
     <section class="card">
