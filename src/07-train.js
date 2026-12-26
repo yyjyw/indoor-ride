@@ -26,6 +26,12 @@ const Voice = {
   dur(s) { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return (m ? m + '분' : '') + (m && r ? ' ' : '') + (r || !m ? r + '초' : ''); },
   step(st, ftp, lead) { return (lead || '') + st[2] + ', ' + Math.round(st[1] * ftp) + '와트, ' + this.dur(st[0]); },
   // 오르막 코치: 조언(무겁게/가볍게/유지)이 바뀌어 4초 넘게 이어지면 말해 준다. 1초마다 불린다
+  // 무산소 배터리: 20% 아래로 떨어질 때와 다시 찼을 때 한 번씩 (워크아웃 중에는 단계 안내가 먼저라 말하지 않는다)
+  batt(r) {
+    const q = r.wbal / r.wcap; if (r.mode === 'workout') return;
+    if (q < 0.2 && !r.bLow) { r.bLow = true; this.say('무산소 배터리 20퍼센트. 곧 바닥나요'); }
+    else if (q >= 0.85 && r.bLow) { r.bLow = false; this.say('배터리가 다시 찼어요'); }
+  },
   coach(r) {
     if (!r.coachT || r.cad <= 0 || r.power < 30) { r.cvS = ''; r.cvN = 0; if (!r.coachT) r.cvSaid = ''; return; }
     const d = r.cad - r.coachT, s = Math.abs(d) <= COACH_BAND ? 'ok' : d > 0 ? 'hv' : 'lt';
@@ -152,6 +158,11 @@ const PC_DURS = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600];
 const PC_LBL = { 5: '5초', 15: '15초', 30: '30초', 60: '1분', 120: '2분', 300: '5분', 600: '10분', 1200: '20분', 1800: '30분', 3600: '60분' };
 const Train = {
   // 1초 간격 파워 기록에서 d초 최고 평균
+  /* 무산소 배터리(W′): FTP 보다 세게 밟을 때 쓰고, 약하게 밟으면 다시 차는 에너지(J).
+     용량은 몸무게 1 kg 에 250 J 로 잡고(70 kg → 17.5 kJ), 2·5·10분 최고 기록이 그보다 많이 썼으면 그 값으로 키운다. */
+  wcap(D) { const b = D.best || {}, f = D.settings.ftp || 200; let w = 0; for (const d of [120, 300, 600]) if (b[d] > f) w = Math.max(w, (b[d] - f) * d); const base = clamp((D.settings.weight || 70) * 250, 12000, 24000); return { w: Math.round(clamp(Math.max(w, base), 12000, 36000)), est: w <= base }; },
+  // 1초 지난 뒤의 배터리: FTP 위는 그대로 빠지고, 아래는 비어 있는 만큼 빨리 찬다 (Skiba 의 미분식)
+  wstep(bal, cap, p, cp) { return p > cp ? bal - (p - cp) : Math.min(cap, bal + (cp - p) * (cap - bal) / cap); },
   bestOf(sp, d) { const n = sp.length; if (n < d) return 0; let s = 0, m = 0; for (let i = 0; i < n; i++) { s += sp[i]; if (i >= d) s -= sp[i - d]; if (i >= d - 1) m = Math.max(m, s / d); } return Math.round(m); },
   curve(sp) { const o = {}; for (const d of PC_DURS) o[d] = this.bestOf(sp, d); return o; },
   // IF = NP/FTP, TSS = 초 × NP × IF ÷ (FTP × 3600) × 100. NP 가 없으면(1분 미만) 평균 파워
@@ -188,6 +199,25 @@ const Train = {
     }
     let wk = 0; for (let i = out.length - 7; i < out.length; i++) wk += out[i].tss;
     return { days: out, ctl, atl, form: ctl - atl, has, wk, span };      // span = 첫 기록이 며칠 전인지
+  },
+  /* 오늘의 추천: 컨디션(CTL − ATL), 어제·그제 훈련량, 주간 계획을 보고 오늘 할 것 하나를 고른다.
+     { icon, text, why, pick: { mode, wo | route } } — 숫자 기준은 일반적인 훈련 지침을 따른 초깃값이다. */
+  today(D) {
+    const F = this.fitness(D), m = this.daily(D), now = new Date(), tss = k => m[dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - k))] || 0;
+    const t0 = tss(0), t1 = tss(1), t2 = tss(2), recent = D.history.slice(0, 2).map(h => h.woId), ps = planStatus(D), next = ps && ps.items.find(i => !i.done);
+    const W = (...ids) => { const id = ids.find(i => !recent.includes(i)) || ids[0], w = WORKOUTS.find(x => x.id === id); return { mode: 'workout', wo: id, label: w.name }; };
+    const f = this.sign(F.form), hardWo = id => ['vo2', 'thr', 'ou', '3030', 'pyr', 'spr', 'ramp', 'ftp'].includes(id);
+    let last = 99; for (let k = 0; k < 60; k++) if (tss(k) > 0) { last = k; break; }
+    if (!F.has) return { icon: '🚴', text: '강변 자유 라이드로 가볍게 시작', why: '기록이 쌓이면 컨디션을 보고 그날 할 훈련을 골라 드려요.', pick: { mode: 'free', route: 'river', label: '강변 자유 라이드' } };
+    if (t0 >= 30) return { icon: '✅', text: '오늘 훈련은 충분해요', why: '오늘 쌓은 훈련 부하가 TSS ' + t0 + '예요. 더 타고 싶다면 회복 라이드만 가볍게.', pick: W('rec') };
+    if (F.form < -30) return { icon: '🛌', text: '쉬거나 회복 라이드 20분', why: '컨디션 ' + f + ': 피로가 많이 쌓였어요. 오늘 쉬어야 다음 훈련이 먹혀요.', pick: W('rec') };
+    if (t1 >= 80 || (t1 >= 50 && t2 >= 50)) return { icon: '🌿', text: '편하게 ' + W('z2', 'rec').label, why: (t1 >= 80 ? '어제 세게 탔어요(TSS ' + t1 + ').' : '이틀 연달아 훈련했어요.') + ' 오늘은 숨이 차지 않을 만큼만.', pick: W('z2', 'rec') };
+    if (last >= 10) { const p = W('tempo', 'z2'); return { icon: '🚴', text: p.label, why: (last >= 60 ? '두 달 넘게' : last + '일') + ' 쉬었어요. 몸은 쌩쌩해도 체력(CTL)은 내려갔으니 무리하지 말고 다시 시작해요.', pick: p }; }
+    if (next && !(F.form < -20 && next.x.wo && hardWo(next.x.wo))) return { icon: '📅', text: '훈련 계획: ' + next.label, why: '이번 주 ' + ps.done + ' / ' + ps.items.length + ' 완료' + (ps.rest ? ' · 회복 주' : '') + ' · 컨디션 ' + f, pick: next.x.wo ? { mode: 'workout', wo: next.x.wo, label: next.label } : { mode: 'free', route: next.x.route, label: next.label } };
+    if (F.form < -10) { const p = W('z2', 'tempo'); return { icon: '🌿', text: p.label, why: '컨디션 ' + f + ': 훈련 피로가 남아 있어요. 강도는 낮추고 시간으로 채워요.', pick: p }; }
+    if (F.form <= 5) { const p = W('ss', 'ou', 'tempo'); return { icon: '🎯', text: p.label, why: '컨디션 ' + f + ': 균형 잡힌 상태예요. FTP를 올리는 훈련을 하기 좋아요.', pick: p }; }
+    if (F.form <= 20) { const p = W('vo2', 'thr', '3030', 'pyr'); return { icon: '🔥', text: p.label, why: '컨디션 ' + f + ': 몸이 가벼운 날이에요. 세게 가거나 레이스로 기록에 도전해요.', pick: p }; }
+    const p = W('thr', 'vo2'); return { icon: '🔥', text: p.label, why: '컨디션 ' + f + ': 아주 쌩쌩해요. 기록에 도전하기 좋은 날이에요.', pick: p };
   },
   formText(F) {
     if (!F.has) return '아직 기록이 없어요. 라이드를 마치면 훈련 부하(TSS)가 쌓여요.';

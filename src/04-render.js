@@ -510,7 +510,13 @@ function buildScenery(rt) {
       gcol[i] = '#' + m.map(c => Math.round(c).toString(16).padStart(2, '0')).join('');
     } else gcol[i] = T.grass[band];
     if (i % 10 === 0) { add(i, 'post', -1.1, 0.9); add(i, 'post', 1.1, 0.9); }
-    if (th === 'river') {
+    if (rt.def.scene === 'causeway') {      // 방조제: 양쪽 난간과 방파석, 바다 위 풍력발전기
+      if (i % 2 === 0) { add(i, 'guard', -1.56, 0.85); add(i, 'guard', 1.56, 0.85); }
+      if (r() < 0.10) add(i, 'rockB', -(1.8 + r() * 0.5), 0.8 + r() * 1.3);
+      if (r() < 0.10) add(i, 'rockB', 1.8 + r() * 0.5, 0.8 + r() * 1.3);
+      if (i % 170 === 85) add(i, 'turbine', -(15 + r() * 12), 40 + r() * 12);
+      if (i % 420 === 300) add(i, 'turbine', 24 + r() * 14, 42 + r() * 10);
+    } else if (th === 'river') {
       if (i % 30 === 15) add(i, 'lamp', -1.22, 5.6);
       if (r() < 0.085) add(i, r() < 0.65 ? 'tree' : 'tree2', -(1.9 + r() * 5), 5 + r() * 3.5);
       if (r() < 0.05) add(i, 'tree', -(7 + r() * 11), 6 + r() * 4);

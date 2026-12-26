@@ -42,8 +42,31 @@ async def main():
         await pg.wait_for_selector('#home:not(.hidden)'); await pg.click('[data-mode="workout"]')
         pg.once('dialog', lambda d: asyncio.ensure_future(d.accept())); await pg.click('[data-wdel]'); await pg.wait_for_timeout(300)
         check('지우면 목록·저장에서 빠지고 기본 워크아웃으로', await ev("WORKOUTS.length") == n0 and await ev("Store.d.settings.workout === 'tempo' && JSON.parse(localStorage.getItem('indoorRide.v1')).myWo.length === 0"))
-        for i in range(6): await ev(f"MyWo.add('w{i}', '5분 60%')")
-        check('5개까지만', await ev('Store.d.myWo.length') == 5 and '5개까지' in (await ev("MyWo.add('x', '5분 60%').err")))
+        # 파일에서 가져오기: 즈위프트(.zwo), ERG(와트), MRC(%)
+        ZWO = """<workout_file><author>t</author><name>Test SST</name><description>d</description><sportType>bike</sportType><workout>
+          <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.75"/><SteadyState Duration="480" Power="0.9"><textevent timeoffset="10" message="go"/></SteadyState>
+          <IntervalsT Repeat="4" OnDuration="60" OffDuration="120" OnPower="1.2" OffPower="0.5"/><FreeRide Duration="120"/><Cooldown Duration="300" PowerLow="0.3" PowerHigh="0.6"/></workout></workout_file>"""
+        z = await ev("(t => { const r = MyWo.fromFile(t, 'x.zwo'); return r.err ? r : { name: r.def.name, total: r.total, n: r.def.steps.length, steps: r.def.steps }; })", ZWO) if False else await pg.evaluate("t => { const r = MyWo.fromFile(t, 'x.zwo'); return r.err ? r : { name: r.def.name, total: r.total, n: r.def.steps.length, steps: r.def.steps }; }", ZWO)
+        st = z.get('steps') or []
+        check('zwo: 이름·전체 시간(10+8+12+2+5분)', z.get('name') == 'Test SST' and z.get('total') == 2220, z)
+        check('zwo: 워밍업은 올라가고 쿨다운은 내려감', st and st[0][2] == '워밍업' and st[0][1] < [x for x in st if x[2] == '워밍업'][-1][1] and st[-1][2] == '쿨다운' and [x for x in st if x[2] == '쿨다운'][0][1] > st[-1][1], st[:3] + st[-3:])
+        check('zwo: 되풀이 4번(120% 1분 ↔ 50% 2분), 스윗스팟 8분', sum(1 for x in st if x[0] == 60 and x[1] == 1.2) == 4 and sum(1 for x in st if x[0] == 120 and x[1] == 0.5) == 4 and any(x[0] == 480 and x[1] == 0.9 for x in st), st)
+        ERG = "[COURSE HEADER]\nVERSION = 2\nUNITS = ENGLISH\nDESCRIPTION = erg test\nFILE NAME = e.erg\nFTP = 250\nMINUTES WATTS\n[END COURSE HEADER]\n[COURSE DATA]\n0.00\t125\n5.00\t125\n5.00\t250\n10.00\t250\n10.00\t125\n13.00\t125\n[END COURSE DATA]\n"
+        e = await pg.evaluate("t => { const r = MyWo.fromFile(t, 'e.erg'); return r.err ? r : { total: r.total, steps: r.def.steps.map(x => [x[0], x[1]]) }; }", ERG)
+        check('erg: 와트를 파일의 FTP 로 나눠 비율로', e.get('steps') == [[300, 0.5], [300, 1], [180, 0.5]], e)
+        MRC = "[COURSE HEADER]\nMINUTES PERCENT\n[END COURSE HEADER]\n[COURSE DATA]\n0 50\n4 90\n4 105\n9 105\n9 50\n12 50\n[END COURSE DATA]"
+        m = await pg.evaluate("t => { const r = MyWo.fromFile(t, 'm.mrc'); return r.err ? r : { total: r.total, steps: r.def.steps.map(x => [x[0], x[1]]) }; }", MRC)
+        ms = m.get('steps') or []
+        check('mrc: 올라가는 구간은 계단으로, 전체 12분', m.get('total') == 720 and len(ms) >= 6 and ms[0][1] < ms[3][1] < 0.9 and [300, 1.05] in ms, m)
+        check('모르는 파일은 안내', '.zwo' in ((await pg.evaluate("MyWo.fromFile('hello world', 'a.txt')")).get('err') or ''))
+        check('가져온 것은 목록·저장에 들어감', await ev("Store.d.myWo.length === 3 && JSON.parse(localStorage.getItem('indoorRide.v1')).myWo.length === 3 && WORKOUTS.some(w => w.name === 'Test SST')"))
+        import tempfile, os as _os
+        tf = _os.path.join(tempfile.gettempdir(), 'ir_test.zwo'); open(tf, 'w', encoding='utf-8').write(ZWO.replace('Test SST', 'From File'))
+        await pg.set_input_files('#woFile', tf); await pg.wait_for_timeout(400)
+        check('파일 고르기 버튼으로 가져오기', await ev("WORKOUTS.some(w => w.name === 'From File') && Store.d.settings.workout === Store.d.myWo[3].id") and '가져왔어요' in await pg.inner_text('#myWoMsg'), await pg.inner_text('#myWoMsg'))
+        await ev("Store.d.myWo.slice().forEach(d => MyWo.remove(d.id)); 0")
+        for i in range(13): await ev(f"MyWo.add('w{i}', '5분 60%')")
+        check('12개까지만', await ev('Store.d.myWo.length') == 12 and '12개까지' in (await ev("MyWo.add('x', '5분 60%').err")))
         await ev("(() => { const d = JSON.parse(localStorage.getItem('indoorRide.v1')); d.myWo = [{ id: 'myx', name: 'a', steps: [[60, 9, 'x']] }, { id: 'bad' }, null, d.myWo[0]]; d.settings.workout = 'gone'; localStorage.setItem('indoorRide.v1', JSON.stringify(d)); })()")
         await pg.reload(); check('깨진 저장 데이터는 버리고 열림', await ev("Store.d.myWo.length === 1 && Store.d.settings.workout === 'tempo'") and await pg.is_visible('#btnStart'))
         check('오류 없음', not errs, errs[:3]); await b.close()

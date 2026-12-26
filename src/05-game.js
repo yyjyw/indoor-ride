@@ -8,8 +8,9 @@ const Game = {
       rt, mode, laps, total: laps * rt.len, mass: s.weight + s.bike, weight: s.weight, ftp: s.ftp, jersey: JERSEYS[s.jersey] || JERSEYS[0],
       t: 0, started: false, dist: 0, v: 0, climbed: 0, lap: 1, lapT0: 0, power: 0, cad: 0, hr: 0, acc: 0,
       sp: [], sc: [], sh: [], sd: [], se: [], kj: 0, t0wall: Date.now(), res: null, bots: [], ghost: null, rec: [], segs: [], segRes: [], newPr: 0, xpBonus: 0,
-      x: 0.4, phase: 0, draft: 0, stand: 0, psum: 0, pShow: 0, coachOn: s.coach !== false && mode !== 'workout', coachT: 0, coachN: 0, coachOk: 0, coachIn: false, coachAnn: -99, wo: null, paused: false, done: false, finT: 0, flags: {}, moving: false
+      x: 0.4, phase: 0, draft: 0, stand: 0, psum: 0, pShow: 0, coachOn: s.coach !== false && mode !== 'workout', coachT: 0, coachN: 0, coachOk: 0, coachIn: false, coachAnn: -99, wcap: 1, wbal: 1, wlow: 1, wPk: 1, wBurn: false, wTr: 1, matches: 0, sw: [], wo: null, paused: false, done: false, finT: 0, flags: {}, moving: false
     };
+    r.wcap = Train.wcap(Store.d).w; r.wbal = r.wlow = r.wPk = r.wTr = r.wcap;
     r.segs = rt.def.timed.map((d, i) => ({ d, key: rt.id + ':' + i, on: false, next: d.start, t0: 0, splits: [], ann: false, pr: null }));
     if (mode === 'race') {
       const diff = DIFFS[s.difficulty] || DIFFS[1], lanes = [-0.45, -0.05, 0.3, 0.65];
@@ -22,16 +23,45 @@ const Game = {
     for (const b of r.bots) b.seg = r.segs.map(s => ({ next: s.d.start, t0: -1 }));
     if (mode === 'workout') { const def = WORKOUTS.find(w => w.id === s.workout) || WORKOUTS[0]; r.wo = { def, i: 0, ts: 0, ok: 0, work: 0, tsum: 0, tn: 0, done: false, total: def.steps.reduce((a, x) => a + x[0], 0), el: 0 }; }
     R.setRoute(rt); R.resize(); Profile.build(rt);
-    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0;
+    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.snapAt = Date.now();
     this.toast('페달을 밟으면 출발해요');
     HUD.setup(r);
     if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); this.frame(ts); }; requestAnimationFrame(this._loop); }
   },
 
+  /* --- 이어 타기: 타는 중에 15초마다 지금 상태를 따로 저장해 둔다. 브라우저가 닫히거나 새로고침돼도 홈 화면에서 이어 탈 수 있다 --- */
+  LIVE: 'indoorRide.live',
+  snap() {
+    const r = this.ride; if (!r || r.done || !r.started || r.t < 30) return;
+    try {
+      const o = {}; for (const k in r) if (k !== 'rt' && k !== 'jersey' && k !== 'ghost' && k !== 'res' && k !== 'wo') o[k] = r[k];
+      o.rtId = r.rt.id; o.rtName = r.rt.def.name; o.at = Date.now(); o.sim = Sensors.src === 'sim'; if (r.wo) { o.woS = Object.assign({}, r.wo); o.woS.def = r.wo.def.id; }
+      localStorage.setItem(this.LIVE, JSON.stringify(o)); this.snapAt = Date.now();
+    } catch (e) { }
+  },
+  unsnap() { try { localStorage.removeItem(this.LIVE); } catch (e) { } },
+  // 저장해 둔 것이 쓸 만하면 돌려준다(6시간 안, 1분 넘게 탄 것, 코스·워크아웃이 아직 있는 것)
+  saved() {
+    try {
+      const o = JSON.parse(localStorage.getItem(this.LIVE) || 'null'); if (!o || !o.rtId || !(o.t >= 60) || !Array.isArray(o.sp) || Date.now() - o.at > 6 * 3600e3 || !ROUTES[o.rtId]) return null;
+      if (o.woS && !WORKOUTS.some(w => w.id === o.woS.def)) return null; return o;
+    } catch (e) { return null; }
+  },
+  // 저장해 둔 상태로 다시 시작한다(일시정지 상태로 열린다). 못 하면 false
+  resume() {
+    const o = this.saved(); if (!o) return false; const s = Store.d.settings;
+    s.route = o.rtId; s.mode = o.mode; if (o.mode === 'race' && o.laps) s.laps = o.laps; if (o.woS) s.workout = o.woS.def;
+    this.start(); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
+    const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; Object.assign(r, o, keep);
+    if (keep.wo && woS) Object.assign(r.wo, woS, { def: keep.wo.def });
+    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
+    return true;
+  },
   toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
 
   frame(ts) {
     const r = this.ride; if (!r || !this.running) return;
+    Amb.tick(r);
     const dtReal = this.last ? Math.min(0.1, (ts - this.last) / 1000) : 0.016; this.last = ts;
     let dt = 0;
     if (r.done && r.res) { r.dist += r.v * dtReal; r.v *= (1 - 0.35 * dtReal); r.phase += 3 * dtReal; for (const b of r.bots) { b.pos += b.v * dtReal; b.phase += 8 * dtReal; } }
@@ -161,7 +191,12 @@ const Game = {
       if (r.coachT && r.power > 30 && r.cad > 0) { r.coachN++; if (Math.abs(r.cad - r.coachT) <= COACH_BAND) r.coachOk++; }
       r.sp.push(Math.round(r.power)); r.sc.push(Math.round(r.cad)); r.sh.push(r.hr); r.sd.push(+r.dist.toFixed(1)); r.se.push(+elevAt(rt, r.dist).toFixed(1));
       if (r.sp.length % 2 === 0) r.rec.push(Math.round(r.dist));
+      { const W = r.wcap; r.wbal = Train.wstep(r.wbal, W, r.power, r.ftp); if (r.wbal < r.wlow) r.wlow = r.wbal;      // 무산소 배터리와 「성냥」(배터리를 20% 넘게 한 번에 쓴 횟수)
+        if (!r.wBurn) { if (r.wbal > r.wPk) r.wPk = r.wbal; if (r.wbal < r.wPk - 0.2 * W) { r.wBurn = true; r.matches++; r.wTr = r.wbal; } }
+        else { if (r.wbal < r.wTr) r.wTr = r.wbal; if (r.wbal > r.wTr + 0.1 * W) { r.wBurn = false; r.wPk = r.wbal; } }
+        r.sw.push(Math.round(clamp(r.wbal / W, 0, 1) * 100)); Voice.batt(r); }
       Voice.coach(r);
+      if (Date.now() - (this.snapAt || 0) > 15000) this.snap();
       if (r.wo && !r.wo.done) this.woTick();
     }
   },
@@ -169,6 +204,7 @@ const Game = {
   woTick() {
     const r = this.ride, w = r.wo, st = w.def.steps[w.i], target = st[1] * r.ftp;
     w.ts++; w.el++;
+    { const L = w.log || (w.log = []); let e = L[L.length - 1]; if (!e || e.i !== w.i) L.push(e = { i: w.i, n: 0, s: 0, c: 0, cn: 0 }); e.n++; e.s += r.power; if (r.cad > 0) { e.c += r.cad; e.cn++; } }      // 단계별 실제 파워·회전수
     if (st[1] >= 0.75) { w.work++; if (w.def.ftpTest || w.def.ramp ? r.power >= target * 0.85 : Math.abs(r.power - target) <= target * 0.1) w.ok++; }
     if (w.def.ramp && w.i >= 1) {      // 램프 테스트: 목표의 85% 를 10초 넘게 못 내면 끝 (3단계까지는 봐준다)
       w.fail = r.power < target * 0.85 ? (w.fail || 0) + 1 : 0;
@@ -190,7 +226,7 @@ const Game = {
 
   /* --- 종료 · 정산 --- */
   finish(completed) {
-    const r = this.ride; if (!r || r.done) return; r.done = true;
+    const r = this.ride; if (!r || r.done) return; r.done = true; this.unsnap();
     const S = Store.d, n = r.sp.length, sum = a => a.reduce((x, y) => x + y, 0);
     const time = completed && r.mode === 'race' ? r.finT : r.t;
     const cadOn = r.sc.filter(x => x > 0), hrOn = r.sh.filter(x => x > 0);
@@ -198,8 +234,9 @@ const Game = {
     let np = 0; if (n >= 60) { let s = 0, q = 0, c = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= 30) s -= r.sp[i - 30]; if (i >= 29) { q += Math.pow(s / 30, 4); c++; } } np = Math.round(Math.pow(q / c, 0.25)); }
     const res = { date: Date.now(), day: dayStr(), route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
       avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
-      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim',
-      coachN: r.coachN, coach: r.coachN >= 30 ? Math.round(r.coachOk / r.coachN * 100) : 0 };
+      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim' || !!r.wasSim,
+      coachN: r.coachN, coach: r.coachN >= 30 ? Math.round(r.coachOk / r.coachN * 100) : 0,
+      wcap: Math.round(r.wcap), wmin: Math.round(clamp(r.wlow / r.wcap, 0, 1) * 100), wover: r.wlow < 0 ? Math.round(-r.wlow) : 0, matches: r.matches };
     if (r.mode === 'race') {
       const tb = r.bots.map(b => ({ name: b.name, c: b.c, t: b.fin != null ? b.fin : (completed ? r.t + (r.total - b.pos) / Math.max(2, b.v) : null), pos: b.pos }));
       tb.push({ name: '나', me: true, c: r.jersey.c, t: completed ? time : null, pos: r.dist });
@@ -209,6 +246,7 @@ const Game = {
     if (r.wo) { res.woScore = r.wo.work ? Math.round(r.wo.ok / r.wo.work * 100) : 0; if (r.wo.def.ftpTest && r.wo.tn >= 1100) res.newFtp = Math.round(r.wo.tsum / r.wo.tn * 0.95);
       if (r.wo.def.ramp && r.wo.done && r.wo.i >= 6 && best[60] > 0) { res.newFtp = Math.round(best[60] * 0.75); res.ftpHow = '최고 1분 파워 ' + best[60] + ' W의 75%'; } }
 
+    if (r.wo && r.wo.log) res.woSteps = r.wo.log.filter(e => e.n >= 5).map(e => { const st = r.wo.def.steps[e.i]; return { name: st[2], f: st[1], rp: woRpm(st[2]), sec: e.n, tg: Math.round(st[1] * r.ftp), avg: Math.round(e.s / e.n), cad: e.cn ? Math.round(e.c / e.cn) : 0 }; });
     Train.score(res, r.sp);      // IF·TSS, 새 최고 파워, FTP 올리기 제안
 
     if (r.dist >= 300) {
@@ -227,13 +265,14 @@ const Game = {
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
     }
     Store.save();
-    res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se };
+    res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw };
     r.res = res;
+    if (completed && R.t3 && typeof T3 !== 'undefined') { try { T3.party(); } catch (e) { } }      // 완주 축하 색종이
     const show = () => { if (this.ride === r) { this.running = false; UI.showSummary(res); } };
-    if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); Sound.good(); Voice.say(r.mode === 'race' ? '완주! ' + res.place + '위' : r.wo ? '워크아웃 완료. 수고했어요' : '라이드 완료', 2); setTimeout(show, 2600); } else { Voice.stop(); show(); }
+    if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); Sound.good(); Voice.say(r.mode === 'race' ? '완주! ' + res.place + '위' : r.wo ? '워크아웃 완료. 수고했어요' : '라이드 완료', 2); setTimeout(show, R.t3 ? 4200 : 2600); } else { Voice.stop(); show(); }
   }
 };
 
@@ -284,6 +323,7 @@ const HUD = {
     $('hWkg').textContent = (p / r.weight).toFixed(1); $('hZoneName').textContent = Z.name;
     $('hCad').textContent = r.cad ? Math.round(r.cad) : '–'; $('hHr').textContent = r.hr || '–';
     $('hAvg').textContent = r.sp.length ? Math.round(r.psum / r.sp.length) : '–';
+    { const q = clamp(r.wbal / r.wcap, 0, 1), pc = Math.round(q * 100), bb = $('hBatt'); if (pc !== r.battShown) { r.battShown = pc; bb.style.width = pc + '%'; bb.style.background = q > 0.5 ? '#3ddc84' : q > 0.25 ? '#ffd23f' : '#ff5d5d'; $('hBattPct').textContent = pc + '%'; $('battBox').classList.toggle('low', q <= 0.25); } }
     // 오르막 코치
     const co = $('hCoach'), showCo = r.coachT > 0 && r.started && r.cad > 0;
     co.classList.toggle('hidden', !showCo);
@@ -319,7 +359,8 @@ const HUD = {
       $('woNext').textContent = nx ? '다음: ' + nx[2] + ' ' + Math.round(nx[1] * r.ftp) + ' W' : '마지막 단계';
       const diff = p - tg, ok = Math.abs(diff) <= tg * 0.1;
       $('woMark').style.left = clamp(50 + diff / tg * 100, 2, 98) + '%'; $('woMark').style.background = ok ? '#3ddc84' : diff < 0 ? '#4aa3ff' : '#ff8a8a';
-      $('woHint').textContent = ok ? '좋아요, 유지!' : diff < 0 ? '조금 더 세게 ▲' : '조금 살살 ▼';
+      const rp = woRpm(st[2]), cadLo = rp && r.cad > 0 && r.cad < rp.lo, cadHi = rp && r.cad > rp.hi;      // 회전수 훈련: 구형 로라에서는 기어로 회전수를 맞춘다
+      $('woHint').textContent = cadLo ? '기어 가볍게 · 회전수 ▲' : cadHi ? '기어 무겁게 · 회전수 ▼' : ok ? '좋아요, 유지!' : diff < 0 ? '조금 더 세게 ▲' : '조금 살살 ▼';
       $('woProg').style.width = (w.el / w.total * 100) + '%';
     }
     // 순위표

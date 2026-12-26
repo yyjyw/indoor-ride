@@ -68,15 +68,15 @@ async def main():
             return await pg.inner_text('#gpxMsg'), await ev("document.getElementById('gpxMsg').className")
 
         # ---------- GPX ----------
-        check('처음에는 코스 8개, 음성 안내 켜짐', await ncards() == 8 and await ev("document.getElementById('optVoice').checked && Store.d.settings.voice===true"))
+        check('처음에는 코스 12개, 음성 안내 켜짐', await ncards() == 12 and await ev("document.getElementById('optVoice').checked && Store.d.settings.voice===true"))
         for k in ['bad.gpx', 'junk.gpx', 'empty.gpx', 'short.gpx']:
             msg, cls = await imp(k)
-            check(f'잘못된 파일 {k} → 안내만 뜨고 코스는 그대로', 'bad' in cls and len(msg) > 5 and await ncards() == 8, msg)
+            check(f'잘못된 파일 {k} → 안내만 뜨고 코스는 그대로', 'bad' in cls and len(msg) > 5 and await ncards() == 12, msg)
         msg, cls = await imp('flat.gpx')
         st = await ev("(d => JSON.stringify({theme:d.theme, tag:d.tag, maxG:Math.max(...d.sections.map(s=>Math.abs(s[1]))), km:ROUTES[d.id].len/1000, timed:d.timed.map(t=>t.type)}))(ROUTE_DEFS[ROUTE_DEFS.length-1])")
-        check('고도 없는 GPX → 평지 코스로 들어가고 그렇게 알려 줌', 'ok' in cls and '평지로' in msg and await ncards() == 9 and '"maxG":0' in st and '"theme":"river"' in st, msg + ' | ' + st)
+        check('고도 없는 GPX → 평지 코스로 들어가고 그렇게 알려 줌', 'ok' in cls and '평지로' in msg and await ncards() == 13 and '"maxG":0' in st and '"theme":"river"' in st, msg + ' | ' + st)
         await pg.click('[data-del]'); await pg.wait_for_timeout(200)
-        check('지우기 → 코스 8개, 저장소에서도 사라짐', await ncards() == 8 and await ev("Store.d.custom.length===0 && Store.d.settings.route==='river' && JSON.parse(localStorage.getItem('indoorRide.v1')).custom.length===0"), await pg.inner_text('#gpxMsg'))
+        check('지우기 → 코스 12개, 저장소에서도 사라짐', await ncards() == 12 and await ev("Store.d.custom.length===0 && Store.d.settings.route==='river' && JSON.parse(localStorage.getItem('indoorRide.v1')).custom.length===0"), await pg.inner_text('#gpxMsg'))
         msg, cls = await imp('oneway.gpx')
         st = await ev("(d => JSON.stringify({theme:d.theme, km:+(ROUTES[d.id].len/1000).toFixed(2), gain:Math.round(ROUTES[d.id].gain), n:d.sections.length, kom:d.timed.filter(t=>t.type==='kom').length, close:+(ROUTES[d.id].elev[ROUTES[d.id].n]-ROUTES[d.id].elev[0]).toFixed(2)}))(ROUTE_DEFS[ROUTE_DEFS.length-1])")
         gain1 = await ev("Math.round(ROUTES[ROUTE_DEFS[ROUTE_DEFS.length-1].id].gain)")
@@ -99,7 +99,7 @@ async def main():
         st = await ev("(d => JSON.stringify({name:d.name, theme:d.theme, tag:d.tag, km:+(ROUTES[d.id].len/1000).toFixed(2), gain:Math.round(ROUTES[d.id].gain), n:d.sections.length, maxC:Math.max(...d.sections.map(s=>Math.abs(s[2]))), maxG:Math.max(...d.sections.map(s=>Math.abs(s[1]))), timed:d.timed}))(ROUTES[Store.d.settings.route].def)")
         print('INFO  climb.gpx →', st)
         d = await ev("(d => ({km:ROUTES[d.id].len/1000, gain:ROUTES[d.id].gain, n:d.sections.length, maxC:Math.max(...d.sections.map(s=>Math.abs(s[2]))), maxG:Math.max(...d.sections.map(s=>Math.abs(s[1]))), kom:d.timed.find(t=>t.type==='kom')||null, theme:d.theme, name:d.name}))(ROUTES[Store.d.settings.route].def)")
-        check('6 km 고갯길 GPX → 카드가 생기고 선택됨', 'ok' in cls and await ncards() == 9 and gid.startswith('gpx') and d['name'] == '검사용 고갯길', msg)
+        check('6 km 고갯길 GPX → 카드가 생기고 선택됨', 'ok' in cls and await ncards() == 13 and gid.startswith('gpx') and d['name'] == '검사용 고갯길', msg)
         check('길이 6 km 안팎, 오르막 120 m 안팎', 5.7 <= d['km'] <= 6.1 and 105 <= d['gain'] <= 135, f"{d['km']:.2f} km, +{d['gain']:.0f} m")
         check('구간 300개 이하, 굽이 ±4.5 이내, 경사 ±15% 이내, 있는 풍경 이름', d['n'] <= 300 and d['maxC'] <= 4.5 and d['maxG'] <= 15 and d['theme'] in ['river', 'hills', 'alpine', 'night', 'blossom', 'forest', 'coast'], f"n={d['n']} maxC={d['maxC']} maxG={d['maxG']} theme={d['theme']}")
         check('원형 코스의 굽이가 한쪽으로 고르게 잡힘(오른쪽 +)', await ev("(d => { const c = d.sections.slice(2, -2).map(s => s[2]); return Math.min(...c) > 0 && Math.max(...c) - Math.min(...c) < 0.4; })(ROUTES[Store.d.settings.route].def)"), await ev("ROUTES[Store.d.settings.route].def.sections.slice(0,6).map(s=>s[2]).join(',')"))
@@ -150,7 +150,7 @@ async def main():
         await pg.screenshot(path=str(SHOTS / 'feat-home2-1280.jpg'), type='jpeg', quality=72, full_page=True)
         best0 = await ev('JSON.stringify(Store.d.best)')
         await pg.reload(); await pg.wait_for_timeout(400)
-        check('새로고침 후에도 내 코스·최고 파워·TSS 기록이 남아 있음', await ncards() == 9 and await ev('JSON.stringify(Store.d.best)') == best0 and await ev(f"!!ROUTES['{gid}'] && Store.d.settings.route==='{gid}' && Store.d.tssLog[dayStr()] > 0") and await ev(NONBLANK + "('fitChart')") > 300)
+        check('새로고침 후에도 내 코스·최고 파워·TSS 기록이 남아 있음', await ncards() == 13 and await ev('JSON.stringify(Store.d.best)') == best0 and await ev(f"!!ROUTES['{gid}'] && Store.d.settings.route==='{gid}' && Store.d.tssLog[dayStr()] > 0") and await ev(NONBLANK + "('fitChart')") > 300)
         # 이 기능이 생기기 전 기록(TSS 없음)은 평균 파워·시간으로 어림
         y = await ev("(() => { const d = dayStr(new Date(Date.now() - 3 * 864e5)); Store.d.history.push({ date: Date.now() - 3 * 864e5, day: d, route: 'river', routeName: '강변 순환', mode: 'free', time: 3600, dist: 30000, avgP: 150, np: 0, ftp: 200, best: {} }); return Train.daily(Store.d)[d]; })()")
         check('TSS 가 없는 예전 기록은 평균 파워·시간으로 어림(150 W·1시간·FTP 200 → 56)', y == 56, y)
@@ -203,12 +203,12 @@ async def main():
 
         # ---------- 내 코스 지우기 ----------
         await pg.click(f'[data-route="{gid}"]'); await pg.click(f'[data-del="{gid}"]'); await pg.wait_for_timeout(200)
-        check('내 코스를 지우면 카드·고스트·PR 이 지워지고 강변으로 돌아감', await ncards() == 8 and await ev(f"!ROUTES['{gid}'] && !Object.keys(Store.d.ghosts).concat(Object.keys(Store.d.prs)).some(k => k.startsWith('{gid}')) && Store.d.settings.route==='river'"))
+        check('내 코스를 지우면 카드·고스트·PR 이 지워지고 강변으로 돌아감', await ncards() == 12 and await ev(f"!ROUTES['{gid}'] && !Object.keys(Store.d.ghosts).concat(Object.keys(Store.d.prs)).some(k => k.startsWith('{gid}')) && Store.d.settings.route==='river'"))
         for i in range(5): await imp('flat.gpx')
         msg, cls = await imp('flat.gpx')
-        check('내 코스는 5개까지 — 6번째는 안내만', await ncards() == 13 and 'bad' in cls and '5개' in msg, msg)
+        check('내 코스는 5개까지 — 6번째는 안내만', await ncards() == 17 and 'bad' in cls and '5개' in msg, msg)
         await pg.reload(); await pg.wait_for_timeout(400)
-        check('새로고침 후 내 코스 5개 유지, 지운 코스는 없음', await ncards() == 13 and await ev(f"!ROUTES['{gid}']"))
+        check('새로고침 후 내 코스 5개 유지, 지운 코스는 없음', await ncards() == 17 and await ev(f"!ROUTES['{gid}']"))
 
         check('오류 없음 (가짜 음성)', not errs, errs[:3])
         await ctx.close()

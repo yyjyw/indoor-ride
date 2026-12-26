@@ -32,6 +32,7 @@ const UI = {
       const keep = { settings: D.settings, custom: D.custom, myWo: D.myWo }; keep.settings.jersey = 0; keep.settings.planStart = 0;
       Store.d = Object.assign(Store.defaults(), keep); Store.save(); location.reload();
     });
+    $('optAmb').checked = S.amb !== false; $('optAmb').addEventListener('change', e => { S.amb = e.target.checked; Store.save(); });
     $('optVoice').checked = S.voice !== false; $('optVoice').addEventListener('change', e => { S.voice = e.target.checked; Store.save(); if (S.voice) Voice.say('음성 안내를 켰어요', 2); else Voice.stop(); });
     $('gpxFile').addEventListener('change', async e => {      // GPX 파일 → 내 코스
       const f = e.target.files && e.target.files[0], msg = $('gpxMsg'); if (!f) return;
@@ -45,6 +46,22 @@ const UI = {
     $('btnHr').addEventListener('click', () => { if (Sensors.bleOk) Sensors.connectHR(); });
     $('btnSim').addEventListener('click', () => Sensors.useSim(Sensors.src !== 'sim'));
     $('btnStart').addEventListener('click', () => this.startRide());
+    $('cardLive').addEventListener('click', e => {      // 중단된 라이드: 이어 타기 · 여기까지 저장 · 버리기
+      const b = e.target.closest('[data-live]'); if (!b) return; const a = b.dataset.live;
+      if (a === 'drop') { if (confirm('중단된 라이드를 버릴까요? 되돌릴 수 없어요.')) { Game.unsnap(); this.renderHome(); } return; }
+      if (a === 'go' && !Sensors.ready()) { $('liveMsg').textContent = '먼저 아래에서 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('liveMsg').className = 'gpx-msg bad'; return; }
+      $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.show('ride'); $('pause').classList.add('hidden');
+      if (!Game.resume()) { this.show('home'); Game.unsnap(); this.renderHome(); return; }
+      this.gfxLabel();
+      if (a === 'save') Game.finish(false); else { this.keepAwake(true); Game.pause(true); }      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
+    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Game.snap(); });
+    window.addEventListener('pagehide', () => Game.snap());
+    $('woCats').addEventListener('click', e => { const b = e.target.closest('[data-wcat]'); if (!b) return; this.woCat = b.dataset.wcat; this.renderHome(); });
+    $('todayRec').addEventListener('click', e => {      // 추천대로 모드·워크아웃(또는 코스)을 고른다
+      if (!e.target.closest('[data-rec]') || !this.rec) return; const p = this.rec.pick; S.mode = p.mode; if (p.wo && WORKOUTS.some(w => w.id === p.wo)) { S.workout = p.wo; this.woCat = ''; } if (p.route && ROUTES[p.route]) S.route = p.route;
+      Store.save(); this.renderHome(); try { $('btnStart').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (er) { }
+    });
     $('modeTabs').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; S.mode = b.dataset.mode; Store.save(); this.renderHome(); });
     $('routes').addEventListener('click', e => {
       const del = e.target.closest('[data-del]');      // 내 코스 지우기
@@ -63,6 +80,13 @@ const UI = {
     const woPreview = () => { const r = MyWo.parse($('myWoText').value, S.ftp), info = $('myWoInfo'); $('myWoBars').innerHTML = r.err ? '' : woBars(r.steps); info.textContent = r.err ? ($('myWoText').value.trim() ? r.err : '') : r.steps.length + '단계 · ' + fmtTime(r.total); info.className = 'gpx-msg' + (r.err ? ' bad' : ' ok'); return r; };
     $('btnMyWo').addEventListener('click', () => { $('myWoEdit').classList.toggle('hidden'); if (!$('myWoEdit').classList.contains('hidden')) { woPreview(); $('myWoText').focus(); } });
     $('myWoText').addEventListener('input', woPreview);
+    $('woFile').addEventListener('change', async e => {      // 워크아웃 파일(.zwo·.erg·.mrc) → 내 워크아웃
+      const f = e.target.files && e.target.files[0], msg = $('myWoMsg'); if (!f) return;
+      let r; try { r = f.size > 2e6 ? { err: '파일이 너무 커요.' } : MyWo.fromFile(await f.text(), f.name); } catch (er) { r = { err: '워크아웃 파일을 읽지 못했어요.' }; }
+      try { e.target.value = ''; } catch (er) { }
+      if (r.err) { msg.textContent = r.err; msg.className = 'gpx-msg bad'; return; }
+      this.renderHome(); msg.textContent = '「' + r.def.name + '」 워크아웃을 가져왔어요 (' + r.def.steps.length + '단계 · ' + fmtTime(r.total) + '). 목표 파워만 따라 하면 돼요.'; msg.className = 'gpx-msg ok';
+    });
     $('myWoCancel').addEventListener('click', () => $('myWoEdit').classList.add('hidden'));
     $('myWoSave').addEventListener('click', () => {
       const r = MyWo.add($('myWoName').value, $('myWoText').value), msg = $('myWoMsg');
@@ -165,6 +189,10 @@ const UI = {
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
     const ms = todayMission(), mDone = D.missionDay === dayStr();
     $('mission').innerHTML = '<span>' + (mDone ? '✅' : '🎯') + '</span><div><small>오늘의 미션 · +100 XP</small><b>' + ms.text + '</b></div>' + (mDone ? '<em>완료</em>' : ''); $('mission').classList.toggle('done', mDone);
+    { const lv = Game.saved(), c = $('cardLive'); c.classList.toggle('hidden', !lv);      // 중단된 라이드
+      if (lv) c.innerHTML = '<h2>중단된 라이드가 있어요</h2><p><b>' + esc(lv.rtName || '') + '</b> · ' + fmtTime(lv.t) + ' · ' + (lv.dist / 1000).toFixed(1) + ' km' + (lv.sim ? ' · 시뮬레이션' : '') + ' <small class="dim">(' + Math.max(1, Math.round((Date.now() - lv.at) / 60000)) + '분 전)</small></p><div class="row"><button class="btn" data-live="go">이어 타기</button><button class="btn ghost" data-live="save">여기까지 기록으로 저장</button><button class="btn ghost danger" data-live="drop">버리기</button></div><small id="liveMsg" class="gpx-msg"></small>'; }
+    { const rc = Train.today(D), on = rc.pick.mode === S.mode && (rc.pick.wo ? S.workout === rc.pick.wo : S.route === rc.pick.route); this.rec = rc;      // 오늘의 추천
+      $('todayRec').innerHTML = '<span>' + rc.icon + '</span><div><small>오늘의 추천</small><b>' + esc(rc.text) + '</b><small>' + esc(rc.why) + '</small></div>' + (on ? '<em>골랐어요</em>' : '<button type="button" data-rec="1">이걸로</button>'); }
     // 주간 훈련 계획
     const ps = planStatus(D);
     $('planRow').innerHTML = '<span>목표</span>' + [{ id: '', name: '없음' }].concat(PLANS).map(p => '<button data-plan="' + p.id + '"' + ((S.plan || '') === p.id ? ' class="on"' : '') + '>' + p.name + '</button>').join('');
@@ -185,7 +213,9 @@ const UI = {
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
     for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
-    $('workouts').innerHTML = WORKOUTS.map(w => {
+    { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
+      $('woCats').innerHTML = WO_CATS.filter(c => c[0] === 'all' || WORKOUTS.some(w => w.cat === c[0])).map(c => '<button type="button" data-wcat="' + c[0] + '"' + (this.woCat === c[0] ? ' class="on"' : '') + '>' + c[1] + (c[0] === 'all' ? ' ' + WORKOUTS.length : '') + '</button>').join(''); $('woCats').classList.toggle('hidden', S.mode !== 'workout'); }
+    $('workouts').innerHTML = WORKOUTS.filter(w => this.woCat === 'all' || w.cat === this.woCat).map(w => {
       const tot = w.steps.reduce((x, y) => x + y[0], 0);
       const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
       return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + esc(w.name) + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small>' + (w.custom ? '<span class="r-del" data-wdel="' + w.id + '">지우기</span>' : '') + '</button>';
@@ -239,6 +269,7 @@ const UI = {
     }
     g.globalAlpha = 1; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5 * dpr; g.beginPath();                    // 고도 선 (막대 위에 다시)
     for (let i = 0; i < n; i++) { const y = padT + ph - (0.08 + (k.e[i] - e0) / es * 0.5) * ph; i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke();
+    if (k.w && k.w.length >= n - 2) { g.strokeStyle = '#5ad1ff'; g.lineWidth = 1.6 * dpr; g.beginPath(); for (let i = 0; i < k.w.length; i++) { const y = padT + ph * (1 - k.w[i] / 100 * 0.98); i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke(); }      // 무산소 배터리 (위가 100%)
     g.font = (10.5 * dpr) + 'px system-ui, sans-serif'; g.fillStyle = '#8b9aad'; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = dpr;
     g.textAlign = 'right'; g.textBaseline = 'middle';
     for (let p = 0; p <= pMax; p += pMax > 400 ? 200 : 100) { g.beginPath(); g.moveTo(padL, Y(p)); g.lineTo(padL + pw, Y(p)); g.stroke(); g.fillText(p, padL - 5 * dpr, Y(p)); }
@@ -270,11 +301,20 @@ const UI = {
     if (res.saved && res.ftpUp) h += '<div class="card" id="ftpUpCard"><h2>FTP를 ' + res.ftpUp + ' W로 올릴까요?</h2><p>이번 라이드의 ' + (res.ftpFrom === 1200 ? '최고 20분 파워 ' + res.ftpBase + ' W의 95%' : '최고 8분 파워 ' + res.ftpBase + ' W의 90%(20분을 못 채워서 낮춰 잡은 값)') + ' → <b class="hl">' + res.ftpUp + ' W</b> (현재 설정 ' + res.ftp + ' W)' + (res.sim ? ' · 시뮬레이션으로 낸 값이에요.' : '') + '</p><button class="btn" data-act="ftp" data-v="' + res.ftpUp + '">FTP를 ' + res.ftpUp + ' W로 올리기</button></div>';
     if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>' + (res.ftpHow || '20분 평균의 95%') + ' → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
     if (res.mode === 'workout' && res.woScore) h += '<div class="card"><h2>워크아웃 정확도</h2><p><b class="hl">' + res.woScore + '%</b> — 목표 파워 ±10% 안에 머문 시간 비율</p></div>';
+    if (res.woSteps && res.woSteps.length >= 2) {      // 단계별 목표와 실제 (센 단계만, 단계가 적으면 전부)
+      const all = res.woSteps, rows = (all.length <= 14 ? all : all.filter(x => x.f >= 0.75)).slice(0, 40);
+      if (rows.length) h += '<div class="card" id="woStepCard"><h2>단계별 결과</h2><div class="st-tbl"><div class="st-row st-head"><span>단계</span><span>시간</span><span>목표</span><span>실제</span><span>회전수</span></div>' + rows.map(x => { const d = x.tg ? (x.avg - x.tg) / x.tg : 0, cls = x.f < 0.75 ? 'dim' : Math.abs(d) <= 0.05 ? 'ok' : Math.abs(d) <= 0.1 ? 'warn' : 'bad';
+        return '<div class="st-row"><b>' + esc(x.name) + '</b><span>' + fmtTime(x.sec) + '</span><span>' + x.tg + ' W</span><span class="' + cls + '">' + x.avg + ' W' + (x.f >= 0.75 ? ' <small>' + (d >= 0 ? '+' : '−') + Math.abs(Math.round(d * 100)) + '%</small>' : '') + '</span><span' + (x.rp && x.cad ? ' class="' + (x.cad >= x.rp.lo && x.cad <= x.rp.hi ? 'ok' : 'bad') + '"' : '') + '>' + (x.cad || '–') + '</span></div>'; }).join('') + '</div>' + (rows.length < all.length ? '<p class="hint">센 단계만 보여 줘요(전체 ' + all.length + '단계).</p>' : '') + '</div>';
+    }
+    if (res.saved && res.wcap && res.time >= 120) {      // 무산소 배터리
+      const tip = res.wover > 500 ? '배터리가 바닥난 뒤에도 ' + (res.wover / 1000).toFixed(1) + ' kJ를 더 냈어요. FTP가 실제보다 낮게 잡혀 있을 수 있어요 — 램프 테스트를 해 보세요.' : res.wmin <= 15 ? '배터리를 거의 다 썼어요. 한계까지 밀어붙인 라이드예요.' : res.wmin >= 85 ? '배터리를 거의 쓰지 않은 유산소 라이드예요.' : '성냥은 배터리를 한 번에 20% 넘게 쓴 횟수예요. 레이스에서는 성냥을 언제 긋느냐가 승부예요.';
+      h += '<div class="card" id="battCard"><h2>무산소 배터리</h2><div class="totals">' + [['가장 낮았을 때', res.wmin + '%'], ['쓴 성냥', '🔥 ' + res.matches + '개'], ['배터리 용량', (res.wcap / 1000).toFixed(1) + ' kJ']].map(x => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div><p class="hint">FTP보다 세게 밟으면 줄고 약하게 밟으면 다시 차는 에너지예요. ' + tip + '</p></div>';
+    }
     if (res.coachN >= 30) h += '<div class="card"><h2>오르막 폼</h2><p><b class="hl">' + res.coach + '%</b> — 오르막 ' + fmtTime(res.coachN) + ' 가운데 목표 회전수(무거운 기어)를 지킨 시간 비율</p></div>';
     const k = res.track, nS = k ? k.p.length : 0;
     if (nS >= 30) {
       const zt = ZONES.map(() => 0); for (let i = 0; i < nS; i++) zt[zoneOf(k.p[i], res.ftp)]++;
-      h += '<div class="card"><h2>라이드 분석</h2><canvas id="anChart" class="an-chart"></canvas><div class="an-legend"><span><i style="background:#ffd23f"></i>파워 (색 = 파워 존)</span><span><i style="background:#fff;height:2px;vertical-align:3px"></i>고도</span><span>┄ FTP ' + res.ftp + ' W</span></div>' +
+      h += '<div class="card"><h2>라이드 분석</h2><canvas id="anChart" class="an-chart"></canvas><div class="an-legend"><span><i style="background:#ffd23f"></i>파워 (색 = 파워 존)</span><span><i style="background:#fff;height:2px;vertical-align:3px"></i>고도</span>' + (k.w && k.w.length ? '<span><i style="background:#5ad1ff;height:2px;vertical-align:3px"></i>무산소 배터리</span>' : '') + '<span>┄ FTP ' + res.ftp + ' W</span></div>' +
         ZONES.map((z, i) => zt[i] ? '<div class="zrow"><b style="color:' + z.c + '">' + z.name + '</b><div class="zb"><i style="width:' + (zt[i] / nS * 100).toFixed(1) + '%;background:' + z.c + '"></i></div><span>' + fmtTime(zt[i]) + ' · ' + Math.round(zt[i] / nS * 100) + '%</span></div>' : '').join('') + '</div>';
     }
     if (res.newAch.length) h += '<div class="card"><h2>새 업적</h2><div class="achs">' + res.newAch.map(x => '<div class="ach got"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('') + '</div></div>';
