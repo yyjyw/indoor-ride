@@ -171,7 +171,7 @@ const UI = {
     $('modeDesc').textContent = { race: '봇 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
     $('routes').innerHTML = ROUTE_DEFS.map(d => {
       const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps];
-      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div>' + this.miniProfile(rt) +
+      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + (d.custom ? ({ river: 'river', hills: 'hills', forest: 'bugak', alpine: 'alpine' }[d.theme] || 'hills') : d.id) + '.jpg),var(--g)">' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
     }).join('');

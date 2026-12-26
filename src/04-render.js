@@ -148,7 +148,7 @@ const R = {
       if (!this.lock3d) {      // 느리면 품질을 두 번 낮춰 보고(그림자 작게 → 그림자·구름 끔), 그래도 느리면 가벼운 3D 로
         const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
         if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-        this.slow3 = this.fint > 28 ? this.slow3 + 1 : 0;
+        this.slow3 = this.fint > (this.qH < 2 ? 28 : 40) ? this.slow3 + 1 : 0;      // 품질을 다 낮춘 뒤에는 초당 25장 아래일 때만 가벼운 3D 로 (30장이면 고급 3D 를 유지하는 편이 보기 좋다)
         if (this.slow3 > 120) { this.slow3 = 0; this.fint = 16; if (this.qH < 2) { T3.quality(++this.qH); T3.resize(W, H); } else { this.fall3d(true); return this.frame(v); } }
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
@@ -162,7 +162,7 @@ const R = {
         if (boxes.some(b => Math.abs(b.x - d.x) < b.hw + hw && Math.abs(b.y - d.y) < fs * 1.7)) continue;
         boxes.push({ x: d.x, y: d.y, hw }); this.tag(d.x, d.y, d.r, d.sc);
       }
-      this.wind(v, H * hyF); if (th.petals) this.petals(v);
+      this.wind(v, H * hyF); if (th.petals && !T3.airOn) this.petals(v);      // 꽃잎은 3D 화면이 직접 날린다
       this.g = g0; return;
     }
     if (this.g3 && !this.lock3d) {      // 3D 가 느리면(초당 36장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 초당 24장이 안 되면 2D 로 돌아간다
