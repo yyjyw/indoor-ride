@@ -15,7 +15,9 @@ async def finish(pg, scale=80):
     for _ in range(900):
         if await pg.evaluate('!!Game.ride.done'): break
         await pg.wait_for_timeout(100)
-    await pg.wait_for_timeout(3000)
+    try: await pg.wait_for_selector('#summary:not(.hidden)', timeout=15000)      # 결과 화면은 완주 뒤 2.6초(고급 3D 는 색종이 때문에 4.2초)에 뜬다
+    except Exception: pass
+    await pg.wait_for_timeout(400)
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(**LAUNCH)

@@ -97,6 +97,18 @@ function buildRoute(def) {
   return { def, id: def.id, n, len: n * SEG, grade, curve, elev, gain, minE, maxE };
 }
 const ROUTES = {}; ROUTE_DEFS.forEach(d => ROUTES[d.id] = buildRoute(d));
+// 코스의 오르막 목록: 2% 넘게 오르기 시작해 꼭대기까지(150 m 넘게 안 오르거나 8 m 넘게 내려가면 끝). 300 m·15 m 넘는 것만. { s, e (m), gain (m), avg }
+function climbsOf(rt) {
+  if (rt.climbs) return rt.climbs; const out = [], n = rt.n; let i = 0;
+  while (i < n) {
+    if (rt.grade[i] <= 0.02) { i++; continue; }
+    let j = i, top = i, hi = rt.elev[i], flat = 0;
+    while (j < n) { if (rt.elev[j + 1] > hi) { hi = rt.elev[j + 1]; top = j + 1; flat = 0; } else if (++flat * SEG > 150 || rt.elev[j + 1] < hi - 8) break; j++; }
+    const gain = hi - rt.elev[i], len = (top - i) * SEG; if (gain >= 15 && len >= 300) out.push({ s: i * SEG, e: top * SEG, gain, avg: gain / len });
+    i = Math.max(top, i + 1);
+  }
+  return rt.climbs = out;
+}
 function elevAt(rt, z) { z = ((z % rt.len) + rt.len) % rt.len; const i = Math.floor(z / SEG), t = z / SEG - i; return lerp(rt.elev[i], rt.elev[i + 1], t); }
 function gradeAt(rt, z) { z = ((z % rt.len) + rt.len) % rt.len; return rt.grade[Math.min(rt.n - 1, Math.floor(z / SEG))]; }
 function curveAt(rt, z) { z = ((z % rt.len) + rt.len) % rt.len; return rt.curve[Math.min(rt.n - 1, Math.floor(z / SEG))]; }

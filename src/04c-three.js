@@ -769,6 +769,11 @@ const T3 = {
         if (q.z < 1 && q.x > -1.1 && q.x < 1.1) tags.push({ r, rel, x: (q.x + 1) / 2 * W, y: (1 - q.y) / 2 * H, sc: f / Math.max(2, rel + CAM_BACK) });
       }
     }
+    if (v.moto != null && this.has('motorbike')) {      // 레이스 선두 앞을 달리는 진행 오토바이
+      if (!this.motoM) { this.motoM = new THREE.Mesh(this.geo('motorbike', 0, 0), this.mat('motorbike')); this.motoM.castShadow = true; this.scene.add(this.motoM); }
+      const rel = v.moto - me.z, m = this.motoM; m.visible = rel > -CM.hide && rel < 400;
+      if (m.visible) { const p = this.at(v.moto, pt), lx = -0.1 * ROAD_W; m.position.set(p.x + Math.cos(p.h) * lx - this.ox, p.y + 0.02, p.z + Math.sin(p.h) * lx - this.oz); m.rotation.set(Math.atan(p.g), -p.h, 0); }
+    } else if (this.motoM) this.motoM.visible = false;
     for (let k = v.riders.length; k < this.riders.length; k++) if (this.riders[k]) { this.riders[k].obj.group.visible = false; if (this.riders[k].far) this.riders[k].far.visible = false; }
     if (this.rotors.length) {      // 풍력발전기 날개
       const b = this.bucket('turbine:rotor', 0, 0), M = this.m4, Q = this.q4, E = this.e3; b.n = 0;

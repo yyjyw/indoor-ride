@@ -26,6 +26,19 @@ const UI = {
       this.gfxLabel();
     });
     // 기록 모두 지우기: 시뮬레이션으로 시험해 본 기록을 비우고 실제 기록을 새로 쌓을 때 쓴다. 설정(체중·FTP 등)과 내 코스는 남긴다
+    $('btnBackup').addEventListener('click', () => {      // 기록·설정·내 코스·내 워크아웃을 파일 하나로
+      const msg = $('bakMsg');
+      try { const name = 'indoor-ride-backup-' + dayStr().replace(/-/g, '') + '.json', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'indoor-ride', v: 1, at: Date.now(), data: Store.d })], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        msg.textContent = '「' + name + '」로 저장했어요 (라이드 ' + Store.d.totals.rides + '회).'; msg.className = 'gpx-msg ok'; } catch (er) { msg.textContent = '저장하지 못했어요.'; msg.className = 'gpx-msg bad'; }
+    });
+    $('bakFile').addEventListener('change', async e => {
+      const f = e.target.files && e.target.files[0], msg = $('bakMsg'); if (!f) return;
+      let r; try { r = f.size > 2e7 ? { err: '파일이 너무 커요.' } : Store.check(await f.text()); } catch (er) { r = { err: '백업 파일을 읽지 못했어요.' }; }
+      try { e.target.value = ''; } catch (er) { }
+      if (r.err) { msg.textContent = r.err; msg.className = 'gpx-msg bad'; return; }
+      if (!confirm('백업 파일(라이드 ' + (r.d.totals.rides || 0) + '회' + (r.at ? ', ' + dayStr(new Date(r.at)) + ' 저장' : '') + ')의 기록으로 바꿀까요?\n지금 이 기기에 있는 기록(라이드 ' + Store.d.totals.rides + '회)은 사라져요.')) return;
+      try { localStorage.setItem(Store.key, JSON.stringify(r.d)); location.reload(); } catch (er) { msg.textContent = '불러오지 못했어요(저장 공간 부족).'; msg.className = 'gpx-msg bad'; }
+    });
     $('btnWipe').addEventListener('click', () => {
       const D = Store.d;
       if (!confirm('라이드 기록 ' + D.history.length + '개, 레벨·업적, 구간 기록, 최고 파워, 체력 추이를 모두 지울까요?\n체중·FTP 같은 설정과 GPX 내 코스, 내 워크아웃은 남아요. 되돌릴 수 없어요.')) return;
@@ -119,6 +132,7 @@ const UI = {
       if (b.dataset.act === 'home') { this.renderHome(); this.show('home'); }
       if (b.dataset.act === 'again') this.startRide();
       if (b.dataset.act === 'tcx') this.exportTcx();
+      if (b.dataset.act === 'card') this.saveCard(b);
       if (b.dataset.act === 'ftp') { S.ftp = +b.dataset.v; $('inFtp').value = S.ftp; Store.save(); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
     });
     setInterval(() => this.renderLive(), 500);
@@ -235,6 +249,37 @@ const UI = {
     $('history').innerHTML = D.history.length ? D.history.slice(0, 8).map(h => '<div class="hrow"><span>' + h.day.slice(5).replace('-', '/') + '</span><b>' + esc(h.routeName) + '</b><span>' + ({ race: '레이스', free: '자유', workout: '워크아웃' }[h.mode]) + (h.place ? ' ' + h.place + '위' : '') + '</span><span>' + (h.dist / 1000).toFixed(1) + ' km</span><span>' + fmtTime(h.time) + '</span><span>' + h.avgP + ' W</span></div>').join('') : '<div class="dim">아직 기록이 없어요. 첫 라이드를 시작해 보세요.</div>';
   },
 
+  // 결과 사진: 이번 라이드를 한 장으로 (1200×1200 PNG). 제목·숫자 6개·파워(존 색)와 고도 그래프
+  drawCard(res) {
+    const W = 1200, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'), F = (px, w) => (w || 800) + ' ' + px + 'px system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif';
+    const g = x.createLinearGradient(0, 0, W, W); g.addColorStop(0, '#16202c'); g.addColorStop(1, '#0a0e13'); x.fillStyle = g; x.fillRect(0, 0, W, W);
+    x.fillStyle = '#ffb224'; x.fillRect(70, 84, 10, 118);
+    x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = F(68, 900); x.fillText(res.routeName.slice(0, 16), 104, 142);
+    const d = new Date(res.date), sub = dayStr(d) + ' · ' + (res.mode === 'race' ? (res.completed && res.place ? '레이스 ' + res.place + '위 / ' + res.field + '명' : '레이스') : res.mode === 'workout' ? (res.woName || '워크아웃') : '자유 라이드') + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.sim ? ' · 시뮬레이션' : '');
+    x.fillStyle = '#9fb0c2'; x.font = F(34, 600); x.fillText(sub.slice(0, 44), 104, 196);
+    const st = [['시간', fmtTime(res.time), ''], ['거리', (res.dist / 1000).toFixed(1), 'km'], ['상승', Math.round(res.climb), 'm'], ['평균 파워', res.avgP, 'W'], [res.np ? 'NP' : '최대 파워', res.np || res.maxP, 'W'], [res.tss ? 'TSS' : '에너지', res.tss ? Math.round(res.tss) : res.kj, res.tss ? '' : 'kJ']];
+    st.forEach((s, i) => { const cx = 70 + (i % 3) * 362, cy = 262 + Math.floor(i / 3) * 196; x.fillStyle = 'rgba(255,255,255,.06)'; x.beginPath(); x.roundRect(cx, cy, 336, 170, 22); x.fill();
+      x.fillStyle = '#9fb0c2'; x.font = F(28, 700); x.fillText(s[0], cx + 26, cy + 50); x.fillStyle = '#fff'; x.font = F(74, 900); const v = String(s[1]); x.fillText(v, cx + 26, cy + 132);
+      if (s[2]) { const w = x.measureText(v).width; x.fillStyle = '#9fb0c2'; x.font = F(30, 700); x.fillText(s[2], cx + 36 + w, cy + 132); } });
+    const T = res.track, gx = 70, gy = 690, gw = W - 140, gh = 330; x.fillStyle = 'rgba(255,255,255,.04)'; x.beginPath(); x.roundRect(gx, gy, gw, gh, 22); x.fill();
+    if (T && T.p && T.p.length > 4) {
+      const n = T.p.length, bw = gw - 40, cols = Math.min(n, 380), pm = Math.max(res.ftp * 1.3, ...T.p) || 1;
+      if (T.e && T.e.length === n) { let lo = Math.min(...T.e), hi = Math.max(...T.e); if (hi - lo < 20) hi = lo + 20; x.fillStyle = 'rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(gx + 20, gy + gh - 20); for (let i = 0; i < cols; i++) { const k = Math.floor(i * n / cols); x.lineTo(gx + 20 + (i + 0.5) * bw / cols, gy + gh - 20 - (T.e[k] - lo) / (hi - lo) * (gh - 70)); } x.lineTo(gx + 20 + bw, gy + gh - 20); x.fill(); }
+      for (let i = 0; i < cols; i++) { const a = Math.floor(i * n / cols), b = Math.max(a + 1, Math.floor((i + 1) * n / cols)); let s = 0; for (let k = a; k < b; k++) s += T.p[k]; const p = s / (b - a), hh = p / pm * (gh - 60); x.fillStyle = ZONES[zoneOf(p, res.ftp)].c; x.fillRect(gx + 20 + i * bw / cols, gy + gh - 20 - hh, Math.ceil(bw / cols) + 0.5, hh); }
+      const fy = gy + gh - 20 - res.ftp / pm * (gh - 60); x.strokeStyle = 'rgba(255,255,255,.55)'; x.setLineDash([10, 8]); x.lineWidth = 2; x.beginPath(); x.moveTo(gx + 20, fy); x.lineTo(gx + 20 + bw, fy); x.stroke(); x.setLineDash([]);
+      x.fillStyle = 'rgba(255,255,255,.8)'; x.font = F(24, 700); x.fillText('FTP ' + res.ftp + ' W', gx + 30, fy - 10);
+    }
+    const ex = []; if (res.avgCad) ex.push('회전수 ' + res.avgCad + ' rpm'); if (res.avgHr) ex.push('심박 ' + res.avgHr + ' bpm'); if (res.matches != null && res.wcap) ex.push('무산소 배터리 최저 ' + res.wmin + '%'); if (res.newPr && res.newPr.length) ex.push('구간 신기록 ' + res.newPr.length + '개');
+    x.fillStyle = '#c9d4df'; x.font = F(30, 600); x.fillText(ex.join('   ·   ').slice(0, 60), 70, 1082);
+    x.fillStyle = '#ffb224'; x.font = F(32, 900); x.fillText('인도어 라이드', 70, 1146); x.fillStyle = '#6f8195'; x.font = F(26, 600); x.textAlign = 'right'; x.fillText('파워미터로 달리는 실내 자전거', W - 70, 1146); x.textAlign = 'left';
+    return c;
+  },
+  saveCard(btn) {
+    const res = this.lastRes, say = t => { if (btn) btn.textContent = t; }; if (!res) return;
+    try { const c = this.drawCard(res), d = new Date(res.date), name = 'indoor-ride-' + dayStr(d).replace(/-/g, '') + '-' + res.route + '.png';
+      c.toBlob(b => { if (!b) return say('사진을 만들지 못했어요'); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('저장했어요 ✓'); }, 'image/png');
+    } catch (e) { say('사진을 만들지 못했어요'); }
+  },
   exportTcx() {
     const res = this.lastRes; if (!res || !res.track) return;
     const k = res.track, iso = ms => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z'), n = k.p.length;
@@ -323,7 +368,7 @@ const UI = {
     const nb = res.saved ? (res.newBest || []) : [], pcOn = PC_DURS.some(d => res.best[d] > 0);      // 파워 커브: 이번 라이드와 역대 최고
     h += '<div class="card" id="pcCard"><h2>파워 커브' + (nb.length ? ' <small class="ok">· 역대 최고 ' + nb.length + '개 경신</small>' : '') + '</h2>' + (pcOn ? '<canvas id="pcChart" class="an-chart pc-chart"></canvas><div class="an-legend"><span><i style="background:#ffb224"></i>이번 라이드</span><span><i style="background:#fff;height:2px;vertical-align:3px"></i>역대 최고</span><span><i style="background:#3ddc84;border-radius:50%"></i>새 역대 최고</span><span>┄ FTP</span></div>' : '') +
       '<div class="totals">' + PC_DURS.filter(d => res.best[d] > 0 || d === 5 || d === 60 || d === 300 || d === 1200).map(d => '<div' + (nb.includes(d) ? ' class="nb"' : '') + '><small>' + PC_LBL[d] + (nb.includes(d) ? ' · 새 최고' : '') + '</small><b>' + (res.best[d] ? res.best[d] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
-    h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
+    h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + (res.saved ? '<button class="btn ghost" data-act="card">결과 사진 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
     $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res); Train.drawCurve(res);
     if (res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();
   }

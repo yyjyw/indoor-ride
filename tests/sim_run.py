@@ -47,7 +47,7 @@ async def main():
             for _ in range(900):
                 if await pg.evaluate('Game.ride.done'): break
                 await pg.wait_for_timeout(100)
-            await pg.wait_for_timeout(3300)
+            await pg.wait_for_timeout(4900)
             await pg.screenshot(path=f'{SHOTS}/{tag}-sum.jpg',type='jpeg',quality=72,full_page=True)
             print('store', await pg.evaluate('JSON.stringify({xp:Store.d.xp,tot:Store.d.totals,ach:Object.keys(Store.d.ach),prs:Store.d.prs,gh:Object.keys(Store.d.ghosts),hist:Store.d.history.length})'))
         if '--again' in sys.argv:

@@ -42,7 +42,15 @@ const Store = {
       this.d.totals = Object.assign(this.defaults().totals, d.totals || {});
     } else this.d = def;
   },
-  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); return true; } catch (e) { return false; } }
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); return true; } catch (e) { return false; } },
+  // 백업 파일의 내용이 이 앱의 기록이 맞는지 본다. 맞으면 { d }, 아니면 { err }
+  check(text) {
+    let o = null; try { o = JSON.parse(text); } catch (e) { return { err: '백업 파일이 아니에요(읽을 수 없는 파일).' }; }
+    if (!o || typeof o !== 'object' || o.app !== 'indoor-ride' || !o.data || typeof o.data !== 'object') return { err: '인도어 라이드 백업 파일이 아니에요.' };
+    const d = o.data; if (!d.settings || typeof d.settings !== 'object' || !Array.isArray(d.history) || !d.totals || typeof d.totals !== 'object') return { err: '백업 파일의 내용이 맞지 않아요.' };
+    if (!(d.settings.ftp >= 60 && d.settings.ftp <= 500) || !(d.settings.weight >= 30 && d.settings.weight <= 150)) return { err: '백업 파일의 설정 값이 이상해요.' };
+    return { d, at: o.at || 0 };
+  }
 };
 const levelFor = xp => Math.floor(Math.sqrt(xp / 250)) + 1;
 const xpForLevel = L => 250 * (L - 1) * (L - 1);

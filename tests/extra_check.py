@@ -108,6 +108,41 @@ async def main():
         check('새 코스 4개와 카드 사진', all((ROOT / 'thumbs' / (k + '.jpg')).exists() for k in ['gyeongju', 'saemangeum', 'dongbu', 'jirisan']) and {'gyeongju', 'saemangeum', 'dongbu', 'jirisan'} <= {r[0] for r in rt})
         check('홈 화면 카드 12장, 사진이 모두 뜸', await ev("document.querySelectorAll('[data-route]').length") == 12 and await ev("[...document.querySelectorAll('.r-shot')].every(e => { const m = /url\\(\"?([^\")]+)/.exec(getComputedStyle(e).backgroundImage); return !!m; })"))
 
+        # --- 오르막 안내 · 진행 오토바이 ---
+        cl = await ev("JSON.stringify(ROUTE_DEFS.filter(d => !d.custom).map(d => [d.id, climbsOf(ROUTES[d.id]).map(c => [Math.round(c.s), Math.round(c.e), Math.round(c.gain), +(c.avg * 100).toFixed(1)])]))"); cl = dict(json.loads(cl))
+        check('오르막 찾기: 평지 코스는 없고, 고갯길은 긴 오르막 하나, 동부 5고개는 다섯', cl['river'] == [] and cl['saemangeum'] == [] and len(cl['alpine']) == 1 and cl['alpine'][0][2] > 200 and len(cl['dongbu']) == 5 and len(cl['jirisan']) == 1 and cl['jirisan'][0][1] - cl['jirisan'][0][0] > 5500, cl)
+        await pg.click('[data-mode="race"]'); await pg.click('[data-route="alpine"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+        await ev("Sensors.simAuto = true; Game.timeScale = 4; 0"); await pg.wait_for_timeout(700); a0 = cl['alpine'][0]
+        await ev(f"Game.ride.dist = {a0[0] - 120}; HUD.update(Game.ride, 0); 0"); t1 = await pg.inner_text('#hTop')
+        await ev(f"Game.ride.dist = {a0[0] + 1000}; HUD.update(Game.ride, 0); 0"); t2 = await pg.inner_text('#hTop')
+        await ev(f"Game.ride.dist = {a0[1] + 300}; HUD.update(Game.ride, 0); 0"); t3 = await pg.is_visible('#hTop')
+        check('오르막 안내: 앞에서는 길이·평균 경사, 오르는 중에는 정상까지 남은 거리·높이, 넘으면 사라짐', '앞 오르막' in t1 and '평균' in t1 and '정상까지' in t2 and ' km' in t2 and '+' in t2 and not t3, [t1, t2, t3])
+        mz = await ev("(() => { const r = Game.ride; let lead = r.dist; for (const b of r.bots) lead = Math.max(lead, b.pos); return [r.motoZ - lead, r.mode]; })()")
+        check('레이스: 진행 오토바이가 선두 앞 28 m 쯤', 10 < mz[0] < 60, mz)
+        await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)')
+        # --- 결과 사진 ---
+        async with pg.expect_download() as dl: await pg.click('[data-act="card"]')
+        import tempfile; d = await dl.value; png = str(ROOT / 'tests' / 'shots' / 'card.png'); await d.save_as(png); head = open(png, 'rb').read(24)
+        check('결과 사진 저장: 1200×1200 PNG', d.suggested_filename.endswith('-alpine.png') and head[:8] == b'\x89PNG\r\n\x1a\n' and int.from_bytes(head[16:20], 'big') == 1200 and int.from_bytes(head[20:24], 'big') == 1200 and os.path.getsize(png) > 20000 and '저장했어요' in await pg.inner_text('[data-act="card"]'), [d.suggested_filename, os.path.getsize(png)])
+        await pg.click('[data-act="home"]')
+
+        # --- 기록 백업 · 복원 ---
+        import tempfile
+        n_h = await ev("Store.d.history.length"); xp = await ev("Store.d.xp")
+        async with pg.expect_download() as dl: await pg.click('#btnBackup')
+        d = await dl.value; bak = os.path.join(tempfile.gettempdir(), 'ir_backup_test.json'); await d.save_as(bak); txt = open(bak, encoding='utf-8').read()
+        check('백업 파일 저장: 이름과 내용', d.suggested_filename.startswith('indoor-ride-backup-') and '"app":"indoor-ride"' in txt and json.loads(txt)['data']['xp'] == xp and '저장했어요' in await pg.inner_text('#bakMsg'), d.suggested_filename)
+        junk = os.path.join(tempfile.gettempdir(), 'ir_junk.json'); open(junk, 'w', encoding='utf-8').write('{"hello": 1}')
+        await pg.set_input_files('#bakFile', junk); await pg.wait_for_timeout(300)
+        check('다른 파일은 안내만 하고 기록은 그대로', '백업 파일이 아니에요' in await pg.inner_text('#bakMsg') and await ev("Store.d.history.length") == n_h, await pg.inner_text('#bakMsg'))
+        await ev("Store.d.history = []; Store.d.xp = 0; Store.d.totals.rides = 0; Store.save(); 0")
+        pg.once('dialog', lambda dg: asyncio.ensure_future(dg.dismiss())); await pg.set_input_files('#bakFile', bak); await pg.wait_for_timeout(400)
+        check('불러오기를 취소하면 그대로', await ev("Store.d.history.length") == 0)
+        pg.once('dialog', lambda dg: asyncio.ensure_future(dg.accept())); await pg.set_input_files('#bakFile', bak); await pg.wait_for_timeout(1200)
+        check('백업을 불러오면 기록·경험치가 돌아옴', await ev("Store.d.history.length") == n_h and await ev("Store.d.xp") == xp and await pg.is_visible('#home'), [await ev("Store.d.history.length"), n_h])
+        await ev("window.said = []; Voice.say = t => said.push(t); R.lock3d = true; Store.d.settings.gfx = '2d'; 0")
+        if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
+
         # --- 주변 소리: 실제 소리를 그려 보고(오프라인) 크기를 잰다. 귀로 들어 본 것은 아니다 ---
         lv = await ev("JSON.stringify([Amb.levels(0, 0, 500, false), Amb.levels(10, 90, 500, true), Amb.levels(10, 0, 500, true), Amb.levels(8, 90, 10, true)])"); lv = json.loads(lv)
         check('소리 크기: 서 있으면 조용, 달리면 바람·바퀴, 페달을 멈추면 프리휠, 아치 앞에서 박수', lv[0]['wind'] == 0 and lv[0]['tyre'] == 0 and lv[1]['wind'] > 0.1 and lv[1]['hub'] == 0 and lv[2]['hub'] > 0 and lv[3]['clap'] > 0.2 and lv[1]['clap'] == 0, lv)

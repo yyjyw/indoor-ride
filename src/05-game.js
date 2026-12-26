@@ -54,7 +54,7 @@ const Game = {
     this.start(); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
     const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; Object.assign(r, o, keep);
     if (keep.wo && woS) Object.assign(r.wo, woS, { def: keep.wo.def });
-    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
+    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
     return true;
   },
   toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
@@ -80,8 +80,10 @@ const Game = {
       riders.push({ z: b.pos, x: b.x, phase: b.phase, color: b.c, helmet: b.hc || '#22262c', name: b.name, sub: (b.p / r.weight).toFixed(1) + ' W/kg', effort: 0.6, lean: leanAt(b.pos, b.v), stand: b.st });
     }
     const gp = this.ghostPos(r.t); if (gp != null && r.started) riders.push({ z: gp, x: -0.25, phase: r.t * 9, color: '#9fd0ff', ghost: true, alpha: 0.5, name: '내 최고 기록' });
+    let moto = null;      // 레이스: 선두보다 28 m 앞을 달리는 진행 오토바이 (고급 3D 에서만 그린다)
+    if (r.mode === 'race') { let lead = r.dist; for (const b of r.bots) if (b.pos > lead) lead = b.pos; const want = lead + 28; r.motoZ = r.motoZ == null || Math.abs(want - r.motoZ) > 60 ? want : r.motoZ + (want - r.motoZ) * Math.min(1, dt * 4); moto = r.motoZ; }
     const t0 = performance.now();
-    R.frame({ camZ: r.dist - CAM_BACK, playerX: r.x, grade: gradeAt(r.rt, r.dist), curve: curveAt(r.rt, r.dist), speed: r.v, dt, now: ts / 1000, riders });
+    R.frame({ camZ: r.dist - CAM_BACK, playerX: r.x, grade: gradeAt(r.rt, r.dist), curve: curveAt(r.rt, r.dist), speed: r.v, dt, now: ts / 1000, riders, moto });
     R.ms = R.ms * 0.95 + (performance.now() - t0) * 0.05;
     if (R.ms > 20 && R.draw > 170) { R.draw -= 2; }           // 느린 기기에서는 시야를 조금 줄임
     if (ts - this.hudT > 160) { this.hudT = ts; HUD.update(r, ts); }
@@ -310,7 +312,7 @@ const HUD = {
   setup(r) {
     $('riders').classList.toggle('hidden', r.mode !== 'race'); $('riders').innerHTML = '';
     $('woPanel').classList.toggle('hidden', !r.wo);
-    $('segPanel').classList.add('hidden'); $('toast').classList.add('hidden'); $('hDraft').classList.add('hidden'); $('hCoach').classList.add('hidden');
+    $('segPanel').classList.add('hidden'); $('toast').classList.add('hidden'); $('hDraft').classList.add('hidden'); $('hCoach').classList.add('hidden'); $('hTop').classList.add('hidden');
     $('simCtl').classList.toggle('hidden', Sensors.src !== 'sim');
     $('hrBox').classList.toggle('hidden', !Sensors.hConn);
     $('simRange').value = Sensors.simTarget; $('simVal').textContent = Math.round(Sensors.simTarget);
@@ -339,6 +341,10 @@ const HUD = {
     const gr = gradeAt(r.rt, r.dist) * 100, gb = $('gradeBox');
     $('hGrade').textContent = Math.abs(gr) < 0.05 ? '0.0' : (gr > 0 ? '+' : '') + gr.toFixed(1);
     gb.style.background = gr >= 8 ? '#c0262d' : gr >= 5 ? '#d9661f' : gr >= 2 ? '#b98a12' : gr <= -2 ? '#1f6fb5' : 'rgba(10,14,19,.72)';
+    { const L = r.rt.len, z = ((r.dist % L) + L) % L, c = climbsOf(r.rt).find(c => z >= c.s - 200 && z < c.e - 20), el = $('hTop'); let tx = '';      // 오르막 안내: 앞에 오르막이 있거나 오르는 중이면 꼭대기까지 남은 거리·높이
+      if (c && r.started) { const km = d => d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
+        tx = z < c.s ? '⛰️ ' + km(c.s - z) + ' 앞 오르막 ' + km(c.e - c.s) + ' · 평균 ' + (c.avg * 100).toFixed(1) + '%' : '⛰️ 정상까지 ' + km(c.e - z) + ' · +' + Math.round(elevAt(r.rt, c.e - 1) - elevAt(r.rt, z)) + ' m'; }
+      if (tx !== r.topTx) { r.topTx = tx; el.textContent = tx; el.classList.toggle('hidden', !tx); } }
     $('hDraft').classList.toggle('hidden', r.draft < 0.25);
     if (Sensors.src === 'sim') $('simVal').textContent = Math.round(Sensors.simTarget);
 

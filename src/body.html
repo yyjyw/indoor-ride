@@ -99,8 +99,8 @@
       <h2>최근 라이드</h2>
       <div id="history"></div>
     </section>
-    <div class="row end" style="margin-top:6px"><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
-    <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
+    <div class="row end" style="margin-top:6px"><small id="bakMsg" class="gpx-msg"></small><button id="btnBackup" class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 백업 파일 저장</button><label class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px;cursor:pointer">백업 불러오기<input type="file" id="bakFile" accept=".json,application/json,text/plain,application/octet-stream" hidden></label><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
+    <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 기기를 바꿀 때를 대비해 가끔 「기록 백업 파일 저장」을 눌러 두세요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
   </div>
 </div>
 
@@ -120,6 +120,7 @@
         <div><b id="hAvg">–</b><small>평균 W</small></div>
       </div>
       <div id="hCoach" class="coach hidden"><b id="coachTxt"></b><small id="coachSub"></small></div>
+      <div id="hTop" class="badge top hidden"></div>
       <div id="hDraft" class="badge hidden">드래프트 중 💨</div>
     </div>
 

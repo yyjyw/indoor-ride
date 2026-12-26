@@ -27,7 +27,7 @@ async def main():
         for _ in range(900):
             if await pg.evaluate('!!(Game.ride.done)'): break
             await pg.wait_for_timeout(100)
-        await pg.wait_for_timeout(3200)
+        await pg.wait_for_timeout(4900)
         await pg.screenshot(path=str(SHOTS/'ftp-sum.jpg'),type='jpeg',quality=72,full_page=True)
         print('ftp:', await pg.evaluate('JSON.stringify({newFtp:UI.lastRes.newFtp,score:UI.lastRes.woScore,t:UI.lastRes.time,xp:UI.lastRes.xp,mission:UI.lastRes.mission||null,ach:UI.lastRes.newAch.map(a=>a.id)})'))
         await pg.click('[data-act="ftp"]'); print('ftp set:', await pg.evaluate('Store.d.settings.ftp'))
