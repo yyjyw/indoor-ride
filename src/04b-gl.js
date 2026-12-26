@@ -5,14 +5,14 @@
 const G3_OFF = [3.84, 4.42, 8, 14, 24, 44, 75, 120, 190, 300, 600, 1500];   // 길 가운데에서 지형 격자 줄까지 거리(m)
 const G3_NC = G3_OFF.length, G3_M = G3_NC * 2, G3_COLS = G3_M + 2;
 const G3_ROWS = (() => { const a = []; for (let n = 0; n <= DRAW_MAX; n += n < 60 ? 1 : n < 120 ? 2 : 4) a.push(n); return a; })();
-// 풍경별 지형: A 먼 산 높이(왼쪽·오른쪽 m), sc 산 크기(m), pw 뾰족함, wood 먼 숲 색, rock 바위 색, trees 먼 나무, dens 한 칸·한쪽에 심는 수, wto 물이 끝나는 거리(m)
+// 풍경별 지형: A 먼 산 높이(왼쪽·오른쪽 m), sc 산 크기(m), pw 뾰족함, wood 먼 숲 색, rock 바위 색, fields 논밭 색, trees 먼 나무, dens 한 칸·한쪽에 심는 수, wto 물이 끝나는 거리(m)
 const G3_TH = {
-  river:   { A: [26, 30], sc: 260, pw: 1.3, wood: '#3d8a4e', rock: '#857c6a', trees: ['tree', 'tree', 'tree2'], dens: 0.30, wto: 30, wl: 1.0 },
-  hills:   { A: [58, 58], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', trees: ['treeA', 'treeB', 'tree'], dens: 0.30 },
+  river:   { A: [26, 30], sc: 260, pw: 1.3, wood: '#3d8a4e', rock: '#857c6a', fields: [[176, 190, 92], [96, 150, 78], [150, 132, 88]], trees: ['tree', 'tree', 'tree2'], dens: 0.30, wto: 30, wl: 1.0 },
+  hills:   { A: [58, 58], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: [[196, 170, 84], [128, 150, 62], [166, 122, 76]], trees: ['treeA', 'treeB', 'tree'], dens: 0.30 },
   alpine:  { A: [210, 210], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', trees: ['pine', 'pine', 'pineS'], dens: 0.50, snow: true },
   blossom: { A: [75, 75], sc: 220, pw: 1.3, wood: '#4f9455', rock: '#857c6a', trees: ['treeC', 'treeF', 'treeC2', 'treeF'], dens: 0.50 },
   forest:  { A: [95, 95], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', trees: ['treeF', 'pine', 'treeF'], dens: 0.75 },
-  coast:   { A: [70, 0], sc: 320, pw: 1.4, wood: '#5f9255', rock: '#4a4c52', trees: ['tree', 'treeP', 'bushA'], dens: 0.22, wto: 1e9, wl: 2.2 },
+  coast:   { A: [70, 0], sc: 320, pw: 1.4, wood: '#5f9255', rock: '#4a4c52', fields: [[186, 196, 96], [104, 158, 84], [70, 72, 78]], trees: ['tree', 'treeP', 'bushA'], dens: 0.22, wto: 1e9, wl: 2.2 },
   night:   { A: [0, 0], sc: 200, pw: 1, wood: '#18242c', rock: '#20242c', trees: null, dens: 0 }
 };
 function g3hash(x, y) { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -135,6 +135,10 @@ const G3 = {
             c = grass.map((v, k) => lerp(v, wood[k], g3step(25, 150, o) * 0.6));
             if (P.wto && XO[j] > 0 && o < 8.5) c = c.map((v, k) => lerp(v, sand[k], 0.75));
             if (P.wto && XO[j] > 0 && o > 30 && y < HT[q] + 1) c = c.map((v, k) => lerp(v, sand[k], clamp(1 - (o - 30) / 20, 0, 0.6)));
+            if (P.fields && o > 12 && sm < 0.22) {                    // 완만한 땅은 논밭처럼 조각조각 색이 다르다
+              const h = g3hash(Math.floor(i * SEG / 84), Math.floor(XO[j] / 60) + seed), fc = P.fields[Math.floor(h * 3.999) % 3];
+              if (h > 0.25) c = c.map((v, k) => lerp(v, fc[k], 0.5 * (1 - sm / 0.22)));
+            }
             const rk = g3step(0.75, 1.45, sm); if (rk > 0) c = c.map((v, k) => lerp(v, rock[k], rk));
             if (P.snow) {
               const e = (y - rt.minE) / span + (g3noise(i * 0.05, j * 1.7) - 0.5) * 0.12, t = g3step(0.42, 0.74, e), u = g3step(0.80, 0.97, e) * (1 - g3step(1.3, 2.1, sm) * 0.6);
