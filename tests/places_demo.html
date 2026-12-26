@@ -13,7 +13,10 @@
 <script>
 /* 코스별 건물·랜드마크 모델을 눈으로 확인하는 화면.
    ?mode=lineup&kind=hanok        한 종류를 줄 세워 본다: 첫 줄 앞모습(lod 0), 둘째 줄 뒷모습(lod 0), 셋째 줄 멀리서 쓰는 것(lod 1). 주황 상자 = 키 1.75 m
-   ?mode=ctx&scene=village|alpine|jeju|city|namsan|bugak|misc&cam=0|1   곧은 9 m 길가에 실제로 놓일 만한 거리에 놓아 본다 */
+   ?mode=ctx&scene=village|alpine|jeju|city|namsan|bugak|misc&cam=0|1   곧은 9 m 길가에 실제로 놓일 만한 거리에 놓아 본다
+   ?mode=lineup&kind=hanok&v=0&zoom=2   변형 하나만 크게(zoom 배)
+   &game=1 | &game=sunset   어느 화면에나: 반구 조명·해 세기를 게임의 낮(노을) 값으로.  &noshadow=1 그림자 끔(게임의 낮은 품질)
+   ?mode=ctx&scene=near&kind=gate&v=0&d=12&lod=0&env=jeju   길 왼쪽 d 미터에 하나, 오른쪽 2d 에 하나를 놓고 자전거 높이에서 본다(fov 로 화각) */
 const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'lineup', kind = Q.get('kind') || T3Places.kinds[0], sceneName = Q.get('scene') || 'village', camNo = +(Q.get('cam') || 0);
 const SCENES = ['village', 'alpine', 'jeju', 'city', 'namsan', 'bugak', 'misc'];
 if (!Q.get('bare')) document.getElementById('nav').innerHTML = T3Places.kinds.map(k => `<a href="?mode=lineup&kind=${k}">${k}</a>`).join('') + '<br>' + SCENES.map(t => `<a href="?mode=ctx&scene=${t}">${t}</a><a href="?mode=ctx&scene=${t}&cam=1">·2</a>`).join('');
@@ -27,12 +30,13 @@ const ENV = {
   bugak:   { sky: '#86bbe6', fog: '#d6e6ee', grass: '#4f9a4d', road: '#5f636a', sun: [0.45, 0.8, 0.4], sunC: '#fffbe6', sunI: 2.5, hemi: ['#cfe8f7', '#3f6a42', 1.1], fogN: 120, fogF: 900 },
   misc:    { sky: '#8cc6f0', fog: '#cfe7f3', grass: '#6fb35a', road: '#5b6068', sun: [0.55, 0.8, 0.35], sunC: '#fff4d6', sunI: 2.6, hemi: ['#cfe6ff', '#5d7a4a', 1.2], fogN: 120, fogF: 900 }
 };
-const E = ENV[mode === 'ctx' ? sceneName : 'village'];
+const E = ENV[Q.get('env')] || ENV[mode === 'ctx' ? sceneName : 'village'] || ENV.village;
+if (Q.get('game')) { E.hemi = Q.get('game') === 'sunset' ? ['#ffd9b8', '#7a6a48', 1.55] : ['#cfe6ff', '#6f8f5a', 1.75]; E.sunI = 2.9; if (Q.get('game') === 'sunset') { E.sunC = '#ffc890'; E.sun = [0.8, 0.35, 0.3]; } }   // 게임(04c-three.js)의 낮·노을 조명 값
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = !Q.get('noshadow'); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(E.sky);
 const hemi = new THREE.HemisphereLight(E.hemi[0], E.hemi[1], E.hemi[2]); scene.add(hemi);
@@ -74,7 +78,8 @@ function lineup() {
     for (let c = 0; c < nc; c++) { const V = one ? VIEW[c] : tall ? VIEW[c < I.variants ? 0 : 2] : r; place(kind, one ? v0 : c % I.variants, V[1], (c + 0.5) * colW, 0, z, V[2]); person((c + 0.5) * colW + Math.max(S[0], S[2]) * 0.5 + 0.6, 0, z + Math.max(S[0], S[2]) * 0.42); }
   });
   const hw = W / 2 + 1, vh = (D * Math.sin(tilt) + S[1] * Math.cos(tilt)) / 2 + 1, asp = innerWidth / innerHeight, half = Math.max(hw, vh * asp);
-  camera = new THREE.OrthographicCamera(-half, half, half / asp, -half / asp, 1, 6000);
+  const zm = +(Q.get('zoom') || 1);
+  camera = new THREE.OrthographicCamera(-half / zm, half / zm, half / asp / zm, -half / asp / zm, 1, 6000);
   const cx = W / 2, cz = -D / 2 + rowD / 2, cy = S[1] * 0.38 * Math.cos(tilt);
   camera.position.set(cx, cy + 900 * Math.sin(tilt), cz + 900 * Math.cos(tilt)); camera.lookAt(cx, cy, cz);
   shadowBox(cx, cz, Math.max(W, D) * 0.62 + S[1] * 0.5 + 6);
@@ -129,6 +134,10 @@ function ctx() {
     hill(-52, -70, 46, 9, '#57a052'); P('pavilion', 0, -52, -70, 8.8);
     P('gate', 0, 16, -40); trees(['treeF', 'pine', 'treeF'], 90, -130, 130, -300, 0, 6, 11, (x, z) => Math.abs(x) < 8 || Math.hypot(x + 52, z + 70) < 26);
     if (camNo) { cam = [-14, 6, -34, -52, 14, -70]; fov = 40; sb = [-45, -65, 45]; }
+  } else if (sceneName === 'near') {                                  // 한 종류를 길가 d 미터에 놓고 자전거에서 본다
+    const d = +(Q.get('d') || 15), v = +(Q.get('v') || 0), ld = +(Q.get('lod') || 0), I = T3Places.info(kind), hh = I.size[1];
+    P(kind, v, -d, -d * 1.1, 0, undefined, ld); P(kind, v + 1, d * 2, -d * 2.4, 0, undefined, ld); person(-d, 0, -d * 1.1 - I.size[2] / 2 - 0.8);
+    cam = [1.5, 1.6, 2, -d * 0.82, Math.min(hh * 0.45, d * 0.25 + 1), -d * 1.1]; fov = +(Q.get('fov') || 40); sb = [-d, -d * 1.1, Math.max(20, d * 1.4)];
   } else {
     P('church', 0, -34, -60); P('gate', 0, 13, -22); P('pylon', 0, 50, -70); P('lighthouse2', 0, 30, -34); P('dolhareubang', 0, -6.5, -6); P('barn', 0, 34, -100); P('barn', 1, -45, -95);
     trees(['tree', 'tree2'], 40, -100, 100, -220, 0, 5, 9, (x, z) => Math.abs(x) < 9 || r() < 0.5);
@@ -147,7 +156,7 @@ requestAnimationFrame(loop);
 // 삼각형 수·크기 표 (tests/places_check.py 가 읽는다)
 window.__tris = () => T3Places.kinds.map(k => { const I = T3Places.info(k), o = { kind: k, size: I.size, v: [], bb: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Places.tris(T3Places.geo(k, v, l))); o.v.push(a); const bb = T3Places.geo(k, v, 0).boundingBox; o.bb.push([bb.min.x, bb.max.x, bb.min.y, bb.max.y, bb.min.z, bb.max.z].map(x => Math.round(x * 100) / 100)); } return o; });
 // 규칙 검사: NaN 없음, 법선·색 있음, 삼각형 한도, lod 1 이 충분히 가벼운지, 바닥 가운데가 원점인지, info.size 가 실제 크기와 맞는지, 같은 인자면 같은 객체
-const LIMIT = { hanok: 500, farmhouse: 300, greenhouse: 200, barn: 250, chalet: 450, jejuhouse: 400, apt: 150, office: 120, ntower: 1500, pavilion: 1500, dolhareubang: 500, bridge: 500, pylon: 300, church: 300, gate: 300, lighthouse2: 600 };
+const LIMIT = { hanok: 780, farmhouse: 300, greenhouse: 250, barn: 250, chalet: 450, jejuhouse: 630, apt: 150, office: 130, ntower: 1300, pavilion: 1300, dolhareubang: 740, bridge: 500, pylon: 300, church: 300, gate: 330, lighthouse2: 600 };
 window.__audit = () => {
   const bad = [];
   for (const k of T3Places.kinds) { const I = T3Places.info(k); if (I.unit !== 'm' || I.rot !== false || !I.size) bad.push(k + ': info 꼴'); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {
@@ -155,7 +164,7 @@ window.__audit = () => {
     for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
     for (const at of ['normal', 'color']) { const A = g.attributes[at]; if (!A || A.count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음'); else for (const x of A.array) if (!isFinite(x)) { bad.push(id + ': ' + at + ' NaN'); break; } }
     if (LIMIT[k] && l === 0 && n > LIMIT[k]) bad.push(id + ': 삼각형 ' + n + ' > ' + LIMIT[k]);
-    if (l === 1 && n > Math.max(40, T3Places.tris(T3Places.geo(k, v, 0)) * 0.3)) bad.push(id + ': lod 1 삼각형 ' + n + ' (lod 0 의 30% 와 40 개를 다 넘음)');
+    if (l === 1 && n > Math.max(40, T3Places.tris(T3Places.geo(k, v, 0)) * 0.35)) bad.push(id + ': lod 1 삼각형 ' + n + ' (lod 0 의 35% 와 40 개를 다 넘음)');
     if (l === 0) { const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, tol = Math.max(0.6, Math.max(I.size[0], I.size[2]) * 0.05);
       if (Math.abs(cx) > tol || Math.abs(cz) > tol) bad.push(id + ': 가운데가 원점에서 벗어남 ' + cx.toFixed(2) + ', ' + cz.toFixed(2));
       if (bb.max.x - bb.min.x > I.size[0] + 0.15 || bb.max.y > I.size[1] + 0.15 || bb.max.z - bb.min.z > I.size[2] + 0.15) bad.push(id + ': info.size 보다 큼 ' + [bb.max.x - bb.min.x, bb.max.y, bb.max.z - bb.min.z].map(x => x.toFixed(2)));

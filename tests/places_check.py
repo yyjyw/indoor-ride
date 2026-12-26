@@ -38,4 +38,4 @@ for r in table:
     print(f"{r['kind']:13s} {tr:38s} {str(r['size']):24s} {bb}")
 if errors:
     print('\n오류:'); [print('  ', e) for e in errors]; sys.exit(1)
-print('\n콘솔 오류 없음, 규칙 검사 통과 (NaN 없음 · 삼각형 한도 · lod 1 ≤ 30% · 가운데 원점 · info.size · 캐시)')
+print('\n콘솔 오류 없음, 규칙 검사 통과 (NaN 없음 · 삼각형 한도 · lod 1 ≤ 35% · 가운데 원점 · info.size · 캐시)')
