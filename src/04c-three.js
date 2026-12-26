@@ -63,6 +63,7 @@ const T3_FINAL_FS = 'uniform sampler2D tMap, tBloom; uniform float uBloom, uVig,
 const T3_GROUND_MAP = '#ifdef USE_MAP\n float t3d = length(vViewPosition);\n vec3 t3a = texture2D(map, vMapUv).rgb, t3b = texture2D(map, vMapUv * 0.173 + vec2(0.37, 0.11)).rgb, t3c = texture2D(map, vMapUv * 0.031 + vec2(0.7, 0.2)).rgb;\n' +
   ' vec3 t3m = mix(mix(t3a, t3b, smoothstep(14.0, 60.0, t3d)), t3c, smoothstep(110.0, 360.0, t3d));\n diffuseColor.rgb *= t3m * mix(vec3(1.0), t3c * 1.32, 0.55);\n#endif';
 // 풀포기가 바람에 흔들린다 (끝으로 갈수록 크게). 포기마다 박자가 다르다
+const T3_TREE_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3h = max(0.0, transformed.y - 0.3);\n float t3w = sin(uT * 1.1 + instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23) + 0.4 * sin(uT * 2.3 + instanceMatrix[3].z * 0.7 + transformed.x * 3.0);\n transformed.x += t3w * 0.03 * t3h; transformed.z += t3w * 0.017 * t3h;\n#endif';
 const T3_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3w = sin(uT * 1.8 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5) + 0.5 * sin(uT * 3.3 + instanceMatrix[3].z * 1.3);\n transformed.x += t3w * 0.17 * transformed.y * transformed.y; transformed.z += t3w * 0.07 * transformed.y * transformed.y;\n#endif';
 // 공중에 날리는 것(벚꽃잎·낙엽·눈): 카메라 둘레 38×14×38 m 상자 안에서 되풀이되는 점들. 자리는 셰이더가 시간으로 계산한다
 const T3_AIR_VS = 'uniform vec3 uCam; uniform float uTime, uSize, uFall, uScale; uniform vec2 uWind; varying float vA, vPh;\nvoid main(){ vec3 B = vec3(38.0, 14.0, 38.0), s = position; float ph = fract(s.x * 13.7 + s.z * 7.1) * 6.283;\n' +
@@ -165,7 +166,7 @@ const T3 = {
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; oc.updateProjectionMatrix(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
     const want = q < 2 ? 1 : undefined, sm = this.sky.material; if (sm.defines.T3_CLOUDS !== want) { if (want) sm.defines.T3_CLOUDS = 1; else delete sm.defines.T3_CLOUDS; sm.needsUpdate = true; }
-    this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; this.fillAt = -1e9;
+    this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; if (this.matSw) this.matSw.needsUpdate = true; this.fillAt = -1e9;
   },
   resize(W, H) { if (!this.ok) return; const k = [1, 0.75, 0.6][this.q] || 1, w = Math.round(W * k), h = Math.round(H * k); this.rd.setPixelRatio(1); this.rd.setSize(w, h, false); this.W = W; this.H = H; this.targets(w, h); },
 
@@ -392,7 +393,13 @@ const T3 = {
     else { g = paint(new THREE.BoxGeometry(0.3, 1, 0.3), /^bld/.test(kind) ? '#20264a' : '#8a8f96'); g.translate(0, 0.5, 0); }
     return this[key] = g;
   },
-  mat(kind) { for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
+  // 나무·덤불·갈대는 바람에 흔들리는 재질을 쓴다(높이를 1 로 맞춘 모델이라 줄기 아래 30% 는 그대로 두고 위로 갈수록 크게)
+  swayMat() {
+    if (this.matSw) return this.matSw; const m = this.matSw = new THREE.MeshLambertMaterial({ vertexColors: true });
+    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY); };
+    return m;
+  },
+  mat(kind) { if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
   // 코스 전체의 사물 목록을 한 번 만든다: 칸마다 [종류, 옆, 높이, 크기, 돌림, 모양번호]
   buildProps(rt, P) {
     if (rt.t3.props) return;
