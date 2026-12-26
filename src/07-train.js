@@ -36,7 +36,7 @@ const Voice = {
 
 /* --- GPX 불러오기: 실제로 탄 길(스트라바·가민에서 내보낸 GPX)을 코스로 만든다 --- */
 const Gpx = {
-  MAX: 5, MAXLEN: 120000, MINLEN: 1000,
+  MAX: 5, MAXLEN: 120000, MINLEN: 1000, THEMES: ['river', 'hills', 'alpine', 'night', 'blossom', 'forest', 'coast'],      // 풍경 이름은 여기 적어 둔다(그리는 쪽 코드에 기대지 않게)
   // GPX 글자 → { def, note } 또는 { err }. 예외를 밖으로 내보내지 않는다
   parse(text, fname) {
     try { return this._parse(text, fname); } catch (e) { return { err: 'GPX 파일을 읽지 못했어요. 파일이 깨졌거나 GPX 형식이 아니에요.' }; }
@@ -110,7 +110,7 @@ const Gpx = {
       sections, timed };
     return { def, note: notes.join(' ') };
   },
-  valid(d) { return !!(d && typeof d.id === 'string' && /^gpx/.test(d.id) && Array.isArray(d.sections) && d.sections.length >= 2 && d.sections.length <= 400 && Array.isArray(d.timed) && THEMES[d.theme] && d.sections.every(s => Array.isArray(s) && s[0] > 0 && isFinite(s[1]) && isFinite(s[2] || 0))); },
+  valid(d) { return !!(d && typeof d.id === 'string' && /^gpx/.test(d.id) && Array.isArray(d.sections) && d.sections.length >= 2 && d.sections.length <= 400 && Array.isArray(d.timed) && this.THEMES.includes(d.theme) && d.sections.every(s => Array.isArray(s) && s[0] > 0 && isFinite(s[1]) && isFinite(s[2] || 0))); },
   register(def) { def.custom = true; const i = ROUTE_DEFS.findIndex(d => d.id === def.id); if (i >= 0) ROUTE_DEFS[i] = def; else ROUTE_DEFS.push(def); ROUTES[def.id] = buildRoute(def); },
   // 저장해 둔 내 코스를 코스 목록에 올린다 (앱을 켤 때 한 번)
   loadAll() {
