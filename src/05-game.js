@@ -26,7 +26,7 @@ const Game = {
     if (mode === 'workout') { const def = WORKOUTS.find(w => w.id === s.workout) || WORKOUTS[0]; r.wo = { def, i: 0, ts: 0, ok: 0, work: 0, tsum: 0, tn: 0, done: false, total: def.steps.reduce((a, x) => a + x[0], 0), el: 0 }; }
     if (quiet) return;
     R.setRoute(rt); R.resize(); Profile.build(rt);
-    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.snapAt = Date.now();
+    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.warm = 3; this.snapAt = Date.now();
     this.toast('페달을 밟으면 출발해요');
     HUD.setup(r);
     if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); this.frame(ts); }; requestAnimationFrame(this._loop); }
@@ -67,10 +67,10 @@ const Game = {
   frame(ts) {
     const r = this.ride; if (!r || !this.running || this.hidT) return;
     Amb.tick(r);
-    const dtReal = this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지)
+    const dtReal = this.warm > 0 ? (this.warm--, 0) : this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지). warm: 출발 뒤 첫 세 장은 화면을 준비하느라 오래 걸리므로 시간을 세지 않는다
     let dt = 0;
     if (r.done && r.res) { r.dist += r.v * dtReal; r.v *= (1 - 0.35 * dtReal); r.phase += 3 * dtReal; for (const b of r.bots) { b.pos += b.v * dtReal; b.phase += 8 * dtReal; } }
-    if (!r.paused && !r.done) dt = this.advance(r, dtReal);
+    if (dtReal > 0 && !r.paused && !r.done) dt = this.advance(r, dtReal);
     // 라이더 자세: 굽잇길에서는 기울이고, 힘껏 밟거나 가파른 오르막에서는 안장에서 일어선다
     const leanAt = (z, v) => clamp(curveAt(r.rt, z) * v * 2.6, -0.13, 0.13), gNow = gradeAt(r.rt, r.dist);
     const wantStand = r.started && r.v > 0.5 && (r.power > r.ftp * 1.18 || (gNow > 0.065 && r.cad > 0 && r.cad < 74)) ? 1 : 0;

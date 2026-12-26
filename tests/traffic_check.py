@@ -1,7 +1,7 @@
 # 움직이는 것들 검사(고급 3D): 맞은편 차로의 차(자유 라이드·워크아웃에서만, 라이더를 뚫지 않고 비켜 지나감, 밤에는 전조등),
 # 길가를 걷거나 뛰는 사람, 물 위를 오가는 배, 길을 가로지르는 새. 코스 12개에서 콘솔 오류가 없는지, 한 바퀴를 넘겨도 이어지는지,
 # 일시정지하면 멈추는지, 품질 단계를 내리면 줄어드는지, 그리기 호출·삼각형이 얼마나 느는지 본다. 화면은 tests/shots/traffic-*.jpg
-#   python tests/traffic_check.py [코스 ...]      (크롬 지정: 환경변수 CHROME. 코스를 주면 그 코스만 돌린다)
+#   python tests/traffic_check.py [코스 ...]      (크롬 지정: 환경변수 CHROME. 코스를 주면 그 코스만, motion 을 주면 코스별 검사를 빼고 뒷부분만 돌린다)
 import asyncio, os, sys, pathlib, json
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -61,7 +61,7 @@ async def main():
 
         await load()
         check('모델·상태가 들어 있음', await ev("typeof T3 !== 'undefined' && typeof T3.liveDraw === 'function' && !!T3Life.info('walker') && !!T3Life.geo('walker', 0, 0).attributes.aLimb"))
-        routes = ONLY or await ev("ROUTE_DEFS.filter(d => !d.custom).map(d => d.id)")
+        routes = [] if ONLY == ['motion'] else ONLY or await ev("ROUTE_DEFS.filter(d => !d.custom).map(d => d.id)")
         table = []
         # --- 1. 코스마다: 자유 라이드에서 차가 맞은편 차로로 지나가고, 라이더와 닿지 않고, 오류가 없다 ---
         for rid in routes:
@@ -77,7 +77,7 @@ async def main():
         check('코스 12개 모두 걷는 사람이 다닐 자리가 있음(새만금은 난간 안쪽)', all(sum(st['lanes']) > 0 for _, st, _ in table), [(rid, st['lanes']) for rid, st, _ in table if sum(st['lanes']) == 0])
         print('\n코스          그리기  삼각형   걷는 사람(최대)  걸을 자리[왼,오]   배(보임)  물살  차(종류·km/h)  라이더와 틈  유도봉과 틈  사물과 틈')
         for rid, st, c in table: print(f"{rid:12s} {st['calls']:5d} {st['tris']:8d}   {st['wn']:3d}            {str(st['lanes']):16s} {st['ships']:3d}({st['shipsVis']})   {st['wake']}    {c['k']:5s} {c['kmh']:3.0f}     {st['gap']:5.2f}      {st['post']:5.2f}     {st['prop']:5.2f} {st['propK']}")
-        if ONLY: await b.close(); print('\n실패:', fails or '없음'); sys.exit(1 if fails else 0)
+        if ONLY and ONLY != ['motion']: await b.close(); print('\n실패:', fails or '없음'); sys.exit(1 if fails else 0)
 
         # --- 2. 강변 자유 라이드: 움직임·비켜 주기·일시정지·품질 단계·시점 ---
         n0 = len(errs); await start('river', 'free', 1); await pg.wait_for_timeout(1500)

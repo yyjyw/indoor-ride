@@ -61,6 +61,10 @@ async def main():
         await start(pg, 'crit', 'free', 40)
         await pg.wait_for_function("Game.ride.dist > Game.ride.rt.len + 300", timeout=60000)
         st = await pg.evaluate("({t3: R.t3, tris: T3.tris, chunks: T3.chunks.size, ox: Math.round(T3.ox), fin: isFinite(T3.cam.position.x + T3.cam.position.z)})")
+        # 라이더가 길에 붙어 보이는지: 바퀴 바닥과 길 면의 차이, 바퀴 밑 접지 그림자(그림자를 끈 단계에서도)
+        gr = await pg.evaluate('''(() => { const g = T3.riders[0].obj.group; g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g, true), rc = new THREE.Raycaster(new THREE.Vector3(g.position.x, g.position.y + 5, g.position.z), new THREE.Vector3(0, -1, 0)), h = rc.intersectObjects(T3.world.children, true)[0], A = T3.rdBlob.instanceMatrix.array;
+          return { gap: +(bb.min.y - h.point.y).toFixed(3), blob: T3.rdBlob.count, off: +Math.hypot(A[12] - g.position.x, A[14] - g.position.z).toFixed(2), far: T3.sun.shadow.camera.far - 200 >= T3.shR * Math.hypot(T3.sunDir.x, T3.sunDir.z) / T3.sunDir.y, bias: +(-T3.sun.shadow.bias * (T3.sun.shadow.camera.far - T3.sun.shadow.camera.near)).toFixed(3) }; })()''')
+        check('자전거 바퀴가 길에 닿아 있고 밑에 접지 그림자가 있음(그림자 보정 6 cm 안)', abs(gr['gap']) < 0.05 and gr['blob'] >= 1 and gr['off'] < 0.3 and gr['bias'] < 0.06 and gr['far'], gr)
         check('하늘: 코스마다 구름이 있고 다 덮지는 않음', all(2 <= v <= 75 for v in sky.values()), sky)
         check('한 바퀴를 넘어가도 계속 그림', st['t3'] and st['tris'] > 10000 and st['chunks'] >= 8 and st['fin'], st)
         await pg.evaluate('Game.timeScale = 1; 0'); await pg.wait_for_timeout(250); await pg.screenshot(path=str(SHOTS / 'three-lap2.jpg'), type='jpeg', quality=80)
@@ -78,6 +82,7 @@ async def main():
         await lag(pg, 'R.qH === 2')
         check('더 느리면 해상도를 낮춤(단계 2, 0.75)', await pg.evaluate('R.qH === 2 && R.t3') and await pg.evaluate('R.cH.width') < w0, await pg.evaluate('R.cH.width'))
         await lag(pg, 'R.qH === 3')
+        check('단계 3: 잎·바위 결은 끄고, 라이더 밑 접지 그림자는 남김', await pg.evaluate('R.qH === 3 && T3.rdBlob.count >= 1 && !(T3.matSw && T3.matSw.defines.T3_MOT)'))
         check('더 느리면 그림자를 끔(단계 3)', await pg.evaluate('R.qH === 3 && R.t3 && !T3.rd.shadowMap.enabled'))
         check('내려간 단계를 기억함', await pg.evaluate('Store.d.settings.t3lv') == 3)
         await lag(pg, '!R.t3')

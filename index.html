@@ -1931,6 +1931,9 @@ const T3_GROUND_MAP = '#ifdef USE_MAP\n float t3d = length(vViewPosition);\n vec
 const T3_TREE_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3h = max(0.0, transformed.y - 0.3);\n float t3w = sin(uT * 1.1 + instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23) + 0.4 * sin(uT * 2.3 + instanceMatrix[3].z * 0.7 + transformed.x * 3.0);\n transformed.x += t3w * 0.03 * t3h; transformed.z += t3w * 0.017 * t3h;\n#endif';
 // 나무마다 잎 색을 조금씩 다르게(누런 연두 ~ 짙은 초록, 밝기). 크기·돌린 각도로 정해서 자리가 옮겨져도 그대로다. 줄기(붉은 갈색)와 눈은 건드리지 않는다
 const T3_TREE_TINT = '#include <color_vertex>\n#if defined(USE_INSTANCING) && defined(USE_COLOR)\n { float t3a = fract(sin(dot(instanceMatrix[0].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453), t3b = fract(t3a * 57.31);\n  float t3g = smoothstep(0.0, 0.05, vColor.g - max(vColor.r, vColor.b) * 1.05);\n  vColor.rgb *= mix(vec3(0.94 + 0.14 * t3b), vec3(0.78 + 1.15 * t3a * t3a, 0.84 + 0.36 * t3b, 0.72 + 0.4 * (1.0 - t3a)), t3g); }\n#endif';
+// 나뭇잎 덩어리·바위의 면이 밋밋하지 않게 결을 입힌다: 모델 좌표(크기를 곱한 값)로 읽어서 원점이 옮겨져도 무늬가 미끄러지지 않는다. 멀리서는 밉맵이 평균(1배)으로 만든다
+const T3_MOT_VS = '#include <project_vertex>\n#ifdef USE_INSTANCING\n vT3p = position * length(instanceMatrix[1].xyz); vT3n = normal;\n#endif';
+const T3_MOT_FS = '#include <color_fragment>\n#ifdef T3_MOT\n { vec3 a = abs(vT3n); vec2 u = a.y > max(a.x, a.z) ? vT3p.xz : a.x > a.z ? vT3p.zy : vT3p.xy;\n  float t = texture2D(tT3m, u * uT3m.x).r + 0.5 * texture2D(tT3m, u * uT3m.x * 0.31 + 0.37).r; diffuseColor.rgb *= 1.0 + (t - 0.75) * uT3m.y; }\n#endif';
 const T3_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3w = sin(uT * 1.8 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5) + 0.5 * sin(uT * 3.3 + instanceMatrix[3].z * 1.3);\n transformed.x += t3w * 0.17 * transformed.y * transformed.y; transformed.z += t3w * 0.07 * transformed.y * transformed.y;\n#endif';
 // 공중에 날리는 것(벚꽃잎·낙엽·눈): 카메라 둘레 38×14×38 m 상자 안에서 되풀이되는 점들. 자리는 셰이더가 시간으로 계산한다
 const T3_AIR_VS = 'uniform vec3 uCam; uniform float uTime, uSize, uFall, uScale, uRain; uniform vec2 uWind; varying float vA, vPh;\nvoid main(){ vec3 B = vec3(38.0, 14.0, 38.0), s = position; float ph = fract(s.x * 13.7 + s.z * 7.1) * 6.283;\n' +
@@ -1953,7 +1956,7 @@ const T3_CAMS = [
   { name: '기본', back: CAM_BACK, h: CAM_H, ahead: 16, hide: 3.6 },
   { name: '가까이', back: 3.7, h: 1.75, ahead: 14, ty: 1.0, hide: 1.2 },
   { name: '높이', back: 15, h: 7.5, ahead: 10, ty: 0.6, hide: 11 },
-  { name: '옆에서', back: 5.2, h: 1.45, ahead: 3.2, ty: 0.95, side: -3.4, hide: 12 },
+  { name: '옆에서', back: 5.2, h: 1.45, ahead: 3.2, ty: 0.95, side: -3.4, hide: 12, zoom: 1.45 },
   { name: '자동', auto: [[0, 40], [3, 10], [0, 30], [2, 10], [0, 30], [1, 12]] }      // 중계처럼 돌아가며: [시점 번호, 초]
 ];
 // 맞은편 차로의 차(자유 라이드·워크아웃): [나오는 간격 최소·최대(초), 속도 최소·최대(km/h), 차종 비율(c 승용차 · t 트럭 · b 버스)]. 코스 id 로 먼저 찾고 없으면 풍경으로 찾는다
@@ -1992,8 +1995,8 @@ const T3 = {
     this.cam = new THREE.PerspectiveCamera(54, 1.6, 0.5, 12000);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x556644, 1.6); sc.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sc.add(sun); sc.add(sun.target);
-    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
-    const oc = sun.shadow.camera; oc.left = -46; oc.right = 46; oc.top = 46; oc.bottom = -46; oc.near = 1; oc.far = 420; oc.updateProjectionMatrix();
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.05;      // 보정(bias)과 깊이 범위는 해 높이에 맞춰 shFit 이 정한다
+    const oc = sun.shadow.camera; oc.left = -46; oc.right = 46; oc.top = 46; oc.bottom = -46; oc.updateProjectionMatrix();
     // 하늘 (카메라를 따라다니는 큰 공)
     this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloudAmt: { value: 1 }, tCloud: { value: null } };
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({ uniforms: this.skyU, vertexShader: T3_SKY_VS, fragmentShader: T3_SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
@@ -2073,9 +2076,9 @@ const T3 = {
     this.q = q; if (!this.ok) return;
     this.rd.shadowMap.enabled = q < 2; this.sun.castShadow = q < 2;
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
-    { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; oc.updateProjectionMatrix(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
-    { const fine = q === 0 && !this.mobile && !this.lite; this.matR.normalMap = fine ? this.grainN : null; this.matT.normalMap = fine ? this.lumpN : null; }      // 잔 요철은 가장 좋은 단계에서만
-    this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; if (this.matSw) this.matSw.needsUpdate = true; this.fillAt = -1e9;
+    { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; this.shFit(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
+    { const fine = q === 0 && !this.mobile && !this.lite; this.matR.normalMap = fine ? this.grainN : null; this.matT.normalMap = fine && !(this.P && this.P.night) ? this.lumpN : null; }      // 잔 요철은 가장 좋은 단계에서만
+    this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; for (const m of [this.matSw, this.matRk]) if (m) { m.defines = q < 2 ? { T3_MOT: 1 } : {}; m.needsUpdate = true; } this.fillAt = -1e9;
   },
   resize(W, H) { if (!this.ok) return; const k = [1, 0.75, 0.6][this.q] || 1, w = Math.round(W * k), h = Math.round(H * k); this.rd.setPixelRatio(1); this.rd.setSize(w, h, false); this.W = W; this.H = H; this.targets(w, h); },
 
@@ -2149,7 +2152,7 @@ const T3 = {
       if (P.night) { gr.set('#8d94b0'); this.tc.dry = C('#9da3bd'); this.tc.dark = C('#7b82a0'); }
       this.v2c = new THREE.Color(); }
     // 빛·하늘·안개
-    const az = P.sun[0] * Math.PI / 180, el = P.sun[1] * Math.PI / 180, sd = this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    const az = P.sun[0] * Math.PI / 180, el = P.sun[1] * Math.PI / 180, sd = this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); this.shFit();
     this.sun.color.set(P.sunC); this.sun.intensity = P.sunI; this.hemi.color.set(P.hemi[0]); this.hemi.groundColor.set(P.hemi[1]); this.hemi.intensity = P.hemi[2];
     const haze = C(th.haze); this.scene.fog.color.copy(haze); this.scene.fog.near = P.fog[0]; this.scene.fog.far = P.fog[1];
     const U = this.skyU; U.uTop.value.set(th.sky[0]); U.uHor.value.copy(haze).lerp(C(th.sky[1]), 0.35); U.uSun.value.copy(sd); U.uSunC.value.set(th.sun[2]); U.uNight.value = P.night ? 1 : 0;
@@ -2157,7 +2160,7 @@ const T3 = {
     this.water.visible = !!P.water;
     { const A = P.air, U = this.airU; this.partyEnd = 0; U.uParty.value = 0; this.air.visible = this.airOn = !!A; if (A) { this.air.geometry.setDrawRange(0, A.n); U.uCol.value.set(A.col).multiplyScalar(A.lit || 1.5); U.uSize.value = A.size; U.uFall.value = A.fall; U.uWind.value.set(A.wind[0], A.wind[1]); U.uRain.value = A.rain ? 1 : 0; } }
     if (P.water) { const W = this.waterU; W.uDeep.value.set((th.water || ['#3f7fae'])[0]).multiplyScalar(0.62); W.uSky.value.copy(C(th.sky[1])).lerp(C(th.sky[0]), 0.35); W.uSunC.value.set(th.sun[2]); W.uSun.value.copy(sd); }
-    this.roadTex(th); this.groundTex(); this.backdrop(rt, th, P);
+    this.roadTex(th); this.groundTex(); { const w = this.matR.normalMap && !P.night ? this.lumpN : null; if (this.matT.normalMap !== w) { this.matT.normalMap = w; this.matT.needsUpdate = true; } } this.backdrop(rt, th, P);
     this.buildProps(rt, P); this.liveReset();
     const p0 = this.at(0, this.pt); this.ox = p0.x; this.oz = p0.z; this.yaw = null; this.fillAt = -1e9; this.time = 0;
   },
@@ -2214,7 +2217,13 @@ const T3 = {
   },
   // 땅 무늬: 밝기만 살짝 다른 부드러운 얼룩 (꼭짓점 색에 곱해진다). 9 m 마다 되풀이
   groundTex() {
-    if (this.matT.map) return;
+    const nt = !!this.P.night; if (this.gTex && this.gNt === nt) return; this.gNt = nt; const old = nt ? this.pTex : this.gTexD; if (old) { this.gTex = this.matT.map = old; this.matT.needsUpdate = true; return; }
+    if (nt) {      // 밤 도심: 보도블록(9 m 에 12장, 어긋나게 깐 판석)
+      const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = rng(5), n = 12, k = S / n; g.fillStyle = '#8e8e92'; g.fillRect(0, 0, S, S);
+      for (let y = 0; y < n; y++) for (let x = -1; x < n; x++) { const v = 205 + Math.floor((x < 0 ? 0.5 : r()) * 34), ox = (y % 2) * k / 2; g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v + 5) + ')'; g.fillRect(x * k + ox + 1.5, y * k + 1.5, k - 3, k - 3); }
+      for (let i = 0; i < 5000; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'; g.fillRect(r() * S, r() * S, 1.6, 1.6); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, this.rd.capabilities.getMaxAnisotropy()); this.gTex = this.pTex = this.matT.map = t; this.matT.needsUpdate = true; return;
+    }
     const S = 512, mkc = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; }, c = mkc(), g = c.getContext('2d'), r = rng(11);
     g.fillStyle = '#e2e2e2'; g.fillRect(0, 0, S, S);
     // 얼룩을 크기별로 따로 그린 뒤 한 장씩 통째로 흐려서 얹는다 (도형마다 흐리면 아주 느리다)
@@ -2226,7 +2235,7 @@ const T3 = {
     };
     layer(70, 20, 70, 0.22, 5); layer(500, 4, 12, 0.16, 1.5); layer(2600, 0.8, 2.4, 0.2, 0);
     for (let i = 0; i < 9000; i++) { const x = r() * S, y = r() * S, a = r() * 6.283, l = 3 + r() * 8; g.strokeStyle = r() < 0.5 ? 'rgba(255,255,235,' + (0.05 + r() * 0.1) + ')' : 'rgba(30,55,22,' + (0.07 + r() * 0.14) + ')'; g.lineWidth = 0.7 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }      // 풀잎 결(가까이서 보이는 잔무늬)
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(4, this.rd.capabilities.getMaxAnisotropy()); this.matT.map = t; this.matT.needsUpdate = true;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(4, this.rd.capabilities.getMaxAnisotropy()); this.gTex = this.gTexD = this.matT.map = t; this.matT.needsUpdate = true;
   },
   // 먼 산 실루엣 두 겹 (카메라를 따라다닌다 = 아주 먼 곳). 밤 도시는 창에 불 켜진 건물 띠
   backdrop(rt, th, P) {
@@ -2350,10 +2359,28 @@ const T3 = {
   // 나무·덤불·갈대는 바람에 흔들리는 재질을 쓴다(높이를 1 로 맞춘 모델이라 줄기 아래 30% 는 그대로 두고 위로 갈수록 크게)
   swayMat() {
     if (this.matSw) return this.matSw; const m = this.matSw = new THREE.MeshLambertMaterial({ vertexColors: true });
-    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY).replace('#include <color_vertex>', T3_TREE_TINT); };
+    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY).replace('#include <color_vertex>', T3_TREE_TINT); this.mottle(sh, [0.8, 0.85]); }; m.defines = this.q < 2 ? { T3_MOT: 1 } : {};
     return m;
   },
-  mat(kind) { if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
+  // 그림자 깊이 범위: 해가 낮으면 길게(그림자 상자 안의 땅이 다 들어오게), 보정은 어느 때나 약 4 cm. 보정이 크면 바퀴 밑에서 그림자가 떨어져 자전거가 떠 보인다
+  shFit() {
+    const S = this.sun.shadow, oc = S.camera, sy = this.sunDir ? Math.max(0.15, this.sunDir.y) : 0.7, d = (this.shR || 46) * Math.sqrt(1 - sy * sy) / sy;
+    oc.near = Math.max(5, 200 - d - 60 / sy); oc.far = 200 + d + 25; oc.updateProjectionMatrix(); S.bias = -0.044 / (oc.far - oc.near);      // 60: 그림자를 드리우는 건물 높이(m)
+  },
+  // 결을 읽는 셰이더를 붙인다: k = [1 m 에 되풀이되는 횟수, 세기]. 단계 2 부터는 끈다(quality)
+  mottle(sh, k) {
+    sh.uniforms.tT3m = { value: this.motT || (this.motT = this.mottleTex()) }; sh.uniforms.uT3m = { value: new THREE.Vector2(k[0], k[1]) };
+    sh.vertexShader = 'varying vec3 vT3p, vT3n;\n' + sh.vertexShader.replace('#include <project_vertex>', T3_MOT_VS);
+    sh.fragmentShader = 'varying vec3 vT3p, vT3n; uniform sampler2D tT3m; uniform vec2 uT3m;\n' + sh.fragmentShader.replace('#include <color_fragment>', T3_MOT_FS);
+  },
+  mottleTex() {      // 잎 조각·돌 알갱이로 함께 쓰는 얼룩(평균 회색 0.5, 가장자리가 이어진다)
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = rng(77); g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) { const x = r() * S, y = r() * S, l = 4 + r() * 9, w = l * (0.35 + r() * 0.3), an = r() * 6.283, v = i % 2 ? 255 : 0; g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.10 + r() * 0.26) + ')';
+      for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { if (x + dx < -l || x + dx > S + l || y + dy < -l || y + dy > S + l) continue; g.beginPath(); g.ellipse(x + dx, y + dy, l, w, an, 0, 6.3); g.fill(); } }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 2; return t;
+  },
+  rockMat() { if (this.matRk) return this.matRk; const m = this.matRk = new THREE.MeshLambertMaterial({ vertexColors: true }); m.defines = this.q < 2 ? { T3_MOT: 1 } : {}; m.onBeforeCompile = sh => this.mottle(sh, [0.55, 0.95]); m.customProgramCacheKey = () => 't3rock'; return m; },
+  mat(kind) { if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); if (/^(rock|tetra|wall)/.test(kind) && this.has(kind)) return this.rockMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
   // 코스 전체의 사물 목록을 한 번 만든다: 칸마다 [종류, 옆, 높이, 크기, 돌림, 모양번호]
   buildProps(rt, P) {
     if (rt.t3.props) return;
@@ -2562,7 +2589,7 @@ const T3 = {
         if (p.lamp && night && ng < this.nGlow && j - camSeg < 260) {      // 등갓(길 쪽으로 높이의 0.2배)에 빛무리, 길바닥에 빛 웅덩이
           const cx = pc.px[i], cz = pc.pz[i], dx = cx - p.x, dz = cz - p.z, gp = this.glow.geometry.attributes.position.array, pa = this.pool.instanceMatrix.array, u = ng * 16;
           gp[ng * 3] = X + c * 0.2; gp[ng * 3 + 1] = p.y + p.lamp * 0.95; gp[ng * 3 + 2] = Z - s * 0.2;
-          pa.fill(0, u, u + 16); pa[u] = 17; pa[u + 5] = 1; pa[u + 10] = 17; pa[u + 15] = 1; pa[u + 12] = p.x + dx * 0.62 + ddx; pa[u + 13] = rt.elev[i] + 0.05; pa[u + 14] = p.z + dz * 0.62 + ddz; ng++;
+          pa.fill(0, u, u + 16); pa[u] = 17; pa[u + 5] = 1; pa[u + 10] = 17; pa[u + 15] = 1; pa[u + 12] = p.x + dx * 0.62 + ddx; pa[u + 13] = rt.elev[i] + 0.018; pa[u + 1] = 17 * gr * Math.sin(h); pa[u + 9] = -17 * gr * Math.cos(h); pa[u + 14] = p.z + dz * 0.62 + ddz; ng++;
         }
       }
     }
@@ -2657,11 +2684,12 @@ const T3 = {
     S.t = 6 + Math.random() * 10; S.first = true; S.clash = 0; S.xb = null; S.xt = 12 + Math.random() * 14;
     for (const o of this.riders) if (o) { o.sq = 0; o.lx = null; }
     this.liveInit();
-    this.wkM && (this.wkM.count = 0); this.mvBlob.count = 0; this.carL.visible = false; this.carP.count = 0; this.wakeM.count = 0;
+    this.wkM && (this.wkM.count = 0); this.mvBlob.count = 0; this.rdBlob.count = 0; this.carL.visible = false; this.carP.count = 0; this.wakeM.count = 0;
   },
   liveInit() {
     if (this.mvBlob) return; const sc = this.scene, tx = this.glow.material.map, off = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
     const im = (geo, mat, cap, ro) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.frustumCulled = false; m.count = 0; if (ro) m.renderOrder = ro; sc.add(m); return m; };
+    { const m = this.blobM.material.clone(); m.opacity = 0.62; this.rdBlob = im(this.blobM.geometry, m, 12, 1); }      // 라이더 밑의 접지 그림자(가늘고 진하게)
     this.mvBlob = im(this.blobM.geometry, this.blobM.material, 12, 1);      // 차·사람 밑의 땅 그림자(먼 나무 밑에 까는 얼룩과 같은 것)
     // 밤(과 비·안개)의 전조등: 빛나는 점 둘과 길바닥의 빛. 가로등처럼 더하기 섞기로만 그린다(진짜 광원이 아니다)
     { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3)); pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(18), 3));
@@ -2717,6 +2745,11 @@ const T3 = {
   blobPut(BA, n, X, Y, Z, h, g, sx, sz) { if (n >= 12) return n; const u = n * 16, c = Math.cos(-h), s = Math.sin(-h); BA.fill(0, u, u + 16); BA[u] = c * sx; BA[u + 2] = -s * sx; BA[u + 5] = 1; BA[u + 8] = s * sz; BA[u + 9] = -g * sz; BA[u + 10] = c * sz; BA[u + 12] = X; BA[u + 13] = Y; BA[u + 14] = Z; BA[u + 15] = 1; return n + 1; },
   liveDraw(v, dt, camS, camSeg) {
     const S = this.lv, pt = this.pt, me = v.riders[0], night = !!this.P.night, lit = night || this.tod === 'rain' || this.tod === 'fog', BA = this.mvBlob.instanceMatrix.array; let nb = 0, nl = 0, np = 0;
+    // 라이더 밑의 접지 그림자: 바퀴가 길에 닿은 느낌을 준다. 해 그림자를 끈 단계(3)에서는 더 넓게
+    { const off = !this.rd.shadowMap.enabled, RA = this.rdBlob.instanceMatrix.array; let rn = 0;
+      for (let k = 0; k < v.riders.length; k++) { const q = v.riders[k], o = this.riders[k], rel = q.z - me.z; if (q.ghost || !o || rel < -6 || rel > 60) continue;
+        const c = this.at(q.z, pt), lx = o.lx == null ? q.x * ROAD_W : o.lx; rn = this.blobPut(RA, rn, c.x + Math.cos(c.h) * lx - this.ox, c.y + 0.03, c.z + Math.sin(c.h) * lx - this.oz, c.h, c.g, off ? 1.25 : 0.7, off ? 2.6 : 2.3); }
+      this.rdBlob.count = rn; if (rn) this.rdBlob.instanceMatrix.needsUpdate = true; }
     if (this.liveOff) { this.carL.visible = false; this.carP.count = this.mvBlob.count = this.wakeM.count = 0; if (this.wkM) this.wkM.count = 0; if (this.dynB) for (const b of this.dynB) b.mesh.count = 0; return; }      // (검사용: T3.liveOff = true 로 움직이는 것들을 끄고 그리기 호출·삼각형 수를 견준다)
     // --- 차: 라이더와 0.85 m(아무리 좁아도 0.55 m) 떨어지도록 왼쪽으로 비켜 지나간다. 길가 시선 유도봉(3.74 m) 안쪽에 머문다 ---
     const LP = this.carL.geometry.attributes.position.array, LC = this.carL.geometry.attributes.color.array, PA = this.carP.instanceMatrix.array, fog = this.scene.fog;
@@ -2927,7 +2960,7 @@ const T3 = {
     let dy = yaw - this.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; this.yaw += dy * Math.min(1, (v.dt || 0.016) * 5);
     this.look += (lookTo - this.look) * 0.06;
     this.fovK = (this.fovK || 0) + (clamp(((v.speed || 0) - 8) / 9, 0, 1) - (this.fovK || 0)) * 0.03; this.roll = (this.roll || 0) + (clamp((me.lean || 0) * 0.3, -0.035, 0.035) - (this.roll || 0)) * 0.05;
-    cam.position.set(px, py, pz); cam.fov = 2 * Math.atan(H / 2 / f) * 180 / Math.PI + this.fovK * 3.5; cam.aspect = W / H;      // 빠를수록 시야를 조금 넓힌다(속도감)
+    cam.position.set(px, py, pz); cam.fov = 2 * Math.atan(H / 2 / f / (CM.zoom || 1)) * 180 / Math.PI + this.fovK * 3.5; cam.aspect = W / H;      // 빠를수록 시야를 조금 넓힌다(속도감)
     cam.setViewOffset(W, H, 0, (0.5 - hyFrac) * H, W, H);      // 지평선을 화면의 hyFrac 높이에 둔다 (2D 화면과 같은 구도)
     cam.lookAt(px + Math.sin(this.yaw) * 30, py + this.look * 30, pz - Math.cos(this.yaw) * 30); cam.rotateZ(-this.roll); cam.updateProjectionMatrix();      // 굽이에서는 라이더와 함께 살짝 기운다
     // 지형 덩이: 필요한 것을 만들고(한 프레임에 2개까지), 벗어난 것은 버린다
@@ -6229,7 +6262,7 @@ const Game = {
     if (mode === 'workout') { const def = WORKOUTS.find(w => w.id === s.workout) || WORKOUTS[0]; r.wo = { def, i: 0, ts: 0, ok: 0, work: 0, tsum: 0, tn: 0, done: false, total: def.steps.reduce((a, x) => a + x[0], 0), el: 0 }; }
     if (quiet) return;
     R.setRoute(rt); R.resize(); Profile.build(rt);
-    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.snapAt = Date.now();
+    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.warm = 3; this.snapAt = Date.now();
     this.toast('페달을 밟으면 출발해요');
     HUD.setup(r);
     if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); this.frame(ts); }; requestAnimationFrame(this._loop); }
@@ -6270,10 +6303,10 @@ const Game = {
   frame(ts) {
     const r = this.ride; if (!r || !this.running || this.hidT) return;
     Amb.tick(r);
-    const dtReal = this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지)
+    const dtReal = this.warm > 0 ? (this.warm--, 0) : this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지). warm: 출발 뒤 첫 세 장은 화면을 준비하느라 오래 걸리므로 시간을 세지 않는다
     let dt = 0;
     if (r.done && r.res) { r.dist += r.v * dtReal; r.v *= (1 - 0.35 * dtReal); r.phase += 3 * dtReal; for (const b of r.bots) { b.pos += b.v * dtReal; b.phase += 8 * dtReal; } }
-    if (!r.paused && !r.done) dt = this.advance(r, dtReal);
+    if (dtReal > 0 && !r.paused && !r.done) dt = this.advance(r, dtReal);
     // 라이더 자세: 굽잇길에서는 기울이고, 힘껏 밟거나 가파른 오르막에서는 안장에서 일어선다
     const leanAt = (z, v) => clamp(curveAt(r.rt, z) * v * 2.6, -0.13, 0.13), gNow = gradeAt(r.rt, r.dist);
     const wantStand = r.started && r.v > 0.5 && (r.power > r.ftp * 1.18 || (gNow > 0.065 && r.cad > 0 && r.cad < 74)) ? 1 : 0;

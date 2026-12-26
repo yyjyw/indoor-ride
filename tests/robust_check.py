@@ -43,6 +43,7 @@ async def main():
             check('센서: 배터리 읽기가 멈춰도 연결은 끝난다, 심박계도 붙는다', await ev("Sensors.pConn && Sensors.hConn && Sensors.src === 'ble' && Sensors.err === ''"))
             await ev("__b.feed(210); 0"); await go(pg, 'race', sim=False); await pg.wait_for_timeout(2500)
             r = await ev("({ p: Game.ride.power, hr: Game.ride.hr, box: !document.getElementById('hrBox').classList.contains('hidden'), t0: Date.now() - Game.ride.t0wall, t: Game.ride.t })"); check('센서: 파워·심박이 주행에 들어간다, 시작 시각은 첫 페달부터', r['p'] == 210 and r['hr'] == 142 and r['box'] and abs(r['t0'] / 1000 - r['t']) < 0.6, r)
+            check('센서: 이미 밟으며 출발해도 첫 화면을 준비한 시간은 세지 않는다', await ev("Game.warm === 0 && Game.ride.sp.length <= Math.ceil(Game.ride.t) + 1") and r['t'] <= r['t0'] / 1000 + 0.2, r)
             await ev("__b.p.fail = 1; __b.p.drop(); __b.h.fail = 1; __b.h.drop(); 0"); await pg.wait_for_timeout(700); a = await ev("[Game.ride.t, Game.ride.bots[0].pos, Game.ride.dist]"); await pg.wait_for_timeout(600); c = await ev("[Game.ride.t, Game.ride.bots[0].pos, Game.ride.dist]")
             check('센서: 레이스 중 끊기면 시간·봇·내가 함께 멈춘다', a == c and await ev("Sensors.retrying && Sensors.hRetry"), (a, c))
             await pg.wait_for_timeout(1700); await ev("__b.k0 = Sensors.pkts; __b.feed(230); 0"); await pg.wait_for_timeout(1000); r = await ev("({ p: Sensors.pConn, h: Sensors.hConn, t: Game.ride.t, hr: Game.ride.hr, w: Game.ride.power })")
