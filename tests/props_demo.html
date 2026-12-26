@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>T3Props 미리 보기</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#111;font:13px system-ui,sans-serif;color:#fff}canvas{display:block}#nav{position:fixed;left:8px;top:6px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px}#nav a{color:#bfe3ff;margin-right:8px}</style>
+</head>
+<body>
+<div id="nav"></div>
+<script src="../three.min.js"></script>
+<script src="../src/04e-props.js"></script>
+<script>
+/* 길가 사물 모델을 눈으로 확인하는 화면.
+   ?mode=lineup&page=trees1|trees2|small|big|bld|arch   종류·변형을 줄 세워 본다 (주황 상자 = 키 1.75 m)
+   ?mode=road&theme=river|hills|alpine|night|blossom|forest|coast&cam=0|1   게임과 같은 규칙으로 길가에 놓아 본다 (곧은 평지 640 m) */
+const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'lineup', page = Q.get('page') || 'trees1', theme = Q.get('theme') || 'river', camNo = +(Q.get('cam') || 0);
+const THEMES = ['river', 'hills', 'alpine', 'night', 'blossom', 'forest', 'coast'], PAGES = ['trees1', 'trees2', 'small', 'rails', 'big', 'bld', 'arch'];
+if (!Q.get('bare')) document.getElementById('nav').innerHTML = PAGES.map(p => `<a href="?mode=lineup&page=${p}">${p}</a>`).join('') + '<br>' + THEMES.map(t => `<a href="?mode=road&theme=${t}">${t}</a><a href="?mode=road&theme=${t}&cam=1">·2</a>`).join('');
+
+const ENV = {
+  river:   { sky: '#8cc6f0', fog: '#cfe7f3', grass: '#63b356', road: '#5b6068', sh: '#8f9a7a', sun: [0.55, 0.8, 0.35], sunC: '#fff4d6', sunI: 2.6, hemi: ['#cfe6ff', '#5d7a4a', 1.2], water: '#3f8fc8', fogD: 0.0022 },
+  hills:   { sky: '#f4a86c', fog: '#ffdcb0', grass: '#93a84c', road: '#5d5952', sh: '#a8996b', sun: [-0.7, 0.36, -0.55], sunC: '#ffd9a8', sunI: 2.4, hemi: ['#ffe9d0', '#8a8a5c', 1.5], fogD: 0.0026 },
+  alpine:  { sky: '#6ea8e6', fog: '#d7e7f3', grass: '#5c9a58', road: '#676b72', sh: '#8d9388', sun: [-0.5, 0.85, 0.3], sunC: '#ffffff', sunI: 2.8, hemi: ['#d7e7ff', '#566a5a', 1.2], fogD: 0.002 },
+  blossom: { sky: '#9cc8ee', fog: '#e9eef5', grass: '#7cba5a', road: '#5e6168', sh: '#a9a48e', sun: [0.5, 0.8, 0.3], sunC: '#fff6e0', sunI: 2.5, hemi: ['#e6f1fb', '#6f9a5a', 1.25], fogD: 0.0024 },
+  forest:  { sky: '#86bbe6', fog: '#d6e6ee', grass: '#4f9a4d', road: '#5f636a', sh: '#7f8a72', sun: [-0.45, 0.8, 0.4], sunC: '#fffbe6', sunI: 2.5, hemi: ['#cfe8f7', '#3f6a42', 1.1], fogD: 0.0026 },
+  coast:   { sky: '#6cbcf0', fog: '#d5ecf7', grass: '#8cae5a', road: '#5a5d64', sh: '#44464c', sun: [0.4, 0.85, 0.35], sunC: '#fffbe6', sunI: 2.8, hemi: ['#cdeeff', '#7a8f5a', 1.25], water: '#1f7fbf', fogD: 0.0018 },
+  night:   { sky: '#0a0f2c', fog: '#1a1f44', grass: '#18242c', road: '#3b3e47', sh: '#2a2d36', sun: [-0.4, 0.8, 0.45], sunC: '#9fb0ff', sunI: 0.55, hemi: ['#4a5596', '#141826', 0.75], fogD: 0.0035, night: true }
+};
+const E = ENV[mode === 'road' ? theme : (page === 'bld' || Q.get('night') ? 'night' : 'river')];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(E.sky);
+const hemi = new THREE.HemisphereLight(E.hemi[0], E.hemi[1], E.hemi[2]); scene.add(hemi);
+const sun = new THREE.DirectionalLight(E.sunC, E.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+function plane(w, d, c, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lam(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
+function label(text, x, y, z, s) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.font = '600 34px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(text, 12, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthTest: false })); sp.scale.set(8 * s, s, 1); sp.center.set(0, 0.5); sp.position.set(x, y, z); sp.renderOrder = 9; scene.add(sp);
+}
+function shadowBox(cx, cz, r) { const c = sun.shadow.camera; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1; c.far = r * 6; c.updateProjectionMatrix(); sun.target.position.set(cx, 0, cz); sun.position.set(cx + E.sun[0] * r * 3, E.sun[1] * r * 3, cz + E.sun[2] * r * 3); }
+function put(kind, v, lod, h, x, y, z, ry) {
+  const I = T3Props.info(kind), m = new THREE.Mesh(T3Props.geo(kind, v, lod), T3Props.mat(kind));
+  m.position.set(x, y, z); m.scale.setScalar(I.unit === 'h' ? h : 1); m.rotation.y = ry || 0; m.castShadow = I.shadow; m.receiveShadow = I.shadow; scene.add(m); return m;
+}
+let camera, spin = [];
+
+/* ---------- 줄 세워 보기 ---------- */
+function lineup() {
+  const tr = (k, h) => ({ label: k, cells: [[k, 0, 0, h], [k, 1, 0, h], [k, 2, 0, h], [k, 0, 1, h], [k, 1, 1, h], [k, 2, 1, h]] });
+  let rows, colW = 7.5, rowD = 17, tilt = 0.5;
+  if (page === 'trees1') rows = [tr('tree', 7), tr('tree2', 8), tr('treeA', 6.5), tr('treeB', 6.5), tr('treeF', 7.5), tr('treeN', 5.5)];
+  else if (page === 'trees2') rows = [tr('treeC', 6.5), tr('treeC2', 6.5), tr('pine', 8), tr('pineS', 8), tr('treeP', 8)];
+  else if (page === 'small') {
+    colW = 4.6; rowD = 6; tilt = 0.5;
+    rows = [tr('bush', 1.3), tr('bushA', 1.3), tr('rock', 1.8), tr('rockS', 1.8), tr('rockB', 1.8), tr('reed', 1.6)];
+  } else if (page === 'rails') {
+    colW = 6; rowD = 5; tilt = 0.45;
+    rows = [{ label: 'post guard fence×2', cells: [['post', 0, 0], ['guard', 0, 0], ['fence', 0, 0], ['fence', 1, 0]] }, { label: 'wall×3 wall(lod1)', cells: [['wall', 0, 0], ['wall', 1, 0], ['wall', 2, 0], ['wall', 0, 1]] },
+      { label: 'barrierR W B bench', cells: [['barrierR', 0, 0], ['barrierW', 0, 0], ['barrierB', 0, 0], ['bench', 0, 0]] }];
+  } else if (page === 'big') {
+    colW = 13; rowD = 30; tilt = 0.3;
+    rows = [{ label: 'lamp lampN(+glow) lighthouse turbine(+rotor)', cells: [['lamp', 0, 0, 5.6], ['lampN', 0, 0, 7], ['lighthouse', 0, 0, 24], ['turbine', 0, 0, 40]] }];
+  } else if (page === 'bld') {
+    colW = 22; rowD = 80; tilt = 0.5;
+    rows = [0, 1, 2].map(v => ({ label: 'bld0~5 변형 ' + v + ' (' + T3Props.info('bld0').hd[v] + ' m)', cells: [0, 1, 2, 3, 4, 5].map(t => ['bld' + t, v, 0, T3Props.info('bld0').hd[v]]) }));
+  } else { colW = 13; rowD = 24; tilt = 0.4; rows = [{ label: 'arch: finish kom', cells: [['arch:finish'], ['arch:kom']] }, { label: 'arch: sprint end / sign', cells: [['arch:sprint'], ['arch:end'], ['sign:3 km'], ['sign:12 km']] }]; }
+  const nc = Math.max(...rows.map(r => r.cells.length)), W = nc * colW, D = rows.length * rowD;
+  plane(W * 3 + 400, D * 3 + 400, E.night ? '#232838' : '#7fae6a', W / 2, 0, -D / 2);
+  let maxH = 2;
+  rows.forEach((r, ri) => {
+    const z = -ri * rowD;
+    const ref = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.75, 0.3), lam('#ff8a1f')); ref.position.set(-1.2, 0.875, z); ref.castShadow = true; scene.add(ref);
+    label(r.label, -2, 0.1, z + rowD * 0.36, Math.max(0.7, colW * 0.11));
+    r.cells.forEach((c, ci) => {
+      const x = (ci + 0.5) * colW, k = c[0];
+      if (k.startsWith('arch:')) { const a = T3Props.arch(k.slice(5)); a.position.set(x, 0, z); a.rotation.y = -0.35; scene.add(a); maxH = Math.max(maxH, 7); return; }
+      if (k.startsWith('sign:')) { const s = T3Props.sign(k.slice(5)); s.position.set(x - 3, 0, z); s.rotation.y = -0.25; scene.add(s); return; }
+      const h = c[3] || 1; maxH = Math.max(maxH, T3Props.info(k).unit === 'h' ? h : 1.2);
+      put(k, c[1], c[2], h, x, 0, z, page === 'bld' || page === 'big' ? -0.5 : page === 'rails' ? -1.25 : 0);
+      if (k === 'lampN') { put('lampN:glow', 0, 0, h, x, 0, z, -0.5).castShadow = false; put('lampN:pool', 0, 0, h, x, 0, z, -0.5); }
+      if (k === 'turbine') { const hb = T3Props.info('turbine').hub, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -0.5; scene.add(g); const m = new THREE.Mesh(T3Props.geo('turbine:rotor'), T3Props.mat('turbine:rotor')); m.scale.setScalar(h); m.position.set(hb[0] * h, hb[1] * h, hb[2] * h); m.castShadow = true; g.add(m); spin.push(m); }
+    });
+  });
+  const hw = W / 2 + 3, vh = (D * Math.sin(tilt) + maxH * Math.cos(tilt)) / 2 + 2, asp = innerWidth / innerHeight, half = Math.max(hw, vh * asp);
+  camera = new THREE.OrthographicCamera(-half, half, half / asp, -half / asp, 1, 2000);
+  const cx = W / 2 - 1, cz = -D / 2 + rowD / 2, cy = maxH * 0.35;
+  camera.position.set(cx, cy + 300 * Math.sin(tilt), cz + 300 * Math.cos(tilt)); camera.lookAt(cx, cy, cz);
+  shadowBox(cx, cz, Math.max(W, D) * 0.62 + 10);
+}
+
+/* ---------- 길가에 놓아 보기 (04-render.js 의 buildScenery 와 같은 규칙, 곧은 평지) ---------- */
+function road() {
+  const RW = 3.4, SEG = 2, N = 320, r = rng(hash(theme) + 7), items = [], add = (i, k, o, h) => items.push({ i, k, x: o * RW, z: -i * SEG, h });
+  for (let i = 0; i < N; i++) {
+    const e = 0.3 + 0.6 * i / N;
+    if (i % 10 === 0) { add(i, 'post', -1.1, 0.9); add(i, 'post', 1.1, 0.9); }
+    if (theme === 'river') {
+      if (i % 30 === 15) add(i, 'lamp', -1.22, 5.6);
+      if (r() < 0.085) add(i, r() < 0.65 ? 'tree' : 'tree2', -(1.9 + r() * 5), 5 + r() * 3.5);
+      if (r() < 0.05) add(i, 'tree', -(7 + r() * 11), 6 + r() * 4);
+      if (r() < 0.08) add(i, 'bush', -(1.4 + r() * 2.2), 0.8 + r() * 0.7);
+      if (r() < 0.14) add(i, 'reed', 1.3 + r() * 0.22, 1.1 + r() * 0.7);
+      if (r() < 0.06) add(i, r() < 0.5 ? 'tree2' : 'tree', 9.6 + r() * 7, 6 + r() * 4);
+      if (i % 160 === 20) add(i, 'bench', -1.5, 0.95);
+    } else if (theme === 'night') {
+      if (i % 2 === 0) { const k = 'barrier' + 'RWB'[(i / 2) % 3]; add(i, k, -1.44, 1.0); add(i, k, 1.44, 1.0); }
+      if (i % 14 === 7) { add(i, 'lampN', -1.5, 7); add(i, 'lampN', 1.9, 7); }
+      for (const side of [-1, 1]) {
+        if (r() < 0.07) add(i, 'bld' + Math.floor(r() * 6), side * (3.2 + r() * 2.5), 14 + r() * 16);
+        if (r() < 0.04) add(i, 'bld' + Math.floor(r() * 6), side * (7 + r() * 8), 22 + r() * 22);
+        if (r() < 0.03) add(i, 'treeN', side * (2.3 + r() * 1), 4 + r() * 2);
+      }
+    } else if (theme === 'hills') {
+      if (i % 2 === 0) add(i, 'fence', -1.72, 1.15);
+      for (const side of [-1, 1]) {
+        if (r() < 0.07) add(i, r() < 0.55 ? 'treeA' : 'treeB', side * (1.8 + r() * 5), 4.5 + r() * 3.5);
+        if (r() < 0.035) add(i, r() < 0.5 ? 'treeA' : 'tree', side * (7 + r() * 12), 6 + r() * 4);
+        if (r() < 0.06) add(i, 'bushA', side * (1.5 + r() * 3), 0.8 + r() * 0.8);
+        if (r() < 0.015) add(i, 'rock', side * (2 + r() * 6), 0.8 + r() * 1.2);
+      }
+    } else if (theme === 'blossom' || theme === 'forest') {
+      const bl = theme === 'blossom';
+      if (i % 2 === 0 && (i % 120) < 50) add(i, 'guard', 1.56, 0.85);
+      if (bl && i % 36 === 18) add(i, 'lamp', -1.22, 5.6);
+      for (const side of [-1, 1]) {
+        if (r() < (bl ? 0.17 : 0.24)) add(i, bl ? (r() < 0.7 ? 'treeC' : 'treeC2') : (r() < 0.7 ? 'treeF' : 'pine'), side * (1.7 + r() * 3.6), 4.6 + r() * 3.2);
+        if (r() < (bl ? 0.07 : 0.13)) add(i, r() < 0.6 ? 'treeF' : (bl ? 'treeC' : 'pine'), side * (6 + r() * 12), 6 + r() * 4.5);
+        if (r() < 0.05) add(i, 'bush', side * (1.5 + r() * 2.5), 0.8 + r() * 0.7);
+        if (!bl && r() < 0.02) add(i, 'rock', side * (1.8 + r() * 6), 0.8 + r() * 1.6);
+      }
+    } else if (theme === 'coast') {
+      if (i % 2 === 0 && (i % 300) < 190) add(i, 'wall', -1.52, 0.95);
+      if (r() < 0.03) add(i, 'treeP', -(2.0 + r() * 2.2), 6.5 + r() * 2.5);
+      if (r() < 0.06) add(i, 'bushA', -(1.7 + r() * 4), 0.8 + r() * 0.8);
+      if (r() < 0.03) add(i, 'tree', -(6 + r() * 12), 4.5 + r() * 3);
+      if (r() < 0.006 || i === 70) add(i, 'turbine', -(9 + r() * 12), 34 + r() * 12);
+      if (r() < 0.11) add(i, 'rockB', 1.3 + r() * 0.35, 0.7 + r() * 1.3);
+      if (r() < 0.012) add(i, 'rockB', 2.2 + r() * 3, 1.5 + r() * 2.5);
+      if (i === 110) add(i, 'lighthouse', 6.5, 24);
+    } else {
+      if (i % 2 === 0 && (i % 120) < 60) add(i, 'guard', -1.56, 0.85);
+      for (const side of [-1, 1]) {
+        const dens = e < 0.45 ? 0.11 : e < 0.75 ? 0.05 : 0.012;
+        if (r() < dens) add(i, e > 0.55 ? 'pineS' : 'pine', side * (1.9 + r() * 6), 5 + r() * 5);
+        if (r() < dens * 0.5) add(i, e > 0.55 ? 'pineS' : 'pine', side * (8 + r() * 12), 7 + r() * 5);
+        if (r() < 0.03 + e * 0.05) add(i, e > 0.7 ? 'rockS' : 'rock', side * (1.7 + r() * 7), 0.8 + r() * 2.2);
+      }
+    }
+  }
+  // 바닥·도로·물
+  const L = N * SEG;
+  plane(900, L + 400, E.grass, 0, -0.02, -L / 2);
+  if (E.water) plane(400, L + 400, E.water, RW * 1.55 + 200, -0.01, -L / 2);
+  plane(RW * 2.26, L + 40, E.sh, 0, 0, -L / 2); plane(RW * 2, L + 40, E.road, 0, 0.01, -L / 2);
+  for (const o of [-0.925, 0.925]) plane(RW * 0.05, L + 40, '#f3f3ee', o * RW, 0.02, -L / 2);
+  for (let z = 0; z > -L; z -= 12) plane(RW * 0.044, 6, '#f2c230', 0, 0.02, z);
+  // 종류·변형·LOD 별로 묶어 InstancedMesh 로
+  const camZ = camNo ? -150 : 8, groups = {}, push = (key, kind, v, lod, m) => (groups[key] || (groups[key] = { kind, v, lod, ms: [] })).ms.push(m), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const rr = rng(99);
+  for (const it of items) {
+    const I = T3Props.info(it.k); if (!I) continue;
+    let v = Math.floor(rr() * I.variants), ry = I.rot ? rr() * 6.283 : (it.x > 0 ? Math.PI : 0), s = I.unit === 'h' ? it.h * (I.rot ? 0.9 + rr() * 0.25 : 1) : 1, x = it.x;
+    const lod = Math.abs(it.z - camZ) > 110 && it.z < camZ ? 1 : 0;
+    if (I.hd) { v = it.h < 21 ? 0 : it.h < 32 ? 1 : 2; const bb = T3Props.geo(it.k, v).boundingBox, half = Math.max(-bb.min.x, bb.max.x) * s, minX = 8.5 + half; if (Math.abs(x) < minX) x = Math.sign(x) * minX; }   // 건물은 방호벽·가로등 뒤로 민다
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, 0, it.z), q.setFromAxisAngle(up, ry).clone(), new THREE.Vector3(s, s, s));
+    push(it.k + v + lod, it.k, v, lod, m);
+    if (it.k === 'lampN') { push('g', 'lampN:glow', 0, 0, m); push('p', 'lampN:pool', 0, 0, m); }
+    if (it.k === 'turbine') { const hb = I.hub, g = new THREE.Mesh(T3Props.geo('turbine:rotor'), T3Props.mat('turbine:rotor')); g.scale.setScalar(s); g.position.set(x + hb[0] * s, hb[1] * s, it.z + hb[2] * s); g.castShadow = true; scene.add(g); spin.push(g); }
+  }
+  let tris = 0, inst = 0;
+  for (const k in groups) {
+    const G = groups[k], I = T3Props.info(G.kind), geo = T3Props.geo(G.kind, G.v, G.lod), im = new THREE.InstancedMesh(geo, T3Props.mat(G.kind), G.ms.length);
+    G.ms.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = I.shadow; im.receiveShadow = I.shadow && !G.kind.startsWith('bld'); im.frustumCulled = false; scene.add(im);
+    tris += T3Props.tris(geo) * G.ms.length; inst += G.ms.length;
+  }
+  window.__stats = { tris, inst, groups: Object.keys(groups).length };
+  const a = T3Props.arch(theme === 'alpine' ? 'kom' : theme === 'night' ? 'sprint' : theme === 'coast' ? 'end' : 'finish'); a.position.set(0, 0, camNo ? -215 : -58); scene.add(a);
+  const s = T3Props.sign('3 km'); s.position.set(-1.32 * RW, 0, camNo ? -178 : -22); scene.add(s);
+  camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 2500);
+  camera.position.set(camNo ? 0.8 : 0, 2.5, camZ); camera.lookAt(0, 1.6, camZ - 40);
+  scene.fog = new THREE.FogExp2(E.fog, E.fogD);
+  shadowBox(0, camZ - 55, 75);
+}
+
+if (mode === 'road') road(); else lineup();
+let frames = 0;
+function loop(t) { for (const m of spin) m.rotation.z = t * 0.0006; renderer.render(scene, camera); if (++frames === 3) window.__ready = true; requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+// 삼각형 수 표 (tests/props_check.py 가 읽는다)
+window.__tris = () => T3Props.kinds.map(k => { const I = T3Props.info(k), o = { kind: k, unit: I.unit, v: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Props.tris(T3Props.geo(k, v, l))); o.v.push(a); } return o; });
+// 규칙 검사: NaN 없음, unit 'h' 는 높이 1, 삼각형 수 한도, 같은 인자면 같은 객체
+window.__audit = () => {
+  const bad = [], part = /:|^turbine$/;
+  for (const k of T3Props.kinds) { const I = T3Props.info(k); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {
+    const g = T3Props.geo(k, v, l), a = g.attributes.position.array, bb = g.boundingBox, n = T3Props.tris(g), id = k + ' v' + v + ' lod' + l;
+    for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
+    for (const at of ['normal', 'color']) if (!g.attributes[at] || g.attributes[at].count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음');
+    if (I.unit === 'h' && !part.test(k) && Math.abs(bb.max.y - 1) > 0.012) bad.push(id + ': 높이 ' + bb.max.y.toFixed(3));
+    if (/^(tree|pine)/.test(k) && n > (l ? 64 : 400)) bad.push(id + ': 삼각형 ' + n);
+    if (g !== T3Props.geo(k, v, l) || !T3Props.mat(k)) bad.push(id + ': 캐시 안 됨');
+  } }
+  const ab = new THREE.Box3().setFromObject(T3Props.arch('finish')), sb = new THREE.Box3().setFromObject(T3Props.sign('3 km'));
+  if (Math.abs(ab.max.y - 6.72) > 0.2) bad.push('arch 높이 ' + ab.max.y); if (Math.abs(sb.max.y - 2.6) > 0.05) bad.push('sign 높이 ' + sb.max.y);
+  return bad;
+};
+</script>
+</body>
+</html>
