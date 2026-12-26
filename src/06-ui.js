@@ -16,6 +16,8 @@ const UI = {
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); });
+    $('btnCam').addEventListener('click', () => this.nextCam());
+    document.addEventListener('keydown', e => { if ((e.key === 'c' || e.key === 'C') && Game.ride && !Game.ride.done && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) this.nextCam(); });      // C 키: 카메라 시점
     $('btnGfx').addEventListener('click', () => {      // 달리는 중에 화면 바꾸기: 고급 3D → 가벼운 3D → 2D → 고급 3D
       const next = R.t3 ? 'lite' : R.g3 ? '2d' : '3d'; S.gfx = next; Store.save(); $('optGfx').checked = next !== '2d';
       if (next === '3d') S.t3lv = 0;      // 직접 고르면 화면 단계도 처음부터 다시 맞춘다
@@ -109,7 +111,9 @@ const UI = {
   },
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
-  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D'); },
+  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
+    $('btnCam').classList.toggle('hidden', !R.t3); if (R.t3) $('btnCam').textContent = '카메라: ' + (T3_CAMS[Store.d.settings.cam | 0] || T3_CAMS[0]).name; },      // 시점 바꾸기는 고급 3D 에서만
+  nextCam() { if (!R.t3) return; const S = Store.d.settings; S.cam = ((S.cam | 0) + 1) % T3_CAMS.length; T3.camMode = S.cam; Store.save(); this.gfxLabel(); if (Game.ride && !Game.ride.paused) { Game.toastQ.length = 0; Game.toast('카메라: ' + T3_CAMS[S.cam].name); } },
 
   async keepAwake(on) {
     this.wakeWant = on;

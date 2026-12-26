@@ -77,6 +77,17 @@ async def main():
         await pg.evaluate('Game.timeScale = 1; 0'); await pg.click('#btnMenu'); lab = await pg.inner_text('#btnGfx')
         await pg.click('#btnGfx'); await pg.click('#btnGfx'); lab2 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(400)
         check('내려간 뒤 메뉴에서 다시 고급 3D 를 고를 수 있음(단계도 처음으로)', '가벼운 3D' in lab and '고급 3D' in lab2 and await pg.evaluate('R.t3 && R.qH === 0'), [lab, lab2])
+        # 카메라 시점: C 키와 메뉴 버튼으로 4가지를 돈다. 가벼운 3D·2D 에서는 버튼이 없다
+        names = []
+        for k in range(4):
+            await pg.keyboard.press('c'); await pg.wait_for_timeout(500); d0 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
+            names.append(await pg.evaluate("T3_CAMS[T3.camMode | 0].name + (R.t3 && Game.ride.dist > %f && T3.tris > 20000 ? '' : '(멈춤)')" % d0))
+        check('C 키로 카메라 시점 4가지를 돌고 계속 그림', names == ['가까이', '높이', '옆에서', '기본'], names)
+        await pg.click('#btnMenu'); camLab = await pg.inner_text('#btnCam'); await pg.click('#btnCam'); camLab2 = await pg.inner_text('#btnCam'); saved = await pg.evaluate('Store.d.settings.cam')
+        await pg.click('#btnGfx'); hid = await pg.evaluate("document.getElementById('btnCam').classList.contains('hidden') && !R.t3")
+        await pg.click('#btnGfx'); await pg.click('#btnGfx'); back = await pg.evaluate("R.t3 && !document.getElementById('btnCam').classList.contains('hidden')")
+        await pg.evaluate("Store.d.settings.cam = 0; T3.camMode = 0; Store.save(); 0"); await pg.click('#btnResume'); await pg.wait_for_timeout(300)
+        check('메뉴의 카메라 버튼: 이름이 바뀌고 저장되며, 고급 3D 가 아니면 숨는다', '기본' in camLab and '가까이' in camLab2 and saved == 1 and hid and back, [camLab, camLab2, saved, hid, back])
         await home(pg)
         check('여기까지 콘솔 오류 없음', not real(errs), real(errs)[:4])
         await pg.close()

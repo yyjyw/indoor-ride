@@ -72,6 +72,13 @@ const T3_AIR_VS = 'uniform vec3 uCam; uniform float uTime, uSize, uFall, uScale;
 const T3_AIR_FS = 'uniform vec3 uCol; uniform float uTime, uAmt; varying float vA, vPh;\nvoid main(){ float a = vPh + uTime * (1.0 + fract(vPh * 1.7)) * 1.6, c = cos(a), s = sin(a); vec2 q = mat2(c, -s, s, c) * (gl_PointCoord - 0.5); q.y *= 1.5 + 1.3 * abs(sin(uTime * 2.3 + vPh * 2.0));\n' +
   ' if (dot(q, q) > 0.25) discard; gl_FragColor = vec4(uCol * (0.85 + 0.3 * fract(vPh * 5.1)), vA * uAmt);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
+// 카메라 시점: back = 내 라이더 뒤로 몇 m, h = 길 위 높이, ahead·ty = 바라보는 점(라이더 앞 몇 m, 길 위 높이), side = 옆으로 비킨 거리, hide = 이보다 뒤에 있는 라이더는 안 그림(카메라를 가리므로)
+const T3_CAMS = [
+  { name: '기본', back: CAM_BACK, h: CAM_H, ahead: 16, hide: 3.6 },
+  { name: '가까이', back: 3.7, h: 1.75, ahead: 14, ty: 1.0, hide: 1.2 },
+  { name: '높이', back: 15, h: 7.5, ahead: 10, ty: 0.6, hide: 11 },
+  { name: '옆에서', back: 5.2, h: 1.45, ahead: 3.2, ty: 0.95, side: -3.4, hide: 12 }
+];
 const T3 = {
   ok: false, rd: null, scene: null, cam: null, rt: null, th: null, P: null, pc: null, q: 0, chunks: new Map(), buckets: new Map(), singles: new Map(), riders: [], tags: [],
   ox: 0, oz: 0, fillAt: -1e9, time: 0, yaw: 0, look: 0, tris: 0, calls: 0, rotors: [],
@@ -694,15 +701,18 @@ const T3 = {
     const rt = this.rt, pc = this.pc, n = pc.n, cam = this.cam, W = this.W, H = this.H, pt = this.pt, me = v.riders[0];
     this.time += Math.min(0.1, v.dt || 0.016) || 0.016;
     // 카메라: 내 라이더 6.2 m 뒤 2.5 m 위. 앞쪽 길을 바라보며 굽이를 따라 부드럽게 돈다
-    const camS = v.camZ, c0 = this.at(camS, pt), cx0 = c0.x, cy0 = c0.y, cz0 = c0.z, ch = c0.h, camX = v.playerX * ROAD_W * 0.7;
-    const a1 = this.at(camS + CAM_BACK + 16, pt), tx = a1.x, tz = a1.z, ty = a1.y;
+    // 다른 시점(T3_CAMS: 가까이·높이·옆에서)은 일시정지 메뉴의 「카메라」 버튼이나 C 키로 고른다
+    const CM = T3_CAMS[this.camMode | 0] || T3_CAMS[0], meS = v.camZ + CAM_BACK; if (this.camWas !== CM) { this.camWas = CM; this.yaw = null; }
+    const camS = meS - CM.back, c0 = this.at(camS, pt), cx0 = c0.x, cy0 = c0.y, cz0 = c0.z, ch = c0.h, camX = CM.side ? clamp(v.playerX * ROAD_W * 0.4 + CM.side, -3.9, 3.9) : v.playerX * ROAD_W * 0.7;
+    const a1 = this.at(meS + CM.ahead, pt), tgX = CM.side ? v.playerX * ROAD_W * 0.85 : 0, tx = a1.x + Math.cos(a1.h) * tgX, tz = a1.z + Math.sin(a1.h) * tgX, ty = a1.y;      // 옆 시점은 내 라이더 쪽을 본다
     const camSeg = Math.floor(camS / SEG);
     if (Math.abs(cx0 - this.ox) + Math.abs(cz0 - this.oz) > 1500) this.rebase(cx0, cz0);
-    const px = cx0 + Math.cos(ch) * camX - this.ox, pz = cz0 + Math.sin(ch) * camX - this.oz, py = cy0 + CAM_H;
+    const px = cx0 + Math.cos(ch) * camX - this.ox, pz = cz0 + Math.sin(ch) * camX - this.oz, py = cy0 + CM.h;
     let yaw = Math.atan2(tx - this.ox - px, -(tz - this.oz - pz));
-    if (this.yaw == null) { this.yaw = yaw; this.look = (ty - cy0) / (CAM_BACK + 16); }
+    const lookTo = CM.ty === undefined ? (ty - cy0) / (CAM_BACK + 16) * 0.5 : (ty + CM.ty - py) / Math.max(1, Math.hypot(tx - this.ox - px, tz - this.oz - pz));      // 기본 시점은 수평 + 경사의 절반, 다른 시점은 라이더 앞의 한 점을 본다
+    if (this.yaw == null) { this.yaw = yaw; this.look = CM.ty === undefined ? lookTo * 2 : lookTo; }
     let dy = yaw - this.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; this.yaw += dy * Math.min(1, (v.dt || 0.016) * 5);
-    this.look += ((ty - cy0) / (CAM_BACK + 16) * 0.5 - this.look) * 0.06;
+    this.look += (lookTo - this.look) * 0.06;
     this.fovK = (this.fovK || 0) + (clamp(((v.speed || 0) - 8) / 9, 0, 1) - (this.fovK || 0)) * 0.03; this.roll = (this.roll || 0) + (clamp((me.lean || 0) * 0.3, -0.035, 0.035) - (this.roll || 0)) * 0.05;
     cam.position.set(px, py, pz); cam.fov = 2 * Math.atan(H / 2 / f) * 180 / Math.PI + this.fovK * 3.5; cam.aspect = W / H;      // 빠를수록 시야를 조금 넓힌다(속도감)
     cam.setViewOffset(W, H, 0, (0.5 - hyFrac) * H, W, H);      // 지평선을 화면의 hyFrac 높이에 둔다 (2D 화면과 같은 구도)
@@ -716,7 +726,7 @@ const T3 = {
     const tags = this.tags; tags.length = 0;
     for (let k = 0; k < v.riders.length; k++) {
       const r = v.riders[k], o = this.rider(k, r), g = o.obj.group, rel = r.z - me.z;
-      if (rel < -3.6 || rel > 450) { g.visible = false; if (o.far) o.far.visible = false; continue; }      // 카메라(6.2 m 뒤) 바로 앞을 가리는 라이더는 그리지 않는다
+      if (rel < -CM.hide || rel > 450) { g.visible = false; if (o.far) o.far.visible = false; continue; }      // 카메라(6.2 m 뒤) 바로 앞을 가리는 라이더는 그리지 않는다
       const p = this.at(r.z, pt), lx = r.x * ROAD_W, X = p.x + Math.cos(p.h) * lx - this.ox, Y = p.y + 0.02, Z = p.z + Math.sin(p.h) * lx - this.oz;
       if (k > 0 && !r.ghost && o.obj.tris && (o.isFar = rel > (o.isFar ? 6 : 7.5))) {      // 7 m 넘게 떨어진 봇: 한 덩이 모델(자세 10장)
         const ps = o.poses || (o.poses = new Array(10)), pi = Math.floor((((r.phase || 0) % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 10) % 10, ge = ps[pi] || (ps[pi] = this.snap(o, pi));

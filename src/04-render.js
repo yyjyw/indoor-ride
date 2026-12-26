@@ -82,7 +82,7 @@ const R = {
   build3d() {
     const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
     if (this.t3) {
-      try { this.qH = clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH); T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
+      try { this.qH = clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH); T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
       catch (e) { console.warn('고급 3D 장면을 만들지 못해 가벼운 화면으로 그립니다: ' + e.message); this.noT3 = true; this.use3d(true); }
     }
     if (this.g3) {
