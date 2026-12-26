@@ -2259,11 +2259,18 @@ const Gpx = {
     const rad = Math.PI / 180, ER = 6371000;
     const hav = (a, b) => { const dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad, s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2; return 2 * ER * Math.asin(Math.min(1, Math.sqrt(s))); };
     const brg = (a, b) => { const dLon = (b[1] - a[1]) * rad, la = a[0] * rad, lb = b[0] * rad; return Math.atan2(Math.sin(dLon) * Math.cos(lb), Math.cos(la) * Math.sin(lb) - Math.sin(la) * Math.cos(lb) * Math.cos(dLon)); };
-    // 누적 거리 (제자리에서 튀는 점은 버린다)
     const flat = noEle > P.length / 2, Q = [P[0]], D = [0]; let lastE = NaN;
     for (const p of P) if (isFinite(p[2])) { lastE = p[2]; break; }
     for (const p of P) { if (isFinite(p[2])) lastE = p[2]; else p[2] = isFinite(lastE) ? lastE : 0; }
-    for (let i = 1; i < P.length; i++) { const d = hav(Q[Q.length - 1], P[i]); if (d < 1) continue; Q.push(P[i]); D.push(D[D.length - 1] + d); }
+    // GPS 잡음 줄이기: 점이 촘촘한 기록(평균 간격 25 m 아래)은 좌표와 고도를 앞뒤 3점씩 이동 평균한다. 안 그러면 지그재그만큼 거리가 늘고 평지에 가짜 오르막이 생긴다
+    let raw = 0, rough = 0; for (let i = 1; i < P.length; i++) { raw += hav(P[i - 1], P[i]); if (i > 1) rough += Math.abs(P[i][2] - 2 * P[i - 1][2] + P[i - 2][2]); }
+    const noisy = P.length > 20 && rough / (P.length - 2) > 0.8;      // 고도가 점마다 튀는 기록(기압계 없는 기기)은 더 세게 고른다
+    if (P.length > 20 && raw / (P.length - 1) < 25) {
+      const w = 3, S = P.map((p, i) => { let a = 0, b = 0, c = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(P.length - 1, i + w); j++) { a += P[j][0]; b += P[j][1]; c += P[j][2]; n++; } return [a / n, b / n, c / n]; });
+      S[0] = [P[0][0], P[0][1], S[0][2]]; for (let i = 0; i < P.length; i++) P[i] = S[i];
+    }
+    // 4 m 넘게 움직인 점만 쓴다 (신호 대기처럼 제자리에서 떨리는 점은 버린다)
+    for (let i = 1; i < P.length; i++) { const d = hav(Q[Q.length - 1], P[i]); if (d < 4) continue; Q.push(P[i]); D.push(D[D.length - 1] + d); }
     let total = D[D.length - 1]; const notes = [];
     if (!(total >= this.MINLEN)) return { err: '경로가 너무 짧아요(' + Math.round(total || 0) + ' m). 1 km 이상인 GPX를 불러와 주세요.' };
     if (total > this.MAXLEN) { notes.push('전체 ' + (total / 1000).toFixed(0) + ' km 가운데 앞쪽 ' + this.MAXLEN / 1000 + ' km만 불러왔어요.'); total = this.MAXLEN; }
@@ -2273,12 +2280,12 @@ const Gpx = {
     const L = Math.max(50, Math.ceil(total / 280 / 10) * 10), nS = Math.max(2, Math.floor(total / L)), H = 10, per = L / H, nE = nS * per + 1;
     let E = new Float32Array(nE); const B = [];
     for (let k = 0; k < nE; k++) { const p = at(k * H); E[k] = flat ? 0 : p[2]; if (k % per === 0) B.push(p); }
-    for (let pass = 0; pass < 2; pass++) { const w = 6, F = new Float32Array(nE); for (let k = 0; k < nE; k++) { let s = 0, c = 0; for (let j = Math.max(0, k - w); j <= Math.min(nE - 1, k + w); j++) { s += E[j]; c++; } F[k] = s / c; } E = F; }      // 고도 고르기 (±60 m 이동 평균 두 번)
+    for (let pass = 0; pass < (noisy ? 3 : 2); pass++) { const w = noisy ? 10 : 6, F = new Float32Array(nE); for (let k = 0; k < nE; k++) { let s = 0, c = 0; for (let j = Math.max(0, k - w); j <= Math.min(nE - 1, k + w); j++) { s += E[j]; c++; } F[k] = s / c; } E = F; }      // 고도 고르기 (±60 m 이동 평균 두 번, 잡음이 심한 기록은 ±100 m 세 번)
     const bear = []; for (let i = 0; i < nS; i++) bear.push(brg(B[i], B[i + 1]));
     const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
     const sections = [], G = []; let net = 0, gain = 0, maxE = -1e9, minE = 1e9;
     for (let i = 0; i < nS; i++) {
-      const g = +clamp((E[(i + 1) * per] - E[i * per]) / L * 100, -15, 15).toFixed(1);
+      let g = +clamp((E[(i + 1) * per] - E[i * per]) / L * 100, -15, 15).toFixed(1); if (Math.abs(g) < 0.3) g = 0;      // 0.3% 아래는 잡음으로 본다
       const a = bear[Math.max(0, i - 1)], b = bear[Math.min(nS - 1, i + 1)], turn = wrap(b - a) / (i > 0 && i < nS - 1 ? 2 : 1);
       let c = +clamp(turn / L * 400, -4.5, 4.5).toFixed(1); if (Math.abs(c) < 0.3) c = 0;      // 굽이: 방위각 변화(오른쪽 +)를 기존 코스의 범위(±4.5)에 맞춘다
       sections.push([L, g, c]); G.push(g); net += g / 100 * L; if (g > 0) gain += g / 100 * L; maxE = Math.max(maxE, net); minE = Math.min(minE, net);
