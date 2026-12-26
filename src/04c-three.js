@@ -11,12 +11,12 @@ const T3_CH = 50, T3_AHEAD = 9, T3_BACK = 1, T3_NEAR = 150;   // 덩이 = 50칸(
 // 풍경별: A 먼 산 높이(왼·오), sc 산 크기, pw 뾰족함, wood 먼 숲 색, rock 바위 색, water {to 건너편까지 거리, wl 물이 길보다 낮은 정도},
 // trees 먼 나무, dens 한 칸·한쪽에 심는 수, sun [방위(도, 진행 방향 기준 오른쪽 +), 높이(도)], fog [시작, 끝], ridge 먼 산 실루엣 높이
 const T3_TH = {
-  river:   { A: [32, 36], sc: 260, pw: 1.3, wood: '#3d8a4e', rock: '#857c6a', fields: ['#b0be5c', '#60964e', '#968458'], water: { to: 95, wl: 1.0 }, trees: ['tree', 'tree', 'tree2'], dens: 0.55, sun: [38, 46], sunC: '#fff2d8', sunI: 2.9, hemi: ['#cfe6ff', '#6f8f5a', 1.75], fog: [260, 860], ridge: [0.085, 0.045] },
-  hills:   { A: [64, 64], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: ['#c4aa54', '#80963e', '#a67a4c'], trees: ['treeA', 'treeB', 'tree'], dens: 0.5, sun: [-24, 13], sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [220, 840], ridge: [0.11, 0.06] },
-  alpine:  { A: [230, 230], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', trees: ['pine', 'pine', 'pineS'], dens: 0.8, snow: true, sun: [-30, 50], sunC: '#fffaf0', sunI: 3.1, hemi: ['#cfe2ff', '#6c8470', 1.7], fog: [300, 880], ridge: [0.19, 0.10] },
-  blossom: { A: [80, 80], sc: 220, pw: 1.3, wood: '#4f9455', rock: '#857c6a', trees: ['treeC', 'treeF', 'treeC2', 'treeF'], dens: 0.8, sun: [34, 44], sunC: '#fff3e2', sunI: 2.9, hemi: ['#e2ecff', '#7c9a68', 1.8], fog: [240, 840], ridge: [0.10, 0.05] },
-  forest:  { A: [100, 100], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', trees: ['treeF', 'pine', 'treeF'], dens: 1.2, sun: [-36, 48], sunC: '#fff4dc', sunI: 2.9, hemi: ['#cfe6f4', '#587a50', 1.65], fog: [220, 800], ridge: [0.11, 0.06] },
-  coast:   { A: [76, 0], sc: 320, pw: 1.4, wood: '#5f9255', rock: '#4a4c52', fields: ['#bac460', '#689e54', '#46484e'], water: { to: 1e9, wl: 2.2 }, trees: ['tree', 'treeP', 'bushA'], dens: 0.4, sun: [44, 40], sunC: '#fff6e0', sunI: 3.0, hemi: ['#cfe8ff', '#7a9468', 1.8], fog: [300, 900], ridge: [0.09, 0.0] },
+  river:   { A: [32, 36], sc: 260, pw: 1.3, wood: '#3d8a4e', rock: '#857c6a', fields: ['#b0be5c', '#60964e', '#968458'], water: { to: 95, wl: 1.0 }, tuft: ['bush', 'bush', 'reed'], trees: ['tree', 'tree', 'tree2'], dens: 0.55, sun: [38, 46], sunC: '#fff2d8', sunI: 2.9, hemi: ['#cfe6ff', '#6f8f5a', 1.75], fog: [260, 860], ridge: [0.085, 0.045] },
+  hills:   { A: [64, 64], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: ['#c4aa54', '#80963e', '#a67a4c'], tuft: ['bushA', 'bushA', 'rock'], trees: ['treeA', 'treeB', 'tree'], dens: 0.5, sun: [-24, 13], sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [220, 840], ridge: [0.11, 0.06] },
+  alpine:  { A: [230, 230], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', tuft: ['bush', 'rock', 'rock'], trees: ['pine', 'pine', 'pineS'], dens: 0.8, snow: true, sun: [-30, 50], sunC: '#fffaf0', sunI: 3.1, hemi: ['#cfe2ff', '#6c8470', 1.7], fog: [300, 880], ridge: [0.19, 0.10] },
+  blossom: { A: [80, 80], sc: 220, pw: 1.3, wood: '#4f9455', rock: '#857c6a', tuft: ['bush'], trees: ['treeC', 'treeF', 'treeC2', 'treeF'], dens: 0.8, sun: [34, 44], sunC: '#fff3e2', sunI: 2.9, hemi: ['#e2ecff', '#7c9a68', 1.8], fog: [240, 840], ridge: [0.10, 0.05] },
+  forest:  { A: [100, 100], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', tuft: ['bush', 'bush', 'rock'], trees: ['treeF', 'pine', 'treeF'], dens: 1.2, sun: [-36, 48], sunC: '#fff4dc', sunI: 2.9, hemi: ['#cfe6f4', '#587a50', 1.65], fog: [220, 800], ridge: [0.11, 0.06] },
+  coast:   { A: [76, 0], sc: 320, pw: 1.4, wood: '#5f9255', rock: '#4a4c52', fields: ['#bac460', '#689e54', '#46484e'], water: { to: 1e9, wl: 2.2 }, tuft: ['bushA', 'bush', 'rockB'], trees: ['tree', 'treeP', 'bushA'], dens: 0.4, sun: [44, 40], sunC: '#fff6e0', sunI: 3.0, hemi: ['#cfe8ff', '#7a9468', 1.8], fog: [300, 900], ridge: [0.09, 0.0] },
   night:   { A: [0, 0], sc: 200, pw: 1, wood: '#18242c', rock: '#20242c', trees: null, dens: 0, sun: [30, 38], sunC: '#aab8ff', sunI: 1.5, hemi: ['#5560a8', '#3a3548', 2.6], fog: [140, 620], ridge: [0, 0], night: true }
 };
 const T3_SKY_VS = 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -28,12 +28,13 @@ const T3_SKY_FS = 'uniform vec3 uTop, uHor, uSun, uSunC, uCloud, uCloudSh; unifo
   '  vec3 col = mix(uHor, uTop, pow(clamp(y, 0.0, 1.0), 0.5));\n' +
   '  float sd = max(dot(d, uSun), 0.0);\n' +
   '  col += uSunC * (pow(sd, 5.0) * 0.16 + pow(sd, 40.0) * 0.30) * (1.0 - uNight * 0.7);\n' +
-  '  col = mix(col, uSunC * 1.15, smoothstep(0.99850, 0.99885, sd));\n' +
+  '  col = mix(col, uSunC * (3.2 - uNight * 1.6), smoothstep(0.99850, 0.99885, sd));\n' +
   '  if (uNight > 0.5 && y > 0.02) { vec2 g = floor(d.xz / (y + 0.35) * 150.0); float s = t3h(g); col += vec3(0.9, 0.92, 1.0) * step(0.9965, s) * (0.4 + 0.6 * t3h(g + 7.0)) * smoothstep(0.02, 0.2, y); }\n' +
   '#ifdef T3_CLOUDS\n' +
-  '  if (y > 0.012) { vec2 p = d.xz / (y + 0.14) * 1.25 + uTime * vec2(0.0055, 0.0018); float c = t3f(p);\n' +
-  '    float m = smoothstep(0.50, 0.70, c) * smoothstep(0.012, 0.15, y) * uCloudAmt; float lit = smoothstep(0.45, 0.85, t3f(p * 1.6 + 3.1));\n' +
-  '    col = mix(col, mix(uCloudSh, uCloud, lit), m); }\n' +
+  '  if (y > 0.012) { vec2 p = d.xz / (y + 0.16) * 1.15 + uTime * vec2(0.0055, 0.0018); float c = t3f(p), c2 = t3f(p + uSun.xz * 0.2);\n' +
+  '    float m = smoothstep(0.47, 0.66, c) * smoothstep(0.012, 0.17, y) * uCloudAmt; float lit = clamp(0.6 + (c - c2) * 3.4, 0.0, 1.0);\n' +
+  '    vec3 cc = mix(uCloudSh, uCloud, lit) + uSunC * pow(sd, 8.0) * 0.22 * (1.0 - uNight);\n' +
+  '    col = mix(col, cc, m); }\n' +
   '#endif\n' +
   '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 const T3_WATER_VS = 'varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}';
@@ -44,13 +45,23 @@ const T3_WATER_FS = 'uniform vec3 uDeep, uSky, uSunC, uSun; uniform vec2 uOff; u
   '  vec3 N = normalize(vec3((h0 - hx) / e * amp, 1.0, (h0 - hz) / e * amp));\n' +
   '  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);\n' +
   '  vec3 col = mix(uDeep, uSky, clamp(0.10 + fres * 0.85, 0.0, 1.0));\n' +
-  '  col += uSunC * pow(max(dot(N, normalize(V + uSun)), 0.0), 160.0) * 1.1;\n' +
+  '  col += uSunC * pow(max(dot(N, normalize(V + uSun)), 0.0), 160.0) * 2.6;\n' +
   '  col += uSunC * pow(max(dot(reflect(-V, N), uSun), 0.0), 24.0) * 0.10;\n' +
   '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}';
 
+// 후처리(품질 0 에서만): 밝은 곳 번짐(블룸) + 가장자리 어둡게 + 색 보정. 장면을 반정밀 실수 버퍼에 그린 뒤 화면에 옮긴다
+const T3_FS_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const T3_BRIGHT_FS = 'uniform sampler2D tMap; uniform vec2 uPx; varying vec2 vUv; void main(){ vec3 c = (texture2D(tMap, vUv + uPx * vec2(-1.0, -1.0)).rgb + texture2D(tMap, vUv + uPx * vec2(1.0, -1.0)).rgb + texture2D(tMap, vUv + uPx * vec2(-1.0, 1.0)).rgb + texture2D(tMap, vUv + uPx * vec2(1.0, 1.0)).rgb) * 0.25;\n' +
+  '  float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(min(c, vec3(6.0)) * smoothstep(1.0, 1.8, l), 1.0); }';
+const T3_BLUR_FS = 'uniform sampler2D tMap; uniform vec2 uDir; varying vec2 vUv; void main(){ vec3 c = texture2D(tMap, vUv).rgb * 0.227;\n' +
+  '  c += (texture2D(tMap, vUv + uDir * 1.385).rgb + texture2D(tMap, vUv - uDir * 1.385).rgb) * 0.316; c += (texture2D(tMap, vUv + uDir * 3.231).rgb + texture2D(tMap, vUv - uDir * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }';
+const T3_FINAL_FS = 'uniform sampler2D tMap, tBloom; uniform float uBloom, uVig, uSat; varying vec2 vUv; void main(){ vec3 col = texture2D(tMap, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;\n' +
+  '  vec2 q = vUv - 0.5; col *= 1.0 - dot(q, q) * uVig; float g = dot(col, vec3(0.2126, 0.7152, 0.0722)); col = max(mix(vec3(g), col, uSat), 0.0);\n' +
+  '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+
 const T3 = {
   ok: false, rd: null, scene: null, cam: null, rt: null, th: null, P: null, pc: null, q: 0, chunks: new Map(), buckets: new Map(), singles: new Map(), riders: [], tags: [],
-  ox: 0, oz: 0, fillAt: -1e9, time: 0, yaw: 0, look: 0, tris: 0, calls: 0,
+  ox: 0, oz: 0, fillAt: -1e9, time: 0, yaw: 0, look: 0, tris: 0, calls: 0, rotors: [],
 
   /* --- 준비 --- */
   init(canvas) {
@@ -82,25 +93,40 @@ const T3 = {
     { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
       gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
       const tx = new THREE.CanvasTexture(c), N = 160, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-      this.glow = new THREE.Points(pg, new THREE.PointsMaterial({ map: tx, size: 5.5, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffd9a0, fog: false })); this.glow.frustumCulled = false; this.glow.visible = false; sc.add(this.glow);
+      this.glow = new THREE.Points(pg, new THREE.PointsMaterial({ map: tx, size: 5.5, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(0xffd9a0).multiplyScalar(2.2), fog: false })); this.glow.frustumCulled = false; this.glow.visible = false; sc.add(this.glow);
       const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2);
       this.pool = new THREE.InstancedMesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffb060, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
       this.pool.frustumCulled = false; this.pool.visible = false; this.pool.count = 0; sc.add(this.pool); this.nGlow = N; }
     this.matT = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.matR = new THREE.MeshLambertMaterial({ color: 0xffffff });
     this.matP = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3(); this.pt = { x: 0, y: 0, z: 0, h: 0, g: 0 }; this.hq = { x: 0, z: 0 };
+    this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3(); this.pt = { x: 0, y: 0, z: 0, h: 0, g: 0 }; this.hq = { x: 0, z: 0 }; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.e3 = new THREE.Euler();
+    this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.fsScene = new THREE.Scene();
+    this.fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); this.fsQuad.frustumCulled = false; this.fsScene.add(this.fsQuad);
+    const sm = (fs, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: T3_FS_VS, fragmentShader: fs, depthTest: false, depthWrite: false, fog: false });
+    this.mBright = sm(T3_BRIGHT_FS, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } }); this.mBlur = sm(T3_BLUR_FS, { tMap: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.mFinal = sm(T3_FINAL_FS, { tMap: { value: null }, tBloom: { value: null }, uBloom: { value: 0.55 }, uVig: { value: 0.55 }, uSat: { value: 1.1 } });
+    this.hdr = rd.capabilities.isWebGL2 && (rd.extensions.has('EXT_color_buffer_float') || rd.extensions.has('EXT_color_buffer_half_float'));      // 없으면 후처리를 하지 않는다
+    this.mobile = (navigator.maxTouchPoints || 0) > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');                    // 폰·태블릿은 후처리 없이, 그림자 지도를 작게
     this.ok = true; return true;
   },
+  // 후처리용 버퍼 (화면 크기가 바뀌면 다시 만든다)
+  targets(w, h) {
+    for (const k of ['fb', 'fbA', 'fbB']) if (this[k]) { this[k].dispose(); this[k] = null; }
+    if (!this.hdr || this.q > 0 || this.noPost || this.mobile) return;
+    const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }, bw = Math.max(8, w >> 2), bh = Math.max(8, h >> 2);
+    this.fb = new THREE.WebGLRenderTarget(w, h, Object.assign({}, o, { depthBuffer: true, samples: 4 })); this.fbA = new THREE.WebGLRenderTarget(bw, bh, o); this.fbB = new THREE.WebGLRenderTarget(bw, bh, o);
+  },
+  pass(mat, src, dst) { mat.uniforms.tMap.value = src.texture; this.fsQuad.material = mat; this.rd.setRenderTarget(dst); this.rd.render(this.fsScene, this.fsCam); },
   // 품질: 0 가장 좋음 · 1 그림자 작게, 해상도 0.75 · 2 그림자·구름 끔, 해상도 0.6
   quality(q) {
     this.q = q; if (!this.ok) return;
     this.rd.shadowMap.enabled = q < 2; this.sun.castShadow = q < 2;
-    const ms = q === 0 ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
+    const ms = q === 0 && !this.mobile ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     const want = q < 2 ? 1 : undefined, sm = this.sky.material; if (sm.defines.T3_CLOUDS !== want) { if (want) sm.defines.T3_CLOUDS = 1; else delete sm.defines.T3_CLOUDS; sm.needsUpdate = true; }
     this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = true; this.fillAt = -1e9;
   },
-  resize(W, H) { if (!this.ok) return; const k = [1, 0.75, 0.6][this.q] || 1; this.rd.setPixelRatio(1); this.rd.setSize(Math.round(W * k), Math.round(H * k), false); this.W = W; this.H = H; },
+  resize(W, H) { if (!this.ok) return; const k = [1, 0.75, 0.6][this.q] || 1, w = Math.round(W * k), h = Math.round(H * k); this.rd.setPixelRatio(1); this.rd.setSize(w, h, false); this.W = W; this.H = H; this.targets(w, h); },
 
   /* --- 길의 모양과 지형 --- */
   path(rt) {
@@ -175,7 +201,7 @@ const T3 = {
   // 도로 무늬: 아스팔트 + 갓길 + 흰 가장자리선 + 노란 점선. 가로 = 길 폭 8.84 m, 세로 = 12 m 되풀이
   roadTex(th) {
     const c = document.createElement('canvas'), S = 512; c.width = c.height = S; const g = c.getContext('2d'), r = rng(3), X = m => (m + 4.42) / 8.84 * S;
-    g.fillStyle = th.road[0]; g.fillRect(0, 0, S, S);
+    g.fillStyle = mixHex(th.road[0], '#8a8d92', th.night ? 0.05 : 0.2); g.fillRect(0, 0, S, S);
     for (let i = 0; i < 9000; i++) { const v = r(); g.fillStyle = v < 0.5 ? 'rgba(255,255,255,' + (0.02 + r() * 0.05) + ')' : 'rgba(0,0,0,' + (0.03 + r() * 0.07) + ')'; g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }
     for (let i = 0; i < 14; i++) { g.strokeStyle = 'rgba(0,0,0,' + (0.03 + r() * 0.04) + ')'; g.lineWidth = 1 + r() * 2; g.beginPath(); let x = X(-3.3 + r() * 6.6), y = r() * S; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 26; y += 20 + r() * 40; g.lineTo(x, y); } g.stroke(); }   // 잔금
     for (const side of [-1, 1]) {      // 갓길(자갈)
@@ -321,7 +347,16 @@ const T3 = {
   buildProps(rt, P) {
     if (rt.t3.props) return;
     const n = rt.n, list = new Array(n), singles = [], r = rng(hashStr(rt.id) + 53), span = Math.max(30, rt.maxE - rt.minE), snowY = rt.minE + span * 0.74, o2 = { x: 0, z: 0 };
-    const add = (i, k, om, h, lin, y0) => { const f = this.info(k), y = y0 != null ? y0 : Math.abs(om) <= 4.42 ? rt.elev[i] : this.hAt(i, om); this.xz(i, om, o2); (list[i] || (list[i] = [])).push({ k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: lin || f.unit === 'm' || /^(lamp|bench|sign)/.test(k) ? null : r() * 6.283, v: Math.floor(r() * (f.variants || 1)), lin: f.unit === 'm', flip: om > 0, lamp: /^lamp/.test(k) ? h : 0 }); };
+    const add = (i, k, om, h, lin, y0) => {
+      const f = this.info(k); let v = Math.floor(r() * (f.variants || 1));
+      if (k.startsWith('bld')) {      // 건물: 높이에 맞는 모양을 고르고(층 높이가 비슷하게), 폭만큼 길에서 물린다
+        v = Math.min((f.variants || 1) - 1, h < 21 ? 0 : h < 32 ? 1 : 2); const bb = this.geo(k, v, 0).boundingBox;
+        if (bb) om = (om < 0 ? -1 : 1) * Math.max(Math.abs(om), 9.5 + Math.max(bb.max.x, -bb.min.x) * h);
+      }
+      const y = y0 != null ? y0 : Math.abs(om) <= 4.42 ? rt.elev[i] : this.hAt(i, om); this.xz(i, om, o2);
+      (list[i] || (list[i] = [])).push({ k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: f.unit === 'm' || f.rot === false ? null : r() * 6.283, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null });
+    };
+    const has = k => typeof T3Props !== 'undefined' && !!T3Props.info(k);
     for (let i = 0; i < n; i++) {
       const sp = rt.spr[i]; if (sp) for (const s of sp) {
         if (s.arch) singles.push({ i, type: s.k.slice(5), arch: true });
@@ -335,6 +370,11 @@ const T3 = {
         }
       }
       if (!P.trees) continue;
+      for (let side = -1; side <= 1; side += 2) {      // 길섶의 풀포기·작은 돌 (가까운 곳을 덜 휑하게)
+        if (r() > 0.62) continue;
+        const om = side * (4.75 + r() * r() * 17), y = this.hAt(i, om); if (P.water && side > 0 && y < this.wl + 0.2) continue;
+        const k = P.tuft[Math.floor(r() * P.tuft.length)]; add(i, k, om, /^rock/.test(k) ? 0.25 + r() * 0.4 : 0.28 + r() * 0.5); const t = list[i][list[i].length - 1]; t.tuft = 1; t.y -= 0.03;
+      }
       for (let side = -1; side <= 1; side += 2) {
         if (P.water && P.water.to > 1e6 && side > 0) continue;      // 바다 쪽
         let cnt = P.dens;
@@ -352,33 +392,36 @@ const T3 = {
     }
     rt.t3.props = list; rt.t3.singles = singles;
   },
-  bucket(kind, v, lod, lin) {
+  bucket(kind, v, lod) {
     const key = kind + '|' + v + '|' + lod; let b = this.buckets.get(key);
     if (!b) {
-      const cap = lod ? 4096 : 768, m = new THREE.InstancedMesh(this.geo(kind, v, lod), this.mat(kind), cap);
-      m.frustumCulled = false; m.castShadow = !lod && this.info(kind).shadow !== false; m.receiveShadow = !lod; m.count = 0; this.propG.add(m);
+      const cap = kind === 'turbine:rotor' ? 24 : lod ? 2048 : 640, m = new THREE.InstancedMesh(this.geo(kind, v, lod), this.mat(kind), cap), sh = !lod && this.info(kind).shadow !== false && !/:/.test(kind);
+      m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = sh; m.count = 0; this.propG.add(m);
       b = { mesh: m, n: 0, cap, a: m.instanceMatrix.array }; this.buckets.set(key, b);
     }
     return b;
   },
   // 보이는 범위(뒤 100 m ~ 앞 900 m)의 사물을 인스턴스 버퍼에 다시 채운다. 가까운 것은 자세한 모델(그림자), 먼 것은 단순한 모델
   fill(camSeg) {
-    const rt = this.rt, pc = this.pc, n = pc.n, props = rt.t3.props, j0 = camSeg - T3_BACK * T3_CH, j1 = camSeg + T3_AHEAD * T3_CH, nearSeg = T3_NEAR / SEG;
+    const rt = this.rt, pc = this.pc, n = pc.n, props = rt.t3.props, j0 = camSeg - T3_BACK * T3_CH, j1 = camSeg + T3_AHEAD * T3_CH, nearSeg = (T3_NEAR - this.q * 40) / SEG;
     for (const b of this.buckets.values()) b.n = 0;
-    const night = !!this.P.night; let ng = 0;
+    const night = !!this.P.night, rotors = this.rotors; let ng = 0; rotors.length = 0;
     for (let j = j0; j < j1; j++) {
       const lap = Math.floor(j / n), i = j - lap * n, L = props[i]; if (!L) continue;
       const ddx = lap * pc.dx - this.ox, ddz = lap * pc.dz - this.oz, lod = (j - camSeg) > nearSeg || (j - camSeg) < -20 ? 1 : 0, h = pc.hd[i], gr = rt.grade[i];
       for (const p of L) {
-        const b = this.bucket(p.k, p.v, p.lin ? 0 : lod, p.lin); if (b.n >= b.cap) continue;
-        const a = b.a, w = b.n++ * 16, th = p.rot == null ? -h + (p.flip && !p.lin ? Math.PI : 0) : p.rot, c = Math.cos(th) * p.s, s = Math.sin(th) * p.s;
-        if (p.lamp && night && ng < this.nGlow && j - camSeg < 260) {      // 등불은 길 쪽으로 1.3 m, 빛 웅덩이는 길 위에
-          const cx = pc.px[i], cz = pc.pz[i], dx = cx - p.x, dz = cz - p.z, il = 1 / (Math.hypot(dx, dz) || 1), gp = this.glow.geometry.attributes.position.array, pa = this.pool.instanceMatrix.array, u = ng * 16;
-          gp[ng * 3] = p.x + dx * il * 1.3 + ddx; gp[ng * 3 + 1] = p.y + p.lamp * 0.95; gp[ng * 3 + 2] = p.z + dz * il * 1.3 + ddz;
+        if (p.tuft && (j - camSeg > 110 || this.q > 1)) continue;      // 풀포기는 220 m 안쪽만
+        const b = this.bucket(p.k, p.v, Math.min(p.tuft && j - camSeg > 30 ? 1 : lod, p.lods - 1)); if (b.n >= b.cap) continue;
+        const a = b.a, w = b.n++ * 16, th = p.rot == null ? -h + (p.flip ? Math.PI : 0) : p.rot, c = Math.cos(th) * p.s, s = Math.sin(th) * p.s, X = p.x + ddx, Z = p.z + ddz;
+        a[w] = c; a[w + 1] = 0; a[w + 2] = -s; a[w + 3] = 0; a[w + 4] = 0; a[w + 5] = p.s; a[w + 6] = 0; a[w + 7] = 0;
+        a[w + 8] = s; a[w + 9] = p.lin ? -Math.cos(th + h) * gr * p.s : 0; a[w + 10] = c; a[w + 11] = 0; a[w + 12] = X; a[w + 13] = p.y; a[w + 14] = Z; a[w + 15] = 1;      // 난간·담은 길의 기울기를 따라 눕힌다
+        if (p.glow && night) { const g = this.bucket('lampN:glow', 0, 0); if (g.n < g.cap) g.a.set(a.subarray(w, w + 16), g.n++ * 16); }
+        if (p.hub && j - camSeg < 400 && rotors.length < 24) rotors.push({ x: X + (c * p.hub[0] + s * p.hub[2]), y: p.y + p.hub[1] * p.s, z: Z + (-s * p.hub[0] + c * p.hub[2]), th, s: p.s, ph: (p.x * 0.37) % 6.283 });
+        if (p.lamp && night && ng < this.nGlow && j - camSeg < 260) {      // 등갓(길 쪽으로 높이의 0.2배)에 빛무리, 길바닥에 빛 웅덩이
+          const cx = pc.px[i], cz = pc.pz[i], dx = cx - p.x, dz = cz - p.z, gp = this.glow.geometry.attributes.position.array, pa = this.pool.instanceMatrix.array, u = ng * 16;
+          gp[ng * 3] = X + c * 0.2; gp[ng * 3 + 1] = p.y + p.lamp * 0.95; gp[ng * 3 + 2] = Z - s * 0.2;
           pa.fill(0, u, u + 16); pa[u] = 17; pa[u + 5] = 1; pa[u + 10] = 17; pa[u + 15] = 1; pa[u + 12] = p.x + dx * 0.62 + ddx; pa[u + 13] = rt.elev[i] + 0.05; pa[u + 14] = p.z + dz * 0.62 + ddz; ng++;
         }
-        a[w] = c; a[w + 1] = 0; a[w + 2] = -s; a[w + 3] = 0; a[w + 4] = 0; a[w + 5] = p.s; a[w + 6] = 0; a[w + 7] = 0;
-        a[w + 8] = s; a[w + 9] = p.lin ? -gr * p.s : 0; a[w + 10] = c; a[w + 11] = 0; a[w + 12] = p.x + ddx; a[w + 13] = p.y; a[w + 14] = p.z + ddz; a[w + 15] = 1;
       }
     }
     for (const b of this.buckets.values()) { b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true; }
@@ -412,7 +455,7 @@ const T3 = {
     const want = (r.color || '#ff8a1f') + '|' + (r.helmet || '') + '|' + (r.ghost ? 'g' : '');
     if (!o) {
       o = { key: '', obj: null };
-      if (typeof T3Rider !== 'undefined') { try { o.obj = T3Rider.make({ jersey: r.color, helmet: r.helmet || '#f4f4f4', lod: k === 0 ? 0 : 1 }); } catch (e) { o.obj = null; } }
+      if (typeof T3Rider !== 'undefined') { try { o.obj = T3Rider.make({ jersey: r.color, helmet: r.helmet || '#f4f4f4', lod: k === 0 ? 0 : 1 }); } catch (e) { console.warn('라이더 모델을 만들지 못했습니다: ' + e.message); o.obj = null; } }
       if (!o.obj) {      // 대신 쓰는 단순한 도형
         const g = new THREE.Group(), mj = new THREE.MeshLambertMaterial({ color: r.color }), mk = new THREE.MeshLambertMaterial({ color: '#16181d' });
         const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.3), mj); body.position.set(0, 1.25, -0.1); body.rotation.x = -0.6; g.add(body);
@@ -420,13 +463,13 @@ const T3 = {
         for (const z of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.03, 6, 20), mk); w.position.set(0, 0.34, z); w.rotation.y = Math.PI / 2; g.add(w); }
         const fr = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.9), mk); fr.position.set(0, 0.75, 0); g.add(fr);
         g.traverse(x => { if (x.isMesh) x.castShadow = true; });
-        o.obj = { group: g, jm: mj, update() { }, setColors(c) { if (c.jersey) this.jm.color.set(c.jersey); } };
+        o.obj = { group: g, jm: mj, update() { }, setColors(c) { if (c.jersey) this.jm.color.set(c.jersey); }, setOpacity(a) { this.jm.transparent = a < 1; this.jm.opacity = a; } };
       }
       o.obj.group.rotation.order = 'YXZ'; this.riderG.add(o.obj.group); this.riders[k] = o;
     }
-    if (o.key !== want) {
-      o.key = want; try { o.obj.setColors({ jersey: r.color, helmet: r.helmet || (k === 0 ? '#f4f4f4' : '#22262c') }); } catch (e) { }
-      if (r.ghost) o.obj.group.traverse(x => { if (x.isMesh) { x.castShadow = false; if (!x.userData.gm) { x.material = x.material.clone(); x.material.transparent = true; x.material.opacity = 0.42; x.material.depthWrite = false; x.userData.gm = 1; } } });
+    if (o.key !== want) {      // 색이 바뀌었거나(순서가 당겨짐) 고스트 여부가 바뀜
+      o.key = want;
+      try { o.obj.setColors({ jersey: r.color, helmet: r.helmet || (k === 0 ? '#f4f4f4' : '#22262c'), ghost: r.ghost ? '#bfe2ff' : null }); o.obj.setOpacity(r.ghost ? 0.4 : 1); } catch (e) { }
     }
     return o;
   },
@@ -457,7 +500,7 @@ const T3 = {
     const tags = this.tags; tags.length = 0;
     for (let k = 0; k < v.riders.length; k++) {
       const r = v.riders[k], o = this.rider(k, r), g = o.obj.group, rel = r.z - me.z;
-      if (rel < -40 || rel > 600) { g.visible = false; continue; }
+      if (rel < -3.6 || rel > 600) { g.visible = false; continue; }      // 카메라(6.2 m 뒤) 바로 앞을 가리는 라이더는 그리지 않는다
       const p = this.at(r.z, pt), lx = r.x * ROAD_W; g.visible = true;
       g.position.set(p.x + Math.cos(p.h) * lx - this.ox, p.y + 0.02, p.z + Math.sin(p.h) * lx - this.oz); g.rotation.set(Math.atan(p.g), -p.h, 0);
       o.obj.update({ phase: r.phase, lean: (r.lean || 0) * 1.5, stand: r.stand || 0, effort: r.effort || 0.6, wheel: r.z / (typeof T3Rider !== 'undefined' && T3Rider.WHEEL_R || 0.34), steer: (r.lean || 0) * 0.5, dt: v.dt || 0.016 });
@@ -467,13 +510,23 @@ const T3 = {
       }
     }
     for (let k = v.riders.length; k < this.riders.length; k++) if (this.riders[k]) this.riders[k].obj.group.visible = false;
+    if (this.rotors.length) {      // 풍력발전기 날개
+      const b = this.bucket('turbine:rotor', 0, 0), M = this.m4, Q = this.q4, E = this.e3; b.n = 0;
+      for (const o of this.rotors) { E.set(0, o.th, this.time * 0.9 + o.ph, 'YXZ'); Q.setFromEuler(E); M.compose(this.v1.set(o.x, o.y, o.z), Q, this.v2.set(o.s, o.s, o.s)); M.toArray(b.a, b.n++ * 16); }
+      b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true;
+    }
     // 따라다니는 것들: 하늘·먼 산·물·해(그림자)
     this.sky.position.copy(cam.position); this.backG.position.set(px, py - CAM_H, pz); this.skyU.uTime.value = this.time;
     if (this.water.visible) { this.water.position.set(Math.round(px / 64) * 64, this.wl, Math.round(pz / 64) * 64); this.waterU.uTime.value = this.time; this.waterU.uOff.value.set(this.ox % 1024, this.oz % 1024); }
     const mp = this.at(me.z, pt), sx = mp.x - this.ox, sz = mp.z - this.oz, sd = this.sunDir, fx = Math.sin(this.yaw) * 22, fz = -Math.cos(this.yaw) * 22;
     this.sun.target.position.set(sx + fx, mp.y, sz + fz); this.sun.position.set(sx + fx + sd.x * 200, mp.y + sd.y * 200, sz + fz + sd.z * 200); this.sun.target.updateMatrixWorld();
-    this.rd.render(this.scene, cam);
-    this.tris = this.rd.info.render.triangles; this.calls = this.rd.info.render.calls;
+    const rd = this.rd;
+    if (this.fb) {      // 장면 → 밝은 곳만 1/4 크기로 → 가로·세로 흐림 두 번 → 합쳐서 화면에
+      rd.setRenderTarget(this.fb); rd.render(this.scene, cam); this.tris = rd.info.render.triangles; this.calls = rd.info.render.calls;
+      const A = this.fbA, B = this.fbB; this.mBright.uniforms.uPx.value.set(1 / this.fb.width, 1 / this.fb.height); this.pass(this.mBright, this.fb, A);
+      for (let k = 0; k < 2; k++) { const s = k ? 2 : 1; this.mBlur.uniforms.uDir.value.set(s / A.width, 0); this.pass(this.mBlur, A, B); this.mBlur.uniforms.uDir.value.set(0, s / A.height); this.pass(this.mBlur, B, A); }
+      this.mFinal.uniforms.tBloom.value = A.texture; this.pass(this.mFinal, this.fb, null);
+    } else { rd.setRenderTarget(null); rd.render(this.scene, cam); this.tris = rd.info.render.triangles; this.calls = rd.info.render.calls; }
   },
   // 원점을 카메라 근처로 옮긴다 (좌표가 커져 떨리는 것을 막는다)
   rebase(x, z) { this.ox = x; this.oz = z; for (const g of this.chunks.values()) g.position.set(g.userData.ax - x, 0, g.userData.az - z); this.fillAt = -1e9; }

@@ -1,4 +1,4 @@
-# 3D(WebGL) 화면 검사: 코스 8개에서 켜지는지, WebGL 이 없을 때·끊겼을 때·느릴 때·설정으로 껐을 때 2D 로 돌아가는지
+# 가벼운 3D(WebGL, G3) 화면 검사 (고급 3D 는 three_check.py): 코스 8개에서 켜지는지, WebGL 이 없을 때·끊겼을 때·느릴 때·설정으로 껐을 때 2D 로 돌아가는지
 # 사용법: python tests/gl_check.py   (크롬 지정: 환경변수 CHROME)
 import asyncio, os, sys, pathlib
 from playwright.async_api import async_playwright
@@ -33,6 +33,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
         await pg.goto(URL); await pg.wait_for_timeout(300)
+        await pg.evaluate("Store.d.settings.gfx = 'lite'; Store.save()")      # 이 검사는 가벼운 3D 를 본다
         routes = await pg.evaluate("ROUTE_DEFS.map(d => d.id)")
         slow = []
         for rid in routes:
@@ -57,17 +58,21 @@ async def main():
         await pg.evaluate("Store.d.settings.gfx = '2d'; Store.save()")
         await start(pg, 'alpine'); await pg.wait_for_timeout(600)
         check('설정이 2D 면 3D 를 켜지 않음', await pg.evaluate('!R.g3 && Game.ride.dist > 0'))
-        await home(pg); await pg.evaluate("Store.d.settings.gfx = '3d'; Store.save()")
+        await home(pg); await pg.evaluate("Store.d.settings.gfx = 'lite'; Store.save()")
         # 홈 화면 체크박스와 일시정지 메뉴의 전환 버튼
         await pg.uncheck('#optGfx'); check('홈 화면 「3D 그래픽」을 끄면 설정이 2D', await pg.evaluate("Store.d.settings.gfx === '2d'"))
         await start(pg, 'namsan'); await pg.wait_for_timeout(400)
-        g0 = await pg.evaluate('R.g3'); await pg.evaluate('Game.timeScale = 1'); await pg.click('#btnMenu')
+        g0 = await pg.evaluate('R.g3 || R.t3'); await pg.evaluate('Game.timeScale = 1'); await pg.click('#btnMenu')
         lab0 = await pg.inner_text('#btnGfx'); await pg.click('#btnGfx'); lab1 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(500)
         d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
-        check('달리는 중 메뉴에서 2D → 3D 로 바꿔 계속 달림', (not g0) and '2D' in lab0 and '3D' in lab1 and await pg.evaluate("R.g3 && Store.d.settings.gfx === '3d'") and await pg.evaluate('Game.ride.dist') > d1, [lab0, lab1])
-        await pg.click('#btnMenu'); await pg.click('#btnGfx'); lab2 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(300)
-        check('다시 누르면 3D → 2D', '2D' in lab2 and await pg.evaluate("!R.g3 && Store.d.settings.gfx === '2d'"), lab2)
+        check('달리는 중 메뉴에서 2D → 고급 3D 로 바꿔 계속 달림', (not g0) and '2D' in lab0 and '고급 3D' in lab1 and await pg.evaluate("R.t3 && !R.g3 && Store.d.settings.gfx === '3d'") and await pg.evaluate('Game.ride.dist') > d1, [lab0, lab1])
+        await pg.click('#btnMenu'); await pg.click('#btnGfx'); lab2 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(500)
+        d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
+        check('다시 누르면 고급 3D → 가벼운 3D', '가벼운 3D' in lab2 and await pg.evaluate("R.g3 && !R.t3 && Store.d.settings.gfx === 'lite'") and await pg.evaluate('Game.ride.dist') > d1, lab2)
+        await pg.click('#btnMenu'); await pg.click('#btnGfx'); lab3 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(300)
+        check('한 번 더 누르면 2D', lab3.strip().endswith('2D') and await pg.evaluate("!R.g3 && !R.t3 && Store.d.settings.gfx === '2d'"), lab3)
         await home(pg); await pg.check('#optGfx'); check('홈 화면에서 다시 켜면 설정이 3D', await pg.evaluate("Store.d.settings.gfx === '3d'"))
+        await pg.evaluate("Store.d.settings.gfx = 'lite'; Store.save()")
         # 컨텍스트가 끊겼을 때
         await start(pg, 'hills'); await pg.wait_for_timeout(500)
         ok3 = await pg.evaluate('R.g3')
@@ -82,7 +87,7 @@ async def main():
         await pg.add_init_script("const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return /webgl/.test(t) ? null : gc.call(this, t, o); };")
         await pg.goto(URL); await pg.wait_for_timeout(300)
         await start(pg, 'jeju'); await pg.wait_for_timeout(800)
-        check('WebGL 이 없으면 처음부터 2D', await pg.evaluate('!R.g3 && R.no3d && Game.ride.dist > 20'), errs2[:3])
+        check('WebGL 이 없으면 처음부터 2D', await pg.evaluate('!R.g3 && !R.t3 && R.no3d && R.noT3 && Game.ride.dist > 20'), errs2[:3])
         check('WebGL 없는 브라우저에서 오류 없음', not errs2, errs2[:3])
         await b.close()
     print('\n' + ('모두 통과' if not fails else '실패 %d건: %s' % (len(fails), ', '.join(fails))))

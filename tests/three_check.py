@@ -1,0 +1,102 @@
+# 고급 3D(three.js, T3) 화면 검사: 코스 8개에서 켜지는지, 모델이 들어왔는지, 느릴 때·끊겼을 때·three.min.js 가 없을 때 가벼운 화면으로 내려가는지,
+# 한 바퀴를 넘어가도 이어지는지, 화면 크기를 바꿔도 되는지
+# 사용법: python tests/three_check.py   (크롬 지정: 환경변수 CHROME)
+import asyncio, os, sys, pathlib
+from playwright.async_api import async_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SHOTS = ROOT / 'tests' / 'shots'; SHOTS.mkdir(exist_ok=True)
+CHROME = os.environ.get('CHROME')
+LAUNCH = dict(args=['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], **({'executable_path': CHROME} if CHROME else {}))
+URL = (ROOT / 'index.html').as_uri()
+fails = []
+def check(name, ok, detail=''):
+    print(('PASS  ' if ok else 'FAIL  ') + name + (('   -> ' + str(detail)) if detail != '' else ''))
+    if not ok: fails.append(name)
+
+async def start(pg, route, mode='free', ts=12):
+    await pg.click(f'[data-mode="{mode}"]'); await pg.click(f'[data-route="{route}"]')
+    if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
+    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=8000)
+    assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
+    await pg.evaluate(f'R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; 0')
+
+async def home(pg):
+    await pg.evaluate('Game.timeScale = 1; 0')
+    if not await pg.evaluate("Game.ride.done"): await pg.click('#btnMenu'); await pg.click('#btnEnd')
+    for _ in range(40):
+        if await pg.evaluate("!document.getElementById('home').classList.contains('hidden')"): return
+        if await pg.evaluate("!document.getElementById('summary').classList.contains('hidden')"): await pg.click('[data-act="home"]'); return
+        await pg.wait_for_timeout(100)
+
+def real(errs): return [e for e in errs if 'context' not in e.lower() and 'VALIDATE_STATUS' not in e]
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**LAUNCH)
+        pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
+        pg.on('pageerror', lambda e: errs.append('PAGE ' + str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+        await pg.goto(URL); await pg.wait_for_timeout(400)
+        check('three.js 와 모델 모듈이 들어 있음', await pg.evaluate("typeof THREE !== 'undefined' && typeof T3 !== 'undefined' && typeof T3Rider !== 'undefined' && typeof T3Props !== 'undefined'"),
+              await pg.evaluate("[typeof THREE, typeof T3, typeof T3Rider, typeof T3Props].join(' ')"))
+        routes = await pg.evaluate("ROUTE_DEFS.map(d => d.id)"); slow = []
+        for rid in routes:
+            await start(pg, rid, 'race'); await pg.wait_for_timeout(1800)
+            st = await pg.evaluate("({t3: R.t3, tris: T3.tris, calls: T3.calls, fint: +R.fint.toFixed(1), ms: +R.ms.toFixed(1), d: Math.round(Game.ride.dist), chunks: T3.chunks.size, riders: T3.riders.length})")
+            check(f'고급 3D 켜짐·주행: {rid}', st['t3'] and st['d'] > 30 and st['tris'] > 10000 and st['chunks'] >= 8 and st['riders'] >= 2, st)
+            if st['fint'] > 28: slow.append((rid, st['fint']))
+            await pg.evaluate('Game.timeScale = 1; 0'); await pg.wait_for_timeout(250)
+            await pg.screenshot(path=str(SHOTS / f'three-{rid}.jpg'), type='jpeg', quality=80)
+            await home(pg)
+        print('INFO  프레임 간격이 28 ms 를 넘은 코스:', slow or '없음')
+        # 한 바퀴를 넘어가기 (도심 크리테리움 2.4 km): 다음 바퀴에서도 지형·사물이 이어진다
+        await start(pg, 'crit', 'free', 40)
+        await pg.wait_for_function("Game.ride.dist > Game.ride.rt.len + 300", timeout=60000)
+        st = await pg.evaluate("({t3: R.t3, tris: T3.tris, chunks: T3.chunks.size, ox: Math.round(T3.ox), fin: isFinite(T3.cam.position.x + T3.cam.position.z)})")
+        check('한 바퀴를 넘어가도 계속 그림', st['t3'] and st['tris'] > 10000 and st['chunks'] >= 8 and st['fin'], st)
+        await pg.evaluate('Game.timeScale = 1; 0'); await pg.wait_for_timeout(250); await pg.screenshot(path=str(SHOTS / 'three-lap2.jpg'), type='jpeg', quality=80)
+        # 화면 크기 바꾸기
+        for w, h in [(900, 500), (400, 860), (1280, 800)]:
+            await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(500)
+            sz = await pg.evaluate("({w: R.cH.width, h: R.cH.height, W: R.W, H: R.H, t3: R.t3})")
+            check(f'화면 크기 {w}×{h} 에 맞춰짐', sz['t3'] and sz['w'] == sz['W'] and sz['h'] == sz['H'] and abs(sz['W'] / sz['H'] - w / h) < 0.02, sz)
+            if h > w: await pg.screenshot(path=str(SHOTS / 'three-portrait.jpg'), type='jpeg', quality=80)
+        await home(pg)
+        # 느릴 때: 품질 1 → 2 → 가벼운 3D
+        await start(pg, 'river'); await pg.wait_for_timeout(500); w0 = await pg.evaluate('R.cH.width')
+        await pg.evaluate('R.lock3d = false; R.fint = 1e6; 0'); await pg.wait_for_timeout(3500)
+        check('느리면 먼저 품질을 낮춤(해상도 0.75)', await pg.evaluate('R.qH === 1 && R.t3') and await pg.evaluate('R.cH.width') < w0, await pg.evaluate('R.cH.width'))
+        await pg.evaluate('R.fint = 1e6; 0'); await pg.wait_for_timeout(3500)
+        check('더 느리면 그림자를 끔(품질 2)', await pg.evaluate('R.qH === 2 && R.t3 && !T3.rd.shadowMap.enabled'))
+        await pg.evaluate('R.fint = 1e6; 0'); await pg.wait_for_timeout(3500)
+        check('그래도 느리면 가벼운 3D 로 내려가 계속 달림', await pg.evaluate("!R.t3 && R.g3 && R.cH.style.display === 'none' && Game.ride.dist > 0"))
+        d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
+        check('내려간 뒤에도 진행', await pg.evaluate('Game.ride.dist') > d1)
+        await pg.evaluate('Game.timeScale = 1; 0'); await pg.click('#btnMenu'); lab = await pg.inner_text('#btnGfx')
+        await pg.click('#btnGfx'); await pg.click('#btnGfx'); lab2 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(400)
+        check('내려간 뒤 메뉴에서 다시 고급 3D 를 고를 수 있음', '가벼운 3D' in lab and '고급 3D' in lab2 and await pg.evaluate('R.t3'), [lab, lab2])
+        await home(pg)
+        check('여기까지 콘솔 오류 없음', not real(errs), real(errs)[:4])
+        await pg.close()
+        # GPU 연결이 끊겼을 때
+        pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs3 = []
+        pg.on('pageerror', lambda e: errs3.append('PAGE ' + str(e)))
+        await pg.goto(URL); await pg.wait_for_timeout(400)
+        await start(pg, 'hills'); await pg.wait_for_timeout(600); ok3 = await pg.evaluate('R.t3')
+        await pg.evaluate("T3.rd.getContext().getExtension('WEBGL_lose_context').loseContext(); 0"); await pg.wait_for_timeout(900)
+        d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(400)
+        check('고급 3D 가 끊기면 가벼운 3D 로 내려가 계속 달림', ok3 and await pg.evaluate('!R.t3 && R.g3 && R.noT3') and await pg.evaluate('Game.ride.dist') > d1, errs3[:3])
+        check('끊긴 뒤 페이지 오류 없음', not errs3, errs3[:3])
+        await pg.close()
+        # three.min.js 를 못 받았을 때 (오프라인 저장이 덜 된 경우 등)
+        pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs4 = []
+        pg.on('pageerror', lambda e: errs4.append('PAGE ' + str(e)))
+        await pg.route('**/three.min.js', lambda r: r.abort())
+        await pg.goto(URL); await pg.wait_for_timeout(400)
+        no = await pg.evaluate("typeof THREE === 'undefined'")
+        await start(pg, 'jeju'); await pg.wait_for_timeout(800)
+        check('three.min.js 가 없으면 가벼운 3D 로 시작', no and await pg.evaluate('!R.t3 && R.g3 && R.noT3 && Game.ride.dist > 20'), [no, errs4[:3]])
+        check('three.min.js 가 없어도 페이지 오류 없음', not errs4, errs4[:3])
+        await b.close()
+    print('\n' + ('모두 통과' if not fails else '실패 %d건: %s' % (len(fails), ', '.join(fails))))
+    sys.exit(1 if fails else 0)
+asyncio.run(main())

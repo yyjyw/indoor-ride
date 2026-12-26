@@ -50,7 +50,7 @@ const R = {
     this.f = DEPTH * Math.max(Math.min(this.W, this.H * 1.7), this.H * 1.25) / 2;      // 가로로 아주 긴 화면(폰 가로)은 시야를 넓혀, 내 라이더가 아래 계기판에 가려지지 않게 한다
     if (this.cT) { this.cT.width = this.W; this.cT.height = this.H; }
     if (this.c3) { const q = this.q3 ? 0.6 : 1; this.c3.width = Math.round(this.W * q); this.c3.height = Math.round(this.H * q); }
-    if (this.cH && T3.ok) T3.resize(this.W, this.H);
+    if (this.cH && T3.ok) { try { T3.resize(this.W, this.H); } catch (e) { console.warn('고급 3D 크기 바꾸기 오류: ' + e.message); if (this.t3 && this.route) this.fall3d(); else this.noT3 = true; } }
     if (this.theme) this.buildLayers();
   },
 
