@@ -123,7 +123,7 @@ const Game = {
       const d = s.d;
       if (!s.on) {
         if (!s.ann && r.dist >= s.next - 200 && r.dist < s.next) { s.ann = true; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '200 m 앞 ' + d.name); Sound.soft(); }
-        if (r.dist >= s.next) { s.on = true; s.t0 = r.t - (r.dist - s.next) / Math.max(1, r.v); s.splits = []; s.pr = Store.d.prs[s.key] || null; this.toast(d.name + ' 시작!' + (s.pr ? ' (PR ' + fmtT1(s.pr.time) + ')' : ''), 'go'); Sound.start(); Voice.say(d.name + ' 시작', 2); }
+        if (r.dist >= s.next) { s.on = true; s.t0 = r.t - (r.dist - s.next) / Math.max(1, r.v); s.splits = []; s.pr = Store.d.prs[s.key] || null; this.toast(d.name + ' 시작!' + (s.pr ? ' (PR ' + fmtT1(s.pr.time) + ')' : ''), 'go'); Sound.start(); if (!r.wo) Voice.say(d.name + ' 시작', 2); }
       } else {
         const prog = (r.dist - s.next) / d.len;
         while (s.splits.length < 9 && prog >= (s.splits.length + 1) / 10) s.splits.push(+(r.t - s.t0).toFixed(1));
@@ -132,7 +132,7 @@ const Game = {
           if (isPr) { Store.d.prs[s.key] = { time: +time.toFixed(2), splits: s.splits.slice(), date: dayStr() }; r.newPr++; r.xpBonus += 40; Sound.good(); this.toast('🏆 ' + (prev == null ? '첫 기록 ' : 'PR 갱신! ') + fmtT1(time) + (prev != null ? ' (−' + (prev - time).toFixed(1) + '초)' : ''), 'good'); }
           else { r.xpBonus += 15; this.toast(d.name + ' ' + fmtT1(time) + ' (PR +' + (time - prev).toFixed(1) + '초)'); Sound.tick(); }
           let rank = 0, of = 0; if (r.mode === 'race') { of = r.bots.length + 1; rank = 1 + (s.board || []).filter(x => x < time).length; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '구간 ' + rank + '위 / ' + of + '명', rank <= 3 ? 'good' : ''); if (rank === 1) r.xpBonus += 30; }
-          Voice.say('구간 기록 ' + Voice.dur(time) + (isPr ? (prev == null ? ', 첫 기록' : ', 개인 최고 기록') : '') + (rank ? ', 구간 ' + rank + '위' : ''), 2);
+          if (!r.wo) Voice.say('구간 기록 ' + Voice.dur(time) + (isPr ? (prev == null ? ', 첫 기록' : ', 개인 최고 기록') : '') + (rank ? ', 구간 ' + rank + '위' : ''), 2);
           r.segRes.push({ key: s.key, name: d.name, type: d.type, time, prev, isPr, lap: r.lap, rank, of });
           s.on = false; s.ann = false; s.next += rt.len;
         }

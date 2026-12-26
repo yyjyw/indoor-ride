@@ -30,7 +30,8 @@ const Voice = {
     if (!r.coachT || r.cad <= 0 || r.power < 30) { r.cvS = ''; r.cvN = 0; if (!r.coachT) r.cvSaid = ''; return; }
     const d = r.cad - r.coachT, s = Math.abs(d) <= COACH_BAND ? 'ok' : d > 0 ? 'hv' : 'lt';
     if (s !== r.cvS) { r.cvS = s; r.cvN = 0; } r.cvN++;
-    if (r.cvN >= 4 && s !== r.cvSaid && r.t - (r.cvT == null ? -99 : r.cvT) > 15 && r.t - r.coachAnn > 6) { r.cvSaid = s; r.cvT = r.t; this.say(s === 'ok' ? '좋아요, 이 회전수 유지' : s === 'hv' ? '기어를 한 단 무겁게' : '기어를 한 단 가볍게'); }
+    if (r.cvN >= 4 && s !== r.cvSaid && r.t - (r.cvT == null ? -99 : r.cvT) > 15 && r.t - r.coachAnn > 6) { r.cvSaid = s; if (s === 'ok') { if (r.t - (r.cvOk == null ? -999 : r.cvOk) < 120) return; r.cvOk = r.t; }      // 칭찬은 2분에 한 번만
+      r.cvT = r.t; this.say(s === 'ok' ? '좋아요, 이 회전수 유지' : s === 'hv' ? '기어를 한 단 무겁게' : '기어를 한 단 가볍게'); }
   }
 };
 
