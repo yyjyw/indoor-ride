@@ -181,6 +181,7 @@ const Train = {
   log(res) {
     const D = Store.d; if (!D.tssLog || typeof D.tssLog !== 'object') D.tssLog = {};
     D.tssLog[res.day] = (D.tssLog[res.day] || 0) + (res.tss || 0);
+    if (res.hrPk > (+D.hrPeak || 0) && res.hrPk <= 230) D.hrPeak = res.hrPk;      // 지금까지 기록의 최고 심박 (최대 심박을 모를 때 존을 나누는 기준)
     const old = dayStr(new Date(Date.now() - 200 * 864e5)); for (const k of Object.keys(D.tssLog)) if (k < old) delete D.tssLog[k];
   },
   // 날짜 → 그날 TSS. 이 기능이 생기기 전 기록은 평균 파워·시간으로 어림한다
@@ -273,5 +274,81 @@ const Train = {
     };
     line(all, 'rgba(255,255,255,.8)', 1.5); line(res.best, '#ffb224', 2.5, 'rgba(255,178,36,.16)');
     for (const d of (res.newBest || [])) { g.fillStyle = '#3ddc84'; g.strokeStyle = '#0a0e13'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(X(d), Y(res.best[d]), 5.5 * dpr, 0, 6.3); g.fill(); g.stroke(); }      // 새 역대 최고
+  },
+
+  /* --- 심박: 존, 최고 심박, 지구력 지표 --- */
+  // 심박 존 5개. 최대 심박의 60·70·80·90% 가 경계다
+  HRZ: [{ name: 'Z1 회복', c: '#9aa7b6' }, { name: 'Z2 지구력', c: '#4aa3ff' }, { name: 'Z3 템포', c: '#3ddc84' }, { name: 'Z4 역치', c: '#ffb224' }, { name: 'Z5 최대', c: '#ff5a5a' }],
+  HR_COL: '#ff5fa2',
+  hrLim(max) { return [60, 70, 80, 90].map(p => Math.ceil(Math.round(max) * p / 100)); },      // Z2~Z5 가 시작하는 심박
+  hrZone(h, max, L) { L = L || this.hrLim(max); return h < L[0] ? 0 : h < L[1] ? 1 : h < L[2] ? 2 : h < L[3] ? 3 : 4; },
+  // 존별 시간(초). 심박이 없는 초(0)는 세지 않는다
+  hrZones(h, max) { const z = [0, 0, 0, 0, 0], L = this.hrLim(max); for (let i = 0; i < h.length; i++) if (h[i] > 0) z[this.hrZone(h[i], max, L)]++; return z; },
+  // 5초 평균의 최고값. 심박계가 한두 번 튄 값을 최대 심박으로 잡지 않으려고 쓴다
+  hrPeak(h) { let s = 0, c = 0, m = 0; for (let i = 0; i < h.length; i++) { if (h[i] > 0) { s += h[i]; c++; } if (i >= 5 && h[i - 5] > 0) { s -= h[i - 5]; c--; } if (c === 5 && s / 5 > m) m = s / 5; } return Math.round(m); },
+  // 존을 나눌 최대 심박: 설정에 넣은 값, 없으면(0) 지금까지 기록의 최고 심박. 그것도 없으면 null
+  hrMax(D, res) {
+    const set = +(D.settings && D.settings.hrMax) || 0; if (set >= 100) return { max: set, set: true };
+    const m = Math.max(+D.hrPeak || 0, (res && res.hrPk) || 0); return m >= 100 ? { max: m, set: false } : null;
+  },
+  /* 지구력 지표(디커플링): 워밍업 5분을 뺀 나머지를 반으로 나눠, (평균 파워 ÷ 평균 심박)이 뒤 절반에서 몇 % 떨어졌는지.
+     20분 미만이면 null. 계산하지 않는 기록은 { why }: 'hr' = 심박이 빠진 곳이 많다, 'var' = 파워가 크게 출렁였다(인터벌)
+     또는 앞뒤 절반의 세기가 20% 넘게 다르다(세기가 다르면 심박 비율을 견줄 수 없다). */
+  decouple(p, h) {
+    const n = Math.min(p.length, h.length), W = 300; if (n < 1200) return null;
+    const mid = W + ((n - W) >> 1), half = (a, b) => { let sp = 0, sh = 0, c = 0; for (let i = a; i < b; i++) if (h[i] > 0) { sp += p[i]; sh += h[i]; c++; } return { p: c ? sp / c : 0, h: c ? sh / c : 0, c, n: b - a }; };
+    const A = half(W, mid), B = half(mid, n);
+    if (A.c < A.n * 0.9 || B.c < B.n * 0.9) return { why: 'hr' };
+    let s = 0, q = 0, c = 0, acc = 0;      // 10초 평균 파워가 얼마나 출렁였는지 (표준편차 ÷ 평균)
+    for (let i = W; i < n; i++) { acc += p[i]; if (i >= W + 10) acc -= p[i - 10]; if (i >= W + 9) { const v = acc / 10; s += v; q += v * v; c++; } }
+    const mean = s / c, cv = mean > 0 ? Math.sqrt(Math.max(0, q / c - mean * mean)) / mean : 9;
+    if (!(A.p >= 20) || !(B.p >= 20) || cv > 0.25 || Math.abs(B.p / A.p - 1) > 0.2) return { why: 'var', cv: +cv.toFixed(2) };
+    const e1 = A.p / A.h, e2 = B.p / B.h;
+    return { pct: +((1 - e2 / e1) * 100).toFixed(1), e1: +e1.toFixed(3), e2: +e2.toFixed(3), cv: +cv.toFixed(2) };
+  },
+  decText(pct) { return pct < 5 ? '유산소 지구력이 좋아요' : pct <= 10 ? '보통이에요' : '뒤로 갈수록 심박이 밀렸어요'; },
+  // 라이드가 끝났을 때: 결과에 최고 심박과 지구력 지표를 붙인다 (심박이 없는 라이드는 아무것도 붙이지 않는다)
+  heart(res, sp, sh) {
+    let m = 0; for (let i = 0; i < sh.length; i++) if (sh[i] > m) m = sh[i]; if (!m) return;
+    res.maxHr = m; res.hrPk = this.hrPeak(sh);
+    const d = this.decouple(sp, sh); if (d && d.pct != null) res.dec = d.pct; else if (d) res.decNo = d.why;
+  },
+  // 결과 화면 「심박」 카드. 심박이 없거나 최대 심박을 알 수 없으면 ''
+  heartCard(res) {
+    const k = res && res.track, h = k && k.h, M = h && res.maxHr ? this.hrMax(Store.d, res) : null; if (!M) return '';
+    const z = this.hrZones(h, M.max), n = z.reduce((a, b) => a + b, 0); if (n < 30) return '';
+    const lim = [0].concat(this.hrLim(M.max)), nums = [['평균 심박', res.avgHr + ' bpm'], ['최고 심박', res.maxHr + ' bpm']];
+    const dec = res.dec, decT = dec != null ? (dec >= 0 ? dec.toFixed(1) + '% 떨어졌어요' : '오히려 ' + (-dec).toFixed(1) + '% 올랐어요') : '';
+    if (dec != null) nums.push(['지구력 지표', (dec < 0 ? '−' : '') + Math.abs(dec).toFixed(1) + '%']);
+    let tip = M.set ? (res.hrPk > M.max ? '설정한 최대 심박(' + M.max + ')보다 높은 심박이 나왔어요. 홈 화면 「라이더」에서 최대 심박을 올려 보세요. ' : '')
+      : '최대 심박을 몰라서 지금까지 기록의 최고 심박(' + M.max + ' bpm)으로 존을 나눴어요. 홈 화면 「라이더」에 실제 최대 심박을 넣으면 더 정확해요. ';
+    if (dec != null) tip += '<b class="' + (dec < 5 ? 'ok' : dec <= 10 ? '' : 'warn') + '">' + this.decText(dec) + '.</b> 같은 심박으로 내는 파워가 뒤 절반에서 ' + decT + '(지구력 지표). 워밍업 5분을 뺀 나머지를 반으로 나눠 견준 값이고, 5% 아래면 그 세기를 오래 버틸 체력이 있다는 뜻이에요. 덥거나 물을 못 마셔도 커져요.';
+    else if (res.decNo === 'var') tip += '파워가 크게 출렁인 라이드라 지구력 지표는 계산하지 않았어요(일정한 세기로 20분 넘게 탄 기록에서 나와요).';
+    else if (res.decNo === 'hr') tip += '심박이 끊긴 곳이 많아 지구력 지표는 계산하지 않았어요.';
+    else tip += '일정한 세기로 20분 넘게 타면 지구력 지표(뒤로 갈수록 심박이 얼마나 밀리는지)도 나와요.';
+    return '<div class="card" id="hrCard"><h2>심박 <small>최대 심박 ' + M.max + ' bpm 기준</small></h2><div class="totals">' + nums.map(x => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div><div class="hr-z">' +
+      this.HRZ.map((x, i) => '<div class="zrow hz"><b style="color:' + x.c + '">' + x.name + ' <small>' + (!i ? (lim[1] - 1) + ' 이하' : i < 4 ? lim[i] + '–' + (lim[i + 1] - 1) : lim[i] + ' 이상') + '</small></b><div class="zb"><i style="width:' + (z[i] / n * 100).toFixed(1) + '%;background:' + x.c + '"></i></div><span>' + fmtTime(z[i]) + ' · ' + Math.round(z[i] / n * 100) + '%</span></div>').join('') +
+      '</div><p class="hint">' + tip + '</p></div>';
+  },
+  // 결과 화면에 심박 카드를 끼워 넣는다(「라이드 분석」 바로 아래, 없으면 파워 커브 위). 분석 그래프 설명에 심박 선도 적는다
+  heartUI(res) {
+    const html = this.heartCard(res); if (!html) return;
+    const an = $('anChart'), card = an && an.closest('.card'), pc = $('pcCard');
+    if (card) { card.insertAdjacentHTML('afterend', html); const lg = card.querySelector('.an-legend'); if (lg) lg.insertAdjacentHTML('beforeend', '<span id="hrLegend"><i style="background:' + this.HR_COL + ';height:2px;vertical-align:3px"></i>심박</span>'); }
+    else if (pc) pc.insertAdjacentHTML('beforebegin', html);
+  },
+  // 분석 그래프 위에 심박 선을 긋는다(파워 막대 위에서도 보이게 어두운 테두리를 두른다). 세로 눈금은 파워와 따로다: 맨 위가 최대 심박, 맨 아래가 그 45%. 최고점에 숫자를 적는다
+  hrLine(g, res, X, padT, ph, dpr) {
+    const h = res.track && res.track.h, M = h && res.maxHr ? this.hrMax(Store.d, res) : null; if (!M) return;
+    const hi = Math.max(M.max, res.maxHr), lo = hi * 0.45, Y = v => padT + ph * (1 - clamp((v - lo) / (hi - lo), 0, 1) * 0.98), n = h.length, st = Math.max(1, Math.floor(n / 600));
+    g.save(); g.lineJoin = 'round'; g.beginPath(); let pen = false, bi = -1;
+    for (let i = 0; i < n; i += st) { let s = 0, c = 0; for (let j = i; j < i + st && j < n; j++) if (h[j] > 0) { s += h[j]; c++; if (bi < 0 || h[j] > h[bi]) bi = j; } if (!c) { pen = false; continue; } pen ? g.lineTo(X(i), Y(s / c)) : g.moveTo(X(i), Y(s / c)); pen = true; }
+    g.strokeStyle = 'rgba(10,14,19,.75)'; g.lineWidth = 3.6 * dpr; g.stroke(); g.strokeStyle = this.HR_COL; g.lineWidth = 1.8 * dpr; g.stroke();
+    if (bi >= 0) {      // 최고 심박: 점과 숫자(어두운 바탕 위에)
+      const x = X(bi), y = Y(h[bi]), t = h[bi] + ' bpm'; g.font = '700 ' + (10.5 * dpr) + 'px system-ui, sans-serif'; const tw = g.measureText(t).width + 10 * dpr, th = 16 * dpr, bx = clamp(x + 7 * dpr, X(0), X(n - 1) - tw), by = clamp(y - th / 2, padT, padT + ph - th);
+      g.fillStyle = 'rgba(10,14,19,.82)'; g.fillRect(bx, by, tw, th); g.fillStyle = this.HR_COL; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, bx + 5 * dpr, by + th / 2 + 0.5 * dpr);
+      g.strokeStyle = 'rgba(10,14,19,.9)'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(x, y, 3.5 * dpr, 0, 6.3); g.fill(); g.stroke();
+    }
+    g.restore();
   }
 };

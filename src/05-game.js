@@ -254,6 +254,7 @@ const Game = {
 
     if (r.wo && r.wo.log) res.woSteps = r.wo.log.filter(e => e.n >= 5).map(e => { const st = r.wo.def.steps[e.i]; return { name: st[2], f: st[1], rp: woRpm(st[2]), sec: e.n, tg: Math.round(st[1] * r.ftp), avg: Math.round(e.s / e.n), cad: e.cn ? Math.round(e.c / e.cn) : 0 }; });
     Train.score(res, r.sp);      // IF·TSS, 새 최고 파워, FTP 올리기 제안
+    Train.heart(res, r.sp, r.sh);      // 최고 심박, 지구력 지표 (심박계를 쓴 라이드만)
 
     if (r.dist >= 300) {
       res.saved = true; Train.log(res);
