@@ -23,14 +23,14 @@ const T3Props = (() => {
   function Buf(uv) { this.p = []; this.n = []; this.c = []; this.u = uv ? [] : null; }
   // 법선을 안 주면 면 법선(각진 면)을 쓴다
   Buf.prototype.tri = function (a, b, c, ca, cb, cc, na, nb, nc, ua, ub, uc) {
-    if (!na) na = nb = nc = nrm(cross(sub(b, a), sub(c, a)));
+    if (!na) na = nb = nc = nrm(cross(sub(b, a), sub(c, a))); else if (!nb) nb = nc = na;
     cb = cb || ca; cc = cc || ca;
     this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     this.n.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
     this.c.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
     if (this.u) { ua = ua || UV0; ub = ub || ua; uc = uc || ua; this.u.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); }
   };
-  Buf.prototype.tri2 = function (a, b, c, ca, cb, cc) { this.tri(a, b, c, ca, cb, cc); this.tri(a, c, b, ca, cc, cb); };   // 얇은 잎: 양면
+  Buf.prototype.leaf = function (a, b, c, ca, cb, cc, n) { this.tri(a, b, c, ca, cb, cc, n, n, n); this.tri(a, c, b, ca, cc, cb, n, n, n); };   // 얇은 잎: 양면. 두 면에 같은 법선을 줘서 어느 쪽에서 봐도 밝기가 같다
   Buf.prototype.quad = function (a, b, c, d, col, ua, ub, uc, ud) { this.tri(a, b, c, col, col, col, null, null, null, ua, ub, uc); this.tri(a, c, d, col, col, col, null, null, null, ua, uc, ud); };
   Buf.prototype.mark = function () { return this.p.length; };
   Buf.prototype.xf = function (from, m) {      // from 뒤에 넣은 것을 옮기고 돌린다 (m: Matrix4, 회전·이동·고른 배율)
@@ -142,132 +142,323 @@ const T3Props = (() => {
     if (o.caps) { const c = o.capc || cols[0]; for (let i = 1; i < n - 1; i++) { b.tri([prof[0][0], prof[0][1], z1], [prof[i][0], prof[i][1], z1], [prof[i + 1][0], prof[i + 1][1], z1], c); b.tri([prof[0][0], prof[0][1], z0], [prof[i + 1][0], prof[i + 1][1], z0], [prof[i][0], prof[i][1], z0], c); } }
   }
 
-  /* --- 넓은잎나무 --- */
-  // 잎 색: 빛 받는 위쪽은 밝게, 아래·안쪽은 어둡게 미리 칠해 둔다 (조명이 약해도 덩어리감이 남는다)
-  const leafCol = (pal, y0, y1, rnd, tint) => (n, p) => {
-    const t = cl(0.56 + 0.27 * (n[0] * 0.3 + n[1] * 0.85 + n[2] * 0.3) + 0.36 * ((p[1] - y0) / (y1 - y0) - 0.5) + tint + (rnd() - 0.5) * 0.12, 0, 1);
-    return t < 0.5 ? mix(pal[0], pal[1], t * 2) : mix(pal[1], pal[2], t * 2 - 1);
-  };
-  // 타원 덩어리 여럿으로 수관을 만든다. 다른 덩어리 속에 완전히 묻힌 면은 빼서 삼각형을 아낀다.
-  function canopy(b, E, pal, rnd, lod, o) {
-    o = o || {}; let y0 = 9, y1 = -9; for (const e of E) { y0 = Math.min(y0, e[1] - e[4]); y1 = Math.max(y1, e[1] + e[4]); }
-    E.forEach((e, i) => {
-      const ins = p => E.some((q, j) => j !== i && sq((p[0] - q[0]) / (q[3] * 0.9)) + sq((p[1] - q[1]) / (q[4] * 0.9)) + sq((p[2] - q[2]) / (q[5] * 0.9)) < 1);
-      blob(b, { c: e, r: [e[3], e[4], e[5]], d: lod || e[6] === 0 ? 0 : 1, amp: o.amp || (lod ? 0.1 : 0.17), jit: o.jit, rnd, under: o.under || 0.8, flat: lod ? 0 : (o.flat === undefined ? 0.5 : o.flat), fj: lod ? 0 : 0.1,
-        col: leafCol(pal, y0, y1, rnd, (rnd() - 0.5) * 0.18), keep: lod ? null : (p, q, r) => !(ins(p) && ins(q) && ins(r)) });
+  /* --- 잎 뭉치 ---
+     수관은 작은 잎 덩이 여럿으로 만든다. 덩이 하나(lump)는 공 여러 개를 합친 겉모양이라 그것만으로도 올록볼록하다.
+     법선은 수관 가운데에서 바깥을 보는 쪽으로 섞는다(sph). 그래서 면이 각져 보이지 않고 수관 전체가 한 덩어리처럼 부드럽게 밝아진다.
+     색에는 그늘을 미리 칠해 둔다: 골짜기·다른 덩이에 묻힌 곳·아랫면은 어둡게, 위쪽과 바깥 끝은 밝고 살짝 따뜻하게. */
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // pal [어두운, 중간, 밝은] 에서 t(0~1)로 고른다. 맨 밝은 끝은 햇빛을 받아 살짝 누렇게
+  const grad = (pal, t) => { t = cl(t, 0, 1); const c = t < 0.5 ? mix(pal[0], pal[1], t * 2) : mix(pal[1], pal[2], t * 2 - 1); return t > 0.76 ? mix(c, [c[0] * 1.14 + 0.012, c[1] * 1.06 + 0.006, c[2] * 0.84], (t - 0.76) * 2.4) : c; };
+  const mixPal = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  /* 덩이의 꼴을 정한다. m: { c 중심, r [rx,ry,rz], d 쪼갬 단계(0: 20면, 1: 80면), nl 혹 개수, jit 꼭짓점마다 들쭉날쭉한 정도, under 아래쪽 납작하게 }
+     m.rad(ux,uy,uz): 그 방향의 반지름(0~1), m.in(p): 점이 덩이 속에 넉넉히 묻혔는가 (가려진 면을 뺄 때 쓴다) */
+  function shape(m, rnd) {
+    const nl = m.nl === undefined ? (m.d ? 6 : 0) : m.nl, L = [], ph = rnd() * 6.28, un = m.under || 1, safe = m.d ? 0.8 : 0.58, base = 0.7; let mx = base;
+    for (let k = 0; k < nl; k++) { const y = 0.92 - 1.5 * (k + 0.5) / nl + (rnd() - 0.5) * 0.25, a = ph + k * 2.4 + (rnd() - 0.5) * 0.7, h = Math.sqrt(Math.max(0, 1 - y * y)), l = [Math.cos(a) * h, y, Math.sin(a) * h, 0.44 + rnd() * 0.14, 0.42 + rnd() * 0.16]; L.push(l); mx = Math.max(mx, l[3] + l[4]); }
+    m.jit = m.jit === undefined ? (nl ? 0.06 : 0.1) : m.jit; m.under = un;
+    m.rad = (ux, uy, uz) => { let r = base; for (const l of L) { const uc = (ux * l[0] + uy * l[1] + uz * l[2]) * l[3], dd = l[4] * l[4] - l[3] * l[3] + uc * uc; if (uc > 0 && dd > 0) r = Math.max(r, uc + Math.sqrt(dd)); } return r / mx; };
+    m.lo = base / mx;
+    m.in = p => { const x = (p[0] - m.c[0]) / m.r[0], y = (p[1] - m.c[1]) / (m.r[1] * (p[1] < m.c[1] ? un : 1)), z = (p[2] - m.c[2]) / m.r[2], l = Math.hypot(x, y, z); return l < 1e-6 || l < m.rad(x / l, y / l, z / l) * (1 - m.jit) / (1 + m.jit) * safe; };
+    return m;
+  }
+  // 덩이 하나를 넣는다. sh(p, n, ao) → [색, 법선] (ao: 0 골짜기 ~ 1 혹 끝), keep(p,q,r) false 면 그 면은 뺀다
+  function lump(b, m, rnd, sh, keep) {
+    const I = ico(m.d || 0), V = I.v, F = I.f, nv = V.length / 3, P = [], N = [], S = [], A = [], cy = Math.cos(m.yaw || 0), sy = Math.sin(m.yaw || 0), ct = Math.cos(m.tilt || 0), st = Math.sin(m.tilt || 0);
+    for (let i = 0; i < nv; i++) {
+      const vx = V[i * 3], vy0 = V[i * 3 + 1], vz0 = V[i * 3 + 2], vy = vy0 * ct - vz0 * st, vz = vy0 * st + vz0 * ct, ux = vx * cy + vz * sy, uy = vy, uz = vz * cy - vx * sy, r0 = m.rad(ux, uy, uz), dl = (rnd() - 0.5) * 2 * m.jit, r = r0 * (1 + dl) / (1 + m.jit);
+      P.push([m.c[0] + ux * m.r[0] * r, m.c[1] + (uy < 0 ? uy * m.under : uy) * m.r[1] * r, m.c[2] + uz * m.r[2] * r]); N.push([0, 0, 0]); A.push(m.lo < 0.99 ? cl((r0 - m.lo) / (1 - m.lo), 0, 1) * 0.8 + (0.5 + dl / (m.jit || 1) * 0.5) * 0.2 : 0.55 + dl / (m.jit || 1) * 0.12);
+    }
+    for (let i = 0; i < F.length; i += 3) { const a = F[i], bb = F[i + 1], c = F[i + 2], fn = cross(sub(P[bb], P[a]), sub(P[c], P[a])); for (const k of [a, bb, c]) { N[k][0] += fn[0]; N[k][1] += fn[1]; N[k][2] += fn[2]; } }
+    for (let i = 0; i < nv; i++) S.push(sh(P[i], nrm(N[i]), A[i]));
+    for (let i = 0; i < F.length; i += 3) {
+      const a = F[i], bb = F[i + 1], c = F[i + 2];
+      if (keep && !keep(P[a], P[bb], P[c])) continue;
+      b.tri(P[a], P[bb], P[c], S[a][0], S[bb][0], S[c][0], S[a][1], S[bb][1], S[c][1]);
+    }
+  }
+  /* 잎 덩이들을 한 수관으로 칠해 넣는다. M: 덩이들(+ pal, tint),
+     P: { c 수관 가운데(법선의 기준), pal, rnd, sph 법선을 수관 쪽으로 섞는 몫, dark 그늘의 세기(꽃은 약하게), floor 이 높이 아래 면은 뺀다 } */
+  function foliage(b, M, P) {
+    const rnd = P.rnd, C = P.c, sph = P.sph === undefined ? 0.72 : P.sph, dark = P.dark === undefined ? 1 : P.dark; let y0 = 9, y1 = -9;
+    for (const m of M) { if (!m.rad) shape(m, rnd); y0 = Math.min(y0, m.c[1] - m.r[1] * m.under); y1 = Math.max(y1, m.c[1] + m.r[1]); }
+    const em = (p, q, k) => sq((p[0] - q.c[0]) / (q.r[0] * k)) + sq((p[1] - q.c[1]) / (q.r[1] * k * (p[1] < q.c[1] ? q.under : 1))) + sq((p[2] - q.c[2]) / (q.r[2] * k));
+    M.forEach((m, i) => {
+      const pal = m.pal || P.pal, tint = m.tint || 0;
+      const ins = p => { for (let k = 0; k < M.length; k++) if (k !== i && M[k].in(p)) return true; return false; };
+      const sh = (p, nl, ao) => {
+        let oc = 0; for (let k = 0; k < M.length; k++) if (k !== i) { const e = em(p, M[k], 1.06); if (e < 1) oc += 1 - e; }      // 다른 덩이에 묻힌 정도
+        oc = Math.min(1, oc * 1.3);
+        const n = nrm(mix(nl, nrm(sub(p, C)), sph)), h = (p[1] - y0) / (y1 - y0 || 1), k = 1 - dark * (1 - (0.84 + 0.16 * ao) * (1 - 0.32 * oc) * (n[1] < 0 ? 1 + 0.15 * n[1] : 1));
+        return [mul(grad(pal, 0.52 + 0.13 * n[1] + 0.3 * (h - 0.5) + 0.34 * (ao - 0.5) - 0.3 * oc * dark + tint + (rnd() - 0.5) * 0.05), k), n];
+      };
+      lump(b, m, rnd, sh, (p, q, r) => !(ins(p) && ins(q) && ins(r)) && !(P.floor !== undefined && p[1] < P.floor && q[1] < P.floor && r[1] < P.floor));
     });
   }
-  const LEAF = {
-    tree: { trunk: '#6b4a2f', v: [['round', '#2a7440', '#3f9a52', '#6cbf6c'], ['wide', '#2b7a45', '#42a055', '#7cc873'], ['round', '#34803b', '#4f9f4c', '#84c060']] },
-    tree2: { trunk: '#6b4a2f', v: [['poplar', '#2c7a42', '#38904c', '#5cb265'], ['poplar', '#2a7446', '#35894a', '#56ad62'], ['poplar', '#327c3c', '#449748', '#6cb85e']] },
-    treeA: { trunk: '#5d4130', v: [['round', '#b5532a', '#d9772b', '#f0a13a'], ['wide', '#a13b28', '#cb552a', '#ec8638'], ['round', '#bd6a26', '#e08a2c', '#f6b848']] },
-    treeB: { trunk: '#5d4130', v: [['round', '#8a7a2a', '#c7a02e', '#e8c64a'], ['tall', '#9a8426', '#d6ae30', '#f2d65a'], ['wide', '#7f7f2e', '#b3a436', '#dcc850']] },
-    treeC: { trunk: '#4a3229', v: [['cloud', '#e389ae', '#f6adc8', '#ffd9e8'], ['round', '#dd7ba5', '#f3a3c2', '#fdd0e2'], ['cloud', '#e795b6', '#f8b9d0', '#ffe2ee']] },
-    treeC2: { trunk: '#4a3229', v: [['cloud', '#efbfd2', '#fbdde8', '#ffffff'], ['round', '#ecb4ca', '#f9d4e2', '#fff8fb'], ['wide', '#f2c9d9', '#fce4ed', '#ffffff']] },
-    treeF: { trunk: '#4f3a28', v: [['tall', '#1d5f36', '#2a7a45', '#3f9858'], ['round', '#1f6338', '#2d7e47', '#46a05c'], ['tall', '#1a5732', '#266f40', '#388c50']] },
-    treeN: { trunk: '#2b2622', v: [['round', '#12392a', '#17463a', '#1f5a4a'], ['wide', '#10352a', '#164236', '#1d5446'], ['tall', '#133b2e', '#184a3c', '#21604e']] }
+  /* 잎사귀: 덩이 겉에 비늘처럼 얹은 작은 세모들. 끝이 밖으로 들려 있어 윤곽이 매끈한 공처럼 보이지 않고, 겉보다 밝아서 잎이 겹친 것처럼 보인다.
+     큰 덩이(80면)에는 n 장, 작은 덩이(20면)에는 0.6 n 장. 양면에 같은 법선(수관 쪽으로 섞은 것)을 줘서 밝기가 겉면과 이어진다. */
+  function flecks(b, M, P, n) {
+    const rnd = P.rnd, C = P.c, sph = P.sph === undefined ? 0.72 : P.sph, dark = P.dark === undefined ? 1 : P.dark; let y0 = 9, y1 = -9;
+    for (const m of M) { y0 = Math.min(y0, m.c[1] - m.r[1] * m.under); y1 = Math.max(y1, m.c[1] + m.r[1]); }
+    for (const m of M) for (let k = 0, nk = Math.round(n * (m.d ? 1 : 0.6)); k < nk; k++) {
+      const o = nrm(sub(m.c, [C[0], C[1] + 0.05, C[2]])), d = nrm([o[0] * 0.7 + (rnd() - 0.5) * 2, o[1] * 0.4 + rnd() * 1.5 - 0.45, o[2] * 0.7 + (rnd() - 0.5) * 2]), rr = m.rad(d[0], d[1], d[2]) * (1 - m.jit) / (1 + m.jit);
+      const sp = [m.c[0] + d[0] * m.r[0] * rr, m.c[1] + d[1] * m.r[1] * (d[1] < 0 ? m.under : 1) * rr, m.c[2] + d[2] * m.r[2] * rr];
+      let busy = false; for (const q of M) if (q !== m && q.in(sp)) { busy = true; break; }      // 다른 덩이 속이면 건너뛴다
+      const t1 = nrm(cross(d, Math.abs(d[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0])), t2 = cross(t1, d), sa = (rnd() - 0.5) * 2.2, lift = 0.3 + rnd() * 0.6, ca = Math.cos(sa), sn = Math.sin(sa), len = (P.leaf || cl((m.r[0] + m.r[2]) * 0.2, 0.04, 0.085)) * (0.75 + rnd() * 0.6), w = len * (0.3 + rnd() * 0.12);
+      if (busy) continue;
+      const side = [t1[0] * ca + t2[0] * sn, t1[1] * ca + t2[1] * sn, t1[2] * ca + t2[2] * sn], dn = [t2[0] * ca - t1[0] * sn, t2[1] * ca - t1[1] * sn, t2[2] * ca - t1[2] * sn], cs = Math.cos(lift), sl = Math.sin(lift), tip = [-dn[0] * cs + d[0] * sl, -dn[1] * cs + d[1] * sl, -dn[2] * cs + d[2] * sl];
+      const A = [sp[0] - tip[0] * len * 0.3 - side[0] * w, sp[1] - tip[1] * len * 0.3 - side[1] * w, sp[2] - tip[2] * len * 0.3 - side[2] * w], B = [A[0] + side[0] * w * 2, A[1] + side[1] * w * 2, A[2] + side[2] * w * 2], T = [sp[0] + tip[0] * len, sp[1] + tip[1] * len, sp[2] + tip[2] * len];
+      const pal = m.pal || P.pal, nn = nrm(mix(d, nrm(sub(sp, C)), sph)), h = (sp[1] - y0) / (y1 - y0 || 1), tt = 0.56 + 0.13 * nn[1] + 0.3 * (h - 0.5) + (m.tint || 0) + (rnd() - 0.5) * 0.16, k0 = 1 - dark * 0.1;
+      b.leaf(A, B, T, mul(grad(pal, tt), k0), mul(grad(pal, tt), k0), grad(pal, tt + 0.2), nn);
+    }
+  }
+
+  /* --- 줄기·가지: tube 와 같되 고리·옆면마다 색(colf)과 굵기(rf)를 달리한다 (나무껍질 결, 뿌리목) --- */
+  function wood(b, pts, rad, sides, colf, rf) {
+    const n = pts.length, rings = [];
+    for (let i = 0; i < n; i++) {
+      const t = nrm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])), u = nrm(cross(Math.abs(t[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], t)), v = cross(t, u), R = [];
+      for (let k = 0; k < sides; k++) { const a = k / sides * 6.2832, cs = Math.cos(a), sn = Math.sin(a), nx = cs * u[0] + sn * v[0], ny = cs * u[1] + sn * v[1], nz = cs * u[2] + sn * v[2], r = rad[i] * (rf ? rf(i, k) : 1); R.push({ p: [pts[i][0] + nx * r, pts[i][1] + ny * r, pts[i][2] + nz * r], n: [nx, ny, nz], c: colf(i, k) }); }
+      rings.push(R);
+    }
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) {
+      const A = rings[i][k], B = rings[i][(k + 1) % sides], C = rings[i + 1][(k + 1) % sides], D = rings[i + 1][k];
+      b.tri(A.p, B.p, C.p, A.c, B.c, C.c, A.n, B.n, C.n); b.tri(A.p, C.p, D.p, A.c, C.c, D.c, A.n, C.n, D.n);
+    }
+  }
+  // 뿌리목: 맨 아래 고리는 하나 걸러 한 면씩 크게 벌려 뿌리가 뻗은 것처럼 보이게 한다
+  const flare = (i, k) => i === 0 ? 1.6 + (k % 2 ? 0.6 : -0.1) : i === 1 ? 1.18 + (k % 2 ? 0.18 : 0) : 1;
+
+  /* --- 넓은잎나무 --- */
+  // 수관 꼴: cy 가운데 높이, rx·ry 반지름, fl 덩이가 납작한 정도, fork 줄기가 갈라지는 높이, n 굵은 가지(큰 덩이) 수, up 위쪽 잔덩이, low 아래로 처진 잔덩이, top·ring 덩이 크기, tw 줄기 굵기, arch 가지가 휘는 정도
+  const CROWN = {
+    round: { cy: 0.68, rx: 0.34, ry: 0.31, fl: 0.5, fork: 0.3, n: 3, up: 2, low: 2, top: 0.66, ring: 0.6, tw: 1, under: 0.8, lean: 0.03, arch: 0.03 },
+    wide: { cy: 0.67, rx: 0.47, ry: 0.27, fl: 0.45, fork: 0.3, n: 4, up: 2, low: 2, top: 0.66, ring: 0.58, tw: 1.12, under: 0.75, lean: 0.03, arch: 0.02 },
+    tall: { cy: 0.63, rx: 0.28, ry: 0.36, fl: 0.5, fork: 0.2, n: 3, up: 2, low: 1, top: 0.56, ring: 0.56, tw: 0.95, under: 0.8, lean: 0.02, arch: 0.03 },
+    cloud: { cy: 0.72, rx: 0.52, ry: 0.22, fl: 0.5, fork: 0.26, n: 4, up: 3, low: 2, top: 0.6, ring: 0.56, tw: 1.15, under: 0.7, lean: 0.04, arch: -0.015 },
+    poplar: { cy: 0.57, rx: 0.155, ry: 0.42, fl: 0.5, fork: 0.2, n: 0, up: 0, low: 0, tw: 0.8, under: 0.85, lean: 0.008, arch: 0 }
   };
+  // v: 변형마다 [꼴, 어두운, 중간, 밝은, 꼴 고치기]. alt: 덩이마다 altP 확률로 섞어 쓰는 색(색이 조금씩 다른 잎 뭉치), dark: 그늘의 세기, sph: 법선을 수관 쪽으로 섞는 몫
+  const LEAF = {
+    tree: { trunk: '#6b4a2f', altP: 0.5, altMix: [0.3, 0.8], alt: [['#33782f', '#52a046', '#8ecb62'], ['#236c48', '#35905a', '#62ba7a']],
+      v: [['round', '#2a7440', '#3f9a52', '#6cbf6c'], ['wide', '#2b7a45', '#42a055', '#7cc873'], ['round', '#34803b', '#4f9f4c', '#84c060', { n: 4, fork: 0.24, cy: 0.66, ry: 0.33, ring: 0.54, lean: 0.07, up: 3 }]] },
+    tree2: { trunk: '#77705f', altP: 0.4, altMix: [0.3, 0.8], alt: [['#33782f', '#4f9a44', '#80c25e']],
+      v: [['poplar', '#2c7a42', '#38904c', '#5cb265'], ['poplar', '#2a7446', '#35894a', '#56ad62', { rx: 0.165, taper: 0.86 }], ['poplar', '#327c3c', '#449748', '#6cb85e', { rx: 0.165, taper: 1.15 }]] },
+    treeA: { trunk: '#5d4130', altP: 0.55, altMix: [0.5, 1], alt: [['#8f2a22', '#c23d26', '#e8683a'], ['#b8862a', '#dfae34', '#f7d463'], ['#a84a26', '#cf6a28', '#ee9638']],
+      v: [['round', '#b5532a', '#d9772b', '#f0a13a'], ['wide', '#a13b28', '#cb552a', '#ec8638'], ['round', '#bd6a26', '#e08a2c', '#f6b848', { n: 4, fork: 0.25, ring: 0.54, lean: 0.06, up: 3 }]] },
+    treeB: { trunk: '#5d4130', altP: 0.5, altMix: [0.45, 1], alt: [['#b5642a', '#d98a2e', '#f0b040'], ['#6a7a30', '#8f9c3a', '#b8c058'], ['#a88c22', '#dcb62e', '#f6dc5c']],
+      v: [['round', '#8a7a2a', '#c7a02e', '#e8c64a'], ['tall', '#9a8426', '#d6ae30', '#f2d65a'], ['wide', '#7f7f2e', '#b3a436', '#dcc850']] },
+    treeC: { trunk: '#55392f', dark: 0.3, sph: 0.82, altP: 0.5, altMix: [0.3, 0.8], alt: [['#ec9cbe', '#fbdde8', '#ffffff'], ['#d86a9a', '#ee93b8', '#fbc4da']],
+      v: [['cloud', '#e37fa9', '#f6adc8', '#ffd9e8'], ['round', '#dd74a1', '#f3a3c2', '#fdd0e2', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['cloud', '#e795b6', '#f8b9d0', '#ffe2ee', { n: 3, ring: 0.62, fork: 0.22, lean: 0.07 }]] },
+    treeC2: { trunk: '#55392f', dark: 0.3, sph: 0.82, altP: 0.4, altMix: [0.3, 0.7], alt: [['#e9a3bf', '#f7c2d6', '#ffe6f0']],
+      v: [['cloud', '#ecb0c8', '#fbdde8', '#ffffff'], ['round', '#e9a8c2', '#f9d4e2', '#fff8fb', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['wide', '#eeb6cc', '#fce4ed', '#ffffff', { fork: 0.25, arch: -0.01 }]] },
+    treeF: { trunk: '#4f3a28', altP: 0.5, altMix: [0.3, 0.8], alt: [['#255f2c', '#377c38', '#5a9c4a'], ['#195a3c', '#26754c', '#3c9662']],
+      v: [['tall', '#1d5f36', '#2a7a45', '#3f9858'], ['round', '#1f6338', '#2d7e47', '#46a05c', { fork: 0.33 }], ['tall', '#1a5732', '#266f40', '#388c50', { fork: 0.26, rx: 0.27, up: 3 }]] },
+    treeN: { trunk: '#2b2622', altP: 0.4, altMix: [0.3, 0.8], alt: [['#143c26', '#1a4c34', '#245e44']],
+      v: [['round', '#12392a', '#17463a', '#1f5a4a'], ['wide', '#10352a', '#164236', '#1d5446'], ['tall', '#133b2e', '#184a3c', '#21604e']] }
+  };
+  // 덩이들을 감싸는 타원체 하나 (멀리서 쓰는 모양)
+  function bound(L, o) {
+    const lo = [9, 9, 9], hi = [-9, -9, -9];
+    for (const m of L) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], m.c[k] - m.r[k] * (k === 1 ? m.under || 1 : 1)); hi[k] = Math.max(hi[k], m.c[k] + m.r[k]); }
+    const un = (o && o.under) || 0.75, ry = (hi[1] - lo[1]) / (1 + un);
+    return Object.assign({ c: [(lo[0] + hi[0]) / 2, hi[1] - ry, (lo[2] + hi[2]) / 2], r: [(hi[0] - lo[0]) / 2, ry, (hi[2] - lo[2]) / 2], d: 0, under: un, jit: 0.09 }, o);
+  }
   function broadleaf(kind, vr, lod, rnd) {
-    const S = LEAF[kind], V = S.v[vr % S.v.length], shape = V[0], pal = [hx(V[1]), hx(V[2]), hx(V[3])], tc = hx(S.trunk), b = new Buf();
-    const j = a => (rnd() - 0.5) * 2 * a, a0 = rnd() * 6.28;
-    let th, E = [], E1, br = [], tw = 1;      // 줄기 높이, 덩어리들, 멀리서 쓸 덩어리, 가지가 닿을 덩어리, 줄기 굵기
-    // 작은 덩어리는 20면체로도 면 크기가 큰 덩어리와 비슷해서 티가 안 난다 (alt: 하나 걸러 작게)
-    const ring = (n, dist, y, rx, ry, alt) => { for (let k = 0; k < n; k++) { const sm = alt && k % 2 === 1, f = sm ? 0.84 : 1, a = a0 + k * 6.2832 / n + j(0.3), d = dist * (1 + j(0.12)); br.push(E.length); E.push([Math.cos(a) * d, y + j(0.035), Math.sin(a) * d, rx * f * (1 + j(0.1)), ry * f * (1 + j(0.1)), rx * f * (1 + j(0.1)), sm ? 0 : 1]); } };
-    if (shape === 'poplar') { th = 0.17; E = [[j(0.01), 0.34, j(0.01), 0.15, 0.2, 0.15], [j(0.015), 0.57, j(0.015), 0.17, 0.22, 0.17], [j(0.015), 0.8, j(0.015), 0.12, 0.2, 0.12]]; E1 = [[0, 0.42, 0, 0.18, 0.28, 0.18], [0, 0.75, 0, 0.14, 0.25, 0.14]]; tw = 0.8; }
-    else if (shape === 'wide') { th = 0.33; E = [[j(0.03), 0.66, j(0.03), 0.27, 0.23, 0.27]]; ring(4, 0.26, 0.56, 0.21, 0.185, true); E1 = [[-0.13, 0.62, 0.02, 0.31, 0.24, 0.29], [0.17, 0.66, -0.03, 0.28, 0.22, 0.27]]; }
-    else if (shape === 'tall') { th = 0.25; E = [[j(0.02), 0.6, j(0.02), 0.23, 0.28, 0.23]]; ring(3, 0.15, 0.44, 0.19, 0.17); E.push([j(0.03), 0.84, j(0.03), 0.16, 0.16, 0.16, 0]); E1 = [[0, 0.56, 0, 0.28, 0.32, 0.28], [0.02, 0.82, 0, 0.19, 0.19, 0.19]]; }
-    else if (shape === 'cloud') { th = 0.24; tw = 1.15; E = [[j(0.03), 0.71, j(0.03), 0.26, 0.17, 0.26]]; ring(5, 0.28, 0.6, 0.21, 0.15, true); E1 = [[-0.15, 0.63, 0, 0.31, 0.2, 0.28], [0.16, 0.67, 0.02, 0.29, 0.2, 0.27]]; }
-    else { th = 0.35; E = [[j(0.03), 0.66, j(0.03), 0.27, 0.25, 0.27]]; ring(3, 0.2, 0.55, 0.2, 0.18); E.push([j(0.05), 0.85, j(0.05), 0.17, 0.15, 0.17, 0]); E1 = [[0, 0.64, 0, 0.34, 0.3, 0.34], [0.08, 0.82, 0.03, 0.21, 0.19, 0.21]]; }
-    th += j(0.02);
-    const top = [E[0][0] * 0.7, th + 0.16, E[0][2] * 0.7], dk = mul(tc, 0.72);
-    if (lod) tube(b, [[0, -0.05, 0], top], [0.046 * tw, 0.022 * tw], 4, [dk, tc]);
-    else {
-      tube(b, [[0, -0.05, 0], [0, 0.035, 0], [top[0] * 0.35, th * 0.55, top[2] * 0.35], top], [0.062 * tw, 0.044 * tw, 0.035 * tw, 0.02 * tw], 5, [dk, dk, tc, tc]);
-      const fork = [top[0] * 0.5, th * (shape === 'cloud' ? 0.82 : 0.78), top[2] * 0.5];
-      for (const k of br.slice(0, shape === 'cloud' ? 5 : 3)) { const e = E[k]; tube(b, [fork, [e[0] * 0.8, e[1] - e[4] * 0.25, e[2] * 0.8]], [0.024 * tw, 0.011 * tw], 3, [tc, mul(tc, 0.85)]); }
+    const S = LEAF[kind], V = S.v[vr % S.v.length], shp = V[0], G = Object.assign({}, CROWN[shp], V[4]), pal = [hx(V[1]), hx(V[2]), hx(V[3])], alt = (S.alt || []).map(a => a.map(hx)), tc = hx(S.trunk), b = new Buf();
+    const j = a => (rnd() - 0.5) * 2 * a, a0 = rnd() * 6.28, tw = G.tw, rx = G.rx, ry = G.ry, rv = rx * (1 - G.fl) + ry * G.fl, C = [j(G.lean), G.cy, j(G.lean)], M = [];
+    const pick = () => alt.length && rnd() < S.altP ? mixPal(pal, alt[Math.floor(rnd() * alt.length)], S.altMix[0] + rnd() * (S.altMix[1] - S.altMix[0])) : pal;      // 덩이마다 색을 조금씩 다르게
+    // 덩이 하나: 수관 타원체 안의 자리(g, -1~1)와 크기(rg), 쪼갬 단계 d. limb 1: 굵은 가지가 받친다, 2: 잔가지
+    const put = (gx, gy, gz, rg, d, limb, o) => { const m = Object.assign({ c: [C[0] + gx * rx, C[1] + gy * ry, C[2] + gz * rx], r: [rg * rx * (1 + j(0.08)), rg * rv * (1 + j(0.08)), rg * rx * (1 + j(0.08))], d, under: G.under, tint: j(0.07), pal: pick(), limb, yaw: rnd() * 6.28, tilt: j(0.4) }, o); M.push(m); return m; };
+    let top, far;      // 맨 위 덩이, 멀리서 쓸 덩이들
+    if (shp === 'poplar') {       // 길쭉한 기둥: 위아래로 긴 덩이 셋을 겹쳐 쌓고(혹이 세로 골이 된다) 옆으로 삐져나온 잔덩이를 붙인다
+      const tp = G.taper || 1, col = [[-0.5, tp, 0.5, 8], [0.02, 1, 0.5, 7], [0.5, 0.8 / tp, 0.5, 6]].map(e => put(j(0.1), e[0] + j(0.04), j(0.1), 1, 1, 0, { r: [rx * e[1] * (1 + j(0.05)), ry * e[2], rx * e[1] * (1 + j(0.05))], nl: e[3], under: 1 }));
+      col[0].under = G.under; top = col[2];
+      for (let k = 0; k < 4; k++) { const a = a0 + k * 2.4 + j(0.4), f = k / 3, w = (k < 2 ? tp : 1 / tp) * (0.95 - 0.35 * f); put(Math.cos(a) * 0.6 * w, -0.7 + 1.2 * f + j(0.06), Math.sin(a) * 0.6 * w, 1, 0, 0, { r: [rx * 0.5 * w, ry * 0.2, rx * 0.5 * w] }); }
+      far = [bound(col.slice(0, 2)), bound([top], { under: 1 })];
+    } else if (shp === 'tall') {  // 가운데 줄기를 따라 두 덩이 + 아래쪽 고리
+      const body = put(j(0.1), -0.15, j(0.1), 0.72, 1, 0); top = put(j(0.14), 0.52, j(0.14), G.top, 1, 0);
+      const ring = []; for (let k = 0; k < G.n; k++) { const a = a0 + k * 6.2832 / G.n + j(0.3); ring.push(put(Math.cos(a) * 0.5, -0.55 + j(0.1), Math.sin(a) * 0.5, G.ring * (1 + j(0.1)), k ? 0 : 1, 1)); }
+      for (let k = 0; k < G.up; k++) { const a = a0 + (k + 0.5) * 6.2832 / G.up + j(0.3); put(Math.cos(a) * 0.62, 0.1 + j(0.16), Math.sin(a) * 0.62, 0.4, 0, 0); }
+      for (let k = 0; k < G.low; k++) { const a = a0 + 1 + k * 2.6 + j(0.8); put(Math.cos(a) * 0.72, -0.84, Math.sin(a) * 0.72, 0.3, 0, 2); }
+      far = [bound(ring), bound([body, top], { under: 1 })];
+    } else {                        // 둥근·넓은·구름 꼴: 맨 위 덩이 + 굵은 가지마다 덩이. 하나는 따로 떨어뜨려 틈을 만든다
+      const n = G.n, gap = Math.floor(rnd() * n), ring = []; let sep = null;
+      top = put(j(0.12), 0.38, j(0.12), G.top, 1, 0);
+      for (let k = 0; k < n; k++) {
+        const out = k === gap, a = a0 + k * 6.2832 / n + j(0.26), rad = out ? 0.78 : 0.5 * (1 + j(0.1)), m = put(Math.cos(a) * rad, (out ? -0.55 : k % 2 ? -0.2 : -0.42) + j(0.08), Math.sin(a) * rad, out ? 0.38 : G.ring * (1 + j(0.12)), out ? 0 : 1, 1);
+        if (out) sep = m; else ring.push(m);
+      }
+      const ups = []; for (let k = 0; k < G.up; k++) { const a = a0 + (gap + 0.5 + k * (n > 3 ? 2 : 1)) * 6.2832 / n + j(0.3); ups.push(put(Math.cos(a) * 0.46, 0.14 + j(0.1), Math.sin(a) * 0.46, 0.42, 0, 0)); }
+      for (let k = 0; k < G.low; k++) { const a = a0 + (gap + 1.5 + k * 2) * 6.2832 / n + j(0.2); put(Math.cos(a) * 0.8, -0.72 + j(0.08), Math.sin(a) * 0.8, 0.3, 0, 2); }
+      far = [bound(ring), bound([top].concat(ups), { under: 0.9 }), bound([sep], { under: G.under })];
     }
-    canopy(b, lod ? E1 : E, pal, rnd, lod, shape === 'cloud' ? { under: 0.6 } : null);
+    const P = { c: [C[0], C[1] - ry * 0.3, C[2]], pal, rnd, dark: S.dark, sph: S.sph }, bk = mix(tc, hx('#8a7f72'), 0.16), F = [C[0] * 0.6, G.fork, C[2] * 0.6], end = [top.c[0], top.c[1] - top.r[1] * top.under * 0.45, top.c[2]];
+    if (lod) {
+      tube(b, [[0, -0.05, 0], [F[0], Math.max(G.fork, far[0].c[1] - far[0].r[1] * 0.4), F[2]]], [0.042 * tw, 0.026 * tw], 3, [mul(bk, 0.66), mul(bk, 0.9)]);
+      far.forEach(m => { m.pal = pal; m.r[0] *= 1.05; m.r[2] *= 1.05; }); foliage(b, far, P);
+      return b;
+    }
+    // 줄기: 뿌리목 → 갈라지는 곳 → 맨 위 덩이 속까지. 껍질은 옆면마다 밝기가 달라 세로 결이 보인다
+    const st = [], ringK = [0.62, 0.86, 1.05, 1.1, 0.9, 0.55]; for (let k = 0; k < 5; k++) st.push(1 + j(0.14));
+    wood(b, [[0, -0.05, 0], [0, 0.02, 0], [0, 0.09, 0], [F[0] * 0.5, Math.max(0.13, G.fork * 0.62), F[2] * 0.5], F, end], [0.04, 0.04, 0.037, 0.033, 0.03, 0.01].map(r => r * tw), 5, (i, k) => mul(bk, ringK[i] * st[k]), flare);
+    const limbs = M.filter(m => m.limb); let li = 0;
+    for (const m of limbs) {
+      const f = 0.8 + 0.2 * (li++ / Math.max(1, limbs.length - 1)), s = [F[0] * f, G.fork * f, F[2] * f], e = [m.c[0] - (m.c[0] - C[0]) * 0.2, m.c[1] - m.r[1] * m.under * 0.3, m.c[2] - (m.c[2] - C[2]) * 0.2];
+      if (m.limb === 1) wood(b, [s, [s[0] + (e[0] - s[0]) * 0.55 + j(0.015), s[1] + (e[1] - s[1]) * 0.5 + G.arch, s[2] + (e[2] - s[2]) * 0.55 + j(0.015)], e], [0.022 * tw, 0.016 * tw, 0.008 * tw], 3, (i, k) => mul(bk, [0.85, 0.78, 0.5][i] * st[k]));
+      else wood(b, [[s[0] + (e[0] - s[0]) * 0.3, s[1] + (e[1] - s[1]) * 0.25, s[2] + (e[2] - s[2]) * 0.3], e], [0.012 * tw, 0.005 * tw], 3, (i, k) => mul(bk, (i ? 0.55 : 0.78) * st[k]));
+    }
+    foliage(b, M, P); flecks(b, M, P, G.flecks === undefined ? 8 : G.flecks);
     return b;
   }
 
-  /* --- 바늘잎나무: 겹겹이 쌓은 깔때기. 치마 끝을 들쭉날쭉하게 --- */
+  /* --- 바늘잎나무: 층층이 처진 가지. 가지 하나는 등줄기가 높고 양옆이 늘어진 연 꼴이고, 층 사이로 어두운 속이 보인다 --- */
   function pine(vr, lod, rnd, snow) {
-    const b = new Buf(), P = [[0.23, 5, 0.13], [0.18, 5, 0.16], [0.27, 4, 0.11]][vr % 3], R = P[0], nt = lod ? 3 : P[1], y0 = P[2], M = lod ? 6 : 10, j = a => (rnd() - 0.5) * 2 * a;
-    const dk = hx('#1f4c36'), c1 = hx('#2b6647'), c2 = hx('#33754e'), lt = hx('#4c9868'), sn = hx('#f2f7fb'), sn2 = hx('#d3e1ee'), tk = hx('#5a3f2a');
-    tube(b, [[0, -0.05, 0], [0, y0 + 0.12, 0]], [0.036, 0.024], lod ? 3 : 6, [mul(tk, 0.75), tk]);
-    const hT = (1 - y0) / nt;
+    const b = new Buf(), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
+    const dk = hx('#173d2b'), c1 = hx('#2b6647'), c2 = hx('#33754e'), lt = hx('#5aa56c'), sn = hx('#f2f7fb'), sn2 = hx('#cfdeec'), tk = hx('#7a5a40'), yT = 0.9, gap = (yT - y0 - 0.05) / (nt - 1);
+    const tierY = f => y0 + 0.05 + (yT - y0 - 0.05) * Math.pow(f, 0.94), tierR = f => R * (1 - 0.84 * Math.pow(f, 1.05));
+    if (lod) {      // 멀리서: 층마다 들쭉날쭉한 깔때기 하나
+      const n1 = 5, m = 6;
+      tube(b, [[0, -0.05, 0], [0, y0 + 0.1, 0]], [0.034, 0.024], 3, [mul(tk, 0.6), mul(tk, 0.85)]);
+      for (let i = 0; i < n1; i++) {
+        const f = i / (n1 - 1), y = tierY(f), r = tierR(f) * (i === n1 - 1 ? 1.5 : 1), rot = rnd() * 6.28, ap = [0, i === n1 - 1 ? 1 : y + (yT - y0) / (n1 - 1) * 1.5, 0], tc = mix(c1, c2, rnd()), ring = [];
+        for (let k = 0; k < m; k++) { const a = rot + k / m * 6.2832, tip = k % 2 === 0, rr = r * (tip ? 1 : 0.7) * (1 + j(0.1)); ring.push([Math.cos(a) * rr, y - Math.max(r * P[3], gap * 0.6) * (tip ? 0.95 : 0.5), -Math.sin(a) * rr]); }
+        for (let k = 0; k < m; k++) { const A = ring[k], B = ring[(k + 1) % m], na = nrm([A[0], r * 0.9, A[2]]), nb = nrm([B[0], r * 0.9, B[2]]); const gr = mix(dk, tc, 0.6), ca = snow ? (k % 2 ? gr : sn) : mix(tc, lt, 0.45), cb = snow ? (k % 2 ? sn : gr) : ca; b.tri(A, B, ap, ca, cb, snow ? mix(sn2, tc, 0.35) : mix(dk, tc, 0.7), na, nb, [0, 1, 0]); }      // 눈은 가지 끝에, 가지 사이 골은 어둡게
+      }
+      return b;
+    }
+    const st = [1.1, 0.9, 1.04, 0.9, 1];
+    wood(b, [[0, -0.05, 0], [0, 0.02, 0], [0, y0 + 0.02, 0], [0, 0.5, 0]], [0.036, 0.032, 0.027, 0.014], 5, (i, k) => mul(tk, [0.6, 0.85, 1, 0.6][i] * st[k]), (i, k) => i === 0 ? 1.5 + (k % 2 ? 0.3 : 0) : 1);
+    { const m = 6, ap = [0, 0.97, 0], yb = y0 + 0.06, rb = R * 0.36, cc = mix(dk, c1, 0.75);       // 속: 가지 사이로 건너편 하늘이 비치지 않게 막는 어두운 원뿔
+      for (let k = 0; k < m; k++) { const a = k / m * 6.2832, a1 = (k + 1) / m * 6.2832, A = [Math.cos(a) * rb, yb, -Math.sin(a) * rb], B = [Math.cos(a1) * rb, yb, -Math.sin(a1) * rb]; b.tri(A, B, ap, mul(cc, 0.8), mul(cc, 0.8), cc, nrm([A[0], rb * 0.4, A[2]]), nrm([B[0], rb * 0.4, B[2]]), [0, 1, 0]); } }
     for (let i = 0; i < nt; i++) {
-      const f = i / nt, yb = y0 + hT * i, ya = i === nt - 1 ? 1 : yb + hT * 1.75, r = R * (1 - 0.76 * f) * (1 + j(0.05)), ox = j(0.012), oz = j(0.012), rot = rnd() * 6.28, ap = [ox, ya, oz], base = [], mid = [], tc = mix(c1, c2, rnd());
-      for (let k = 0; k < M; k++) {
-        const a = rot + k / M * 6.2832, tip = k % 2 === 0, rr = r * (tip ? 1 : 0.74) * (1 + j(0.09)), y = yb + (tip ? -0.014 : 0.016) + j(0.008);
-        base.push([ox + Math.cos(a) * rr, y, oz - Math.sin(a) * rr]); mid.push([ox + Math.cos(a) * rr * 0.47, y + (ya - y) * 0.46, oz - Math.sin(a) * rr * 0.47]);
-      }
-      for (let k = 0; k < M; k++) {
-        const k1 = (k + 1) % M, sh = 1 + j(0.1);
-        if (lod) { b.tri(base[k], base[k1], ap, mul(mix(tc, lt, 0.4), sh), null, snow ? sn : mul(dk, 1.3)); continue; }
-        b.tri(mid[k], mid[k1], ap, snow ? mul(sn, 0.96 + j(0.04)) : mul(mix(dk, tc, 0.55), sh));
-        b.tri(base[k], base[k1], mid[k], mul(mix(tc, lt, 0.35 + rnd() * 0.5), sh));
-        b.tri(base[k1], mid[k1], mid[k], snow ? mul(sn2, 0.97 + j(0.03)) : mul(tc, sh));
-        b.tri([ox, yb + 0.035, oz], base[k1], base[k], dk);
+      const f = i / (nt - 1), y = tierY(f), Ri = tierR(f) * (1 + j(0.06)), m = Math.round(P[4] - (P[4] - 5) * f), rot = rnd() * 6.28, tc = mix(c1, c2, rnd()), ao = 0.8 + 0.2 * f;      // 아래층일수록 위층 그늘에 든다
+      for (let k = 0; k < m; k++) {
+        const a = rot + (k + j(0.22)) / m * 6.2832, len = Ri * (0.82 + rnd() * 0.3), dr = Math.max(len * P[3], gap * 0.75) * (0.75 + rnd() * 0.5), dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx, wm = Math.min(len * 2.7 / m, len * 0.5), sh = ao * (0.9 + rnd() * 0.2), yy = y + j(0.012);
+        const p0 = [dx * 0.01, yy + 0.022, dz * 0.01], pm = [dx * len * 0.5, yy - dr * 0.16, dz * len * 0.5], pt = [dx * len, yy - dr, dz * len], hang = pm[1] - wm * 0.62 - dr * 0.1;
+        const lm = [pm[0] - sx * wm, hang, pm[2] - sz * wm], rm = [pm[0] + sx * wm, hang, pm[2] + sz * wm];
+        const nR = nrm([dx * 0.45, 0.9, dz * 0.45]), nT = nrm([dx * 0.85, 0.5, dz * 0.85]), nL = nrm([dx * 0.4 - sx * 0.75, 0.5, dz * 0.4 - sz * 0.75]), nRt = nrm([dx * 0.4 + sx * 0.75, 0.5, dz * 0.4 + sz * 0.75]), nD = nrm([dx * 0.8, -0.45, dz * 0.8]);
+        const heavy = snow && rnd() < 0.85, c0 = heavy ? mul(sn2, 0.9) : mul(mix(dk, tc, 0.45), sh), cm = heavy ? mul(sn, 0.97 + j(0.03)) : snow ? mix(mul(tc, sh), sn, 0.55) : mul(mix(tc, lt, 0.4), sh), ct = heavy ? mix(mul(lt, sh), sn, 0.6) : mul(mix(tc, lt, 0.85), sh);
+        const ce = heavy ? mix(mul(tc, sh), sn2, 0.3) : mul(tc, sh * 0.9), cu0 = mul(mix(dk, tc, 0.5), 0.9 * ao), cu1 = mul(mix(dk, tc, 0.75), ao);
+        b.tri(p0, pm, lm, c0, cm, ce, nR, nR, nL); b.tri(pm, pt, lm, cm, ct, ce, nR, nT, nL);       // 왼쪽 지붕
+        b.tri(p0, rm, pm, c0, ce, cm, nR, nRt, nR); b.tri(pm, rm, pt, cm, ce, ct, nR, nRt, nT);    // 오른쪽 지붕
+        b.tri(p0, lm, rm, cu0, cu1, cu1, nD); b.tri(lm, pt, rm, cu1, cu1, cu1, nD);                // 아랫면
       }
     }
+    { const m = 5, ap = [j(0.008), 1, j(0.008)], yb = yT - 0.04, rb = R * 0.2;      // 꼭대기 순
+      for (let k = 0; k < m; k++) { const a = k / m * 6.2832, a1 = (k + 1) / m * 6.2832, A = [Math.cos(a) * rb, yb, -Math.sin(a) * rb], B = [Math.cos(a1) * rb, yb, -Math.sin(a1) * rb]; b.tri(A, B, ap, snow ? sn2 : mix(c1, lt, 0.4), snow ? sn2 : mix(c1, lt, 0.4), snow ? sn : lt, nrm([A[0], rb * 0.5, A[2]]), nrm([B[0], rb * 0.5, B[2]]), [0, 1, 0]); } }
     return b;
   }
 
-  /* --- 야자수: 휜 줄기 + 늘어진 잎 --- */
+  /* --- 야자수: 휜 줄기(마디마다 색 띠) + 깃꼴 잎. 잎은 잎줄기 양쪽으로 작은 잎이 톱니처럼 달린다 --- */
   function palm(vr, lod, rnd) {
-    const b = new Buf(), j = a => (rnd() - 0.5) * 2 * a, t0 = hx('#8a6a48'), t1 = hx('#6f5438'), g0 = hx('#256a36'), g1 = hx('#3f9a4d'), g2 = hx('#6cb85a');
-    const bend = [0.07, -0.09, 0.03][vr % 3] + j(0.02), cy = 0.72, pts = [], rad = [], cols = [], ns = lod ? 2 : 6;
-    for (let i = 0; i <= ns; i++) { const s = i / ns; pts.push([bend * 4 * s * (1 - s) + bend * 0.5 * s, -0.05 + (cy + 0.05) * s, 0.02 * Math.sin(s * 3)]); rad.push(0.036 - 0.014 * s + (i === 0 ? 0.008 : 0)); cols.push(i % 2 ? t0 : t1); }
-    tube(b, pts, rad, lod ? 3 : 6, cols);
-    const cr = pts[ns], nf = lod ? 6 : 9, a0 = rnd() * 6.28;
-    for (let k = 0; k < nf; k++) {
-      const a = a0 + k * 6.2832 / nf + j(0.2), up = k % 2 === 0, L = (up ? 0.3 : 0.36) * (1 + j(0.1)), rise = up ? 0.2 : 0.09, droop = up ? 0.24 : 0.3, wm = 0.05, dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx, seg = lod ? 2 : 4;
-      const C = [], W = [];
-      for (let i = 0; i <= seg; i++) { const s = i / seg; C.push([cr[0] + dx * L * s, cr[1] + rise * s - droop * s * s, cr[2] + dz * L * s]); W.push(i === seg ? 0 : wm * Math.pow(Math.sin(3.1416 * (0.12 + 0.88 * s)), 0.8)); }
-      for (let i = 0; i < seg; i++) {
-        const c0 = mix(g1, g2, 0.2 + 0.6 * i / seg + j(0.15)), c1 = mix(g0, g1, 0.3 + j(0.2)), w0 = W[i], w1 = W[i + 1], A = C[i], B = C[i + 1];
-        const l0 = [A[0] - sx * w0, A[1] - w0 * 0.45, A[2] - sz * w0], r0 = [A[0] + sx * w0, A[1] - w0 * 0.45, A[2] + sz * w0], l1 = [B[0] - sx * w1, B[1] - w1 * 0.45, B[2] - sz * w1], r1 = [B[0] + sx * w1, B[1] - w1 * 0.45, B[2] + sz * w1];
-        if (lod) { b.tri2(l0, r0, r1, c1, c1, c0); if (w1 > 0) b.tri2(l0, r1, l1, c1, c0, c0); continue; }
-        // 지붕 꼴 단면: 등줄기가 밝고 가장자리가 어둡다. 밑면은 어둡게 한 장.
-        b.tri(A, B, l1, c0, c0, c1); b.tri(A, l1, l0, c0, c1, c1); b.tri(A, r0, r1, c0, c1, c1); b.tri(A, r1, B, c0, c1, c0);
-        b.tri(l0, l1, r1, g0); b.tri(l0, r1, r0, g0);
+    const b = new Buf(), j = a => (rnd() - 0.5) * 2 * a, t0 = hx('#9a7c5a'), t1 = hx('#7d6247'), g0 = hx('#1f5c30'), g1 = hx('#3b9248'), g2 = hx('#7cc25e'), dry = hx('#a08c52');
+    const bend = [0.07, -0.09, 0.03][vr % 3] + j(0.02), cy = [0.8, 0.78, 0.82][vr % 3], pts = [], rad = [], seg = [], ns = lod ? 2 : 9;
+    for (let i = 0; i <= ns; i++) { const s = i / ns; pts.push([bend * 4 * s * (1 - s) + bend * 0.5 * s, -0.05 + (cy + 0.05) * s, 0.02 * Math.sin(s * 3)]); rad.push((0.034 - 0.013 * s + (i === 0 ? 0.012 : i === 1 && !lod ? 0.004 : 0)) * (lod || i % 2 ? 1 : 1.08)); if (i < ns) seg.push(mul(lod ? mix(t0, t1, 0.5) : i % 2 ? t0 : t1, (lod ? 0.6 : 0.8) + 0.25 * s + j(0.05))); }
+    tube(b, pts, rad, lod ? 3 : 6, seg, { seg });
+    const cr = pts[ns], nf = lod ? 8 : [11, 11, 12][vr % 3], a0 = rnd() * 6.28;
+    for (let k = 0; k < nf + (lod ? 0 : 3); k++) {
+      const dead = k >= nf, cat = dead ? 3 : k % 3, a = a0 + k * 2.39996 + j(0.25), L = [0.37, 0.47, 0.44, 0.25][cat] * (1 + j(0.1)), A = [0.52, 0.3, 0.1, -0.15][cat] + j(0.05), B = [0.34, 0.4, 0.4, 0.3][cat] * (1 + j(0.12)), W = (dead ? 0.05 : 0.088) * (1 + j(0.1));
+      const dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx, nn = lod ? 2 : dead ? 5 : 10, sh = 0.78 + rnd() * 0.22;
+      const at = s => [cr[0] + dx * L * s, cr[1] + 0.012 + A * s - B * s * s, cr[2] + dz * L * s];
+      for (let i = 0; i < nn; i++) {
+        const s0 = i / nn, s1 = (i + 1) / nn, P0 = at(s0), P1 = at(s1), wl = W * Math.pow(Math.sin(3.1416 * (0.08 + 0.88 * s1)), 0.6) * (lod ? 1.25 : 1), Tm = at(Math.min(1.04, s1 + 0.5 / nn));
+        const ca = mul(dead ? dry : mix(g1, g2, 0.25 + 0.55 * s0), sh), cb = mul(dead ? dry : mix(g1, g2, 0.25 + 0.55 * s1), sh), ct = mul(dead ? mul(dry, 0.7) : mix(g0, g1, 0.35 + 0.3 * s1), sh);
+        for (const sd of [-1, 1]) { const T = [Tm[0] + sx * sd * wl, Tm[1] - wl * 0.62, Tm[2] + sz * sd * wl]; b.leaf(P0, P1, T, ca, cb, ct, nrm([sx * sd * 0.45 + dx * 0.25, 0.85, sz * sd * 0.45 + dz * 0.25])); }
       }
     }
-    if (!lod) for (let k = 0; k < 2; k++) blob(b, { c: [cr[0] + j(0.03), cr[1] - 0.025, cr[2] + j(0.03)], r: [0.026, 0.028, 0.026], d: 0, rnd, col: () => hx('#5a4028') });
+    if (!lod) for (let k = 0; k < 2; k++) blob(b, { c: [cr[0] + j(0.035), cr[1] - 0.03, cr[2] + j(0.035)], r: [0.028, 0.03, 0.028], d: 0, rnd, col: n => mul(hx('#5a4028'), 0.8 + 0.3 * n[1]) });
     return b;
   }
 
-  /* --- 덤불·바위·갈대 --- */
+  /* --- 덤불 --- */
+  const BUSH = [      // 변형마다 덩이들 [x, y, z, rx, ry, rz, 쪼갬]
+    [[0.05, 0.4, 0, 0.6, 0.58, 0.5, 1], [-0.46, 0.3, 0.06, 0.48, 0.42, 0.42, 1], [0.56, 0.26, -0.06, 0.38, 0.36, 0.36, 0], [0.1, 0.24, 0.32, 0.3, 0.3, 0.22, 0]],
+    [[-0.2, 0.4, 0, 0.56, 0.58, 0.48, 1], [0.36, 0.32, 0.08, 0.52, 0.46, 0.42, 1], [0.02, 0.24, -0.34, 0.36, 0.33, 0.28, 0], [-0.62, 0.2, 0.12, 0.3, 0.27, 0.28, 0]],
+    [[0.3, 0.36, 0.02, 0.56, 0.5, 0.46, 1], [-0.34, 0.4, -0.04, 0.56, 0.58, 0.46, 1], [0.05, 0.22, 0.32, 0.34, 0.3, 0.22, 0], [-0.1, 0.25, -0.32, 0.36, 0.33, 0.24, 0]]
+  ];
   function bush(kind, vr, lod, rnd) {
-    const b = new Buf(), dry = kind === 'bushA', pal = (dry ? ['#6c6a2c', '#9a8a35', '#c8b34c'] : ['#2c7540', '#3c8c4a', '#5cb062']).map(hx), j = a => (rnd() - 0.5) * 2 * a;
-    const E = lod ? [[0, 0.4, 0, 0.82, 0.58, 0.6]] : vr % 2 === 0 ? [[j(0.05), 0.5, 0, 0.5, 0.5, 0.46], [-0.52, 0.36, 0.08 + j(0.05), 0.4, 0.37, 0.38], [0.5, 0.34, -0.08 + j(0.05), 0.4, 0.35, 0.36]] : [[-0.2, 0.48, j(0.05), 0.52, 0.5, 0.46], [0.4, 0.4, 0.1, 0.46, 0.41, 0.4], [0.05, 0.3, -0.35, 0.36, 0.32, 0.3]];
-    canopy(b, E, pal, rnd, lod, dry ? { amp: 0.22, jit: 0.6, flat: 0.65, under: 0.7 } : { under: 0.7 });
+    const b = new Buf(), dry = kind === 'bushA', pal = (dry ? ['#6c6a2c', '#9a8a35', '#c8b34c'] : ['#2c7540', '#3c8c4a', '#5cb062']).map(hx), alt = (dry ? ['#7a6428', '#a8822e', '#d0a440'] : ['#33782f', '#4f9a44', '#7fbf5c']).map(hx), j = a => (rnd() - 0.5) * 2 * a;
+    const M = BUSH[vr % 3].map(e => ({ c: [e[0] * 0.84 + j(0.03), e[1], e[2] * 0.8 + j(0.03)], r: [e[3] * 0.86 * (1 + j(0.08)), e[4] * (1 + j(0.06)), e[5] * 0.84 * (1 + j(0.08))], d: e[6], nl: e[6] ? 7 : 0, under: 0.9, jit: dry ? 0.1 : undefined, tint: j(0.08), pal: rnd() < 0.5 ? mixPal(pal, alt, 0.3 + rnd() * 0.6) : pal, yaw: rnd() * 6.28 }));
+    const P = { c: [0, 0.05, 0], pal, rnd, sph: 0.6, floor: -0.03, leaf: 0.15 };
+    if (lod) { const m = bound(M, { under: 0.9, pal }); m.r[0] *= 0.9; m.r[2] *= 0.9; foliage(b, [m], P); return b; }
+    if (dry) for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, d = 0.35 + rnd() * 0.5, h = 0.75 + rnd() * 0.2, tc = hx('#6b5a3a'); wood(b, [[Math.cos(a) * d * 0.3, 0.1, Math.sin(a) * d * 0.3 * 0.6], [Math.cos(a) * d, h, Math.sin(a) * d * 0.6]], [0.022, 0.006], 3, i => mul(tc, i ? 1.1 : 0.7)); }      // 마른 덤불: 삐죽 나온 빈 가지
+    foliage(b, M, P); flecks(b, M, P, dry ? 6 : 9);
     return b;
+  }
+
+  /* --- 바위: 상자를 평면으로 여러 번 잘라 낸 볼록 다면체(쪼개진 면과 모따기). 면은 각지게 두고, 밑동은 어둡게, 윗면에는 이끼·눈, 층리는 면을 띠로 나눠 칠한다 --- */
+  // F: [{ p: 꼭짓점들(바깥에서 볼 때 반시계), n: 법선, s: 층 번호 }]. n·p <= d 쪽만 남긴다. cap 이면 잘린 자리를 새 면으로 막는다
+  function clip(F, n, d, cap) {
+    const out = [], cut = [];
+    for (const f of F) {
+      const q = [], P = f.p;
+      for (let i = 0; i < P.length; i++) { const a = P[i], bb = P[(i + 1) % P.length], da = dot(n, a) - d, db = dot(n, bb) - d; if (da <= 0) q.push(a); if (da * db < 0) { const m = mix(a, bb, da / (da - db)); q.push(m); cut.push(m); } }
+      if (q.length >= 3) out.push({ p: q, n: f.n, s: f.s });
+    }
+    if (cap && cut.length >= 3) {
+      const c = [0, 0, 0]; for (const p of cut) { c[0] += p[0] / cut.length; c[1] += p[1] / cut.length; c[2] += p[2] / cut.length; }
+      const u = nrm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), v = cross(n, u), ang = p => Math.atan2(dot(sub(p, c), v), dot(sub(p, c), u)), srt = cut.map(p => [ang(p), p]).sort((x, y) => x[0] - y[0]), q = [];
+      for (const e of srt) { const l = q[q.length - 1]; if (!l || Math.hypot(e[1][0] - l[0], e[1][1] - l[1], e[1][2] - l[2]) > 1e-5) q.push(e[1]); }
+      if (q.length > 3 && Math.hypot(q[0][0] - q[q.length - 1][0], q[0][1] - q[q.length - 1][1], q[0][2] - q[q.length - 1][2]) < 1e-5) q.pop();
+      if (q.length >= 3) out.push({ p: q, n, s: 0 });
+    }
+    return out;
   }
   function rock(kind, vr, lod, rnd) {
-    const b = new Buf(), dark = kind === 'rockB', pal = (dark ? ['#25282d', '#3a3e45', '#646973'] : ['#5f666f', '#7d8590', '#a6aeb8']).map(hx), snow = hx('#f4f8fc'), snowy = kind === 'rockS';
-    const one = (x, z, sx, sy, sz, d) => blob(b, { c: [x, sy * 0.36, z], r: [sx, sy * 0.64, sz], d, rnd, amp: dark ? 0.34 : 0.27, jit: dark ? 0.85 : 0.7, under: 0.5, flat: 1, fj: 0.07,
-      fcol: (fn, cen) => snowy && fn[1] > 0.42 && cen[1] > sy * 0.38 ? mul(snow, 0.94 + rnd() * 0.06) : fn[1] > 0.35 ? mix(pal[1], pal[2], cl((fn[1] - 0.35) * 1.6, 0, 1)) : mix(pal[0], pal[1], cl(fn[1] + 0.75, 0, 1)) });
-    const d = lod ? 0 : 1, v = vr % 3;
-    if (v === 0) one(0, 0, 0.78, 1, 0.66, d);
-    else if (v === 1) { one(-0.2, 0, 0.62, 1, 0.58, d); one(0.55, 0.12, 0.4, 0.55, 0.38, 0); }
-    else { one(0.1, 0, 0.5, 1, 0.48, d); one(-0.5, -0.1, 0.42, 0.6, 0.4, 0); if (!lod) one(0.3, 0.42, 0.3, 0.36, 0.28, 0); }
+    const b = new Buf(), dark = kind === 'rockB', snowy = kind === 'rockS', pal = (dark ? ['#202327', '#383c43', '#666b75'] : ['#565c64', '#7b838d', '#a9b1ba']).map(hx), snow = hx('#f4f8fc'), moss = hx('#5b8a3a'), warm = hx('#8d8474'), v = vr % 3;
+    const round = dark ? 0.48 : snowy ? 0.5 : 0.6, strata = !dark && v === 1;
+    // 덩이 하나: 가운데 (x, z), 반지름 sx·sz, 높이 sy, 자르는 평면 수
+    const one = (x, z, sx, sy, sz, np, np1) => {
+      const rr = rng(Math.floor(rnd() * 4e9)), j = a => (rr() - 0.5) * 2 * a;      // 돌마다 따로 난수를 써서, 멀리서 쓰는 모양도 같은 평면으로 시작한다
+      const c = [x, sy * 0.36, z], r = [sx, sy * 0.64, sz], a0 = rr() * 6.28, x0 = x - sx, x1 = x + sx, y0 = -0.05 * sy, y1 = sy, z0 = z - sz, z1 = z + sz;
+      const P8 = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], q = (i, k, l, m, n) => ({ p: [P8[i], P8[k], P8[l], P8[m]], n, s: 0 });
+      let F = [q(4, 5, 6, 7, [0, 0, 1]), q(1, 0, 3, 2, [0, 0, -1]), q(5, 1, 2, 6, [1, 0, 0]), q(0, 4, 7, 3, [-1, 0, 0]), q(7, 6, 2, 3, [0, 1, 0]), q(0, 1, 5, 4, [0, -1, 0])];
+      const all = lod ? np1 : np;
+      for (let k = 0; k < np; k++) {      // 0: 윗면, 1~4: 네 옆면(큰 꼴), 5: 크게 쪼개진 면, 그 뒤: 모서리를 치는 작은 면들. 멀리서는 앞의 여섯만 쓴다(큰 꼴이 같다)
+        const y = k === 0 ? 1 : k < 5 ? 0.12 + j(0.3) : rr() * 1.15 - 0.2, a = k < 5 ? a0 + k * 1.5708 + j(0.4) : rr() * 6.28, h = Math.sqrt(Math.max(0.03, 1 - y * y)), n = k === 0 ? nrm([j(0.28), 1, j(0.28)]) : nrm([Math.cos(a) * h, y, Math.sin(a) * h]);
+        const sb = Math.abs(n[0]) * r[0] + Math.abs(n[1]) * r[1] + Math.abs(n[2]) * r[2], se = Math.hypot(n[0] * r[0], n[1] * r[1], n[2] * r[2]), dd = dot(n, c) + (se + (sb - se) * (1 - round)) * (k === 0 ? 1 : k === 5 ? 0.66 + rr() * 0.1 : k < 5 ? 0.84 + rr() * 0.16 : 0.78 + rr() * 0.17);
+        if (k < all) F = clip(F, n, dd, true);
+      }
+      if (strata && !lod) { const n = nrm([0.14 + j(0.1), 1, 0.1 + j(0.1)]); for (const t of [0.24, 0.5, 0.74]) { const d = dot(n, [x, sy * (t + j(0.04)), z]), lo = clip(F, n, d, false), hi = clip(F, [-n[0], -n[1], -n[2]], -d, false); for (const f of hi) f.s++; F = lo.concat(hi); } }
+      const tone = j(0.06);
+      for (const f of F) {
+        const n = f.n; if (n[1] < -0.6) continue;
+        const k = (1 + tone + j(0.07)) * (strata ? (f.s % 2 ? 0.84 : 1.05) : 1), up = cl((n[1] - 0.35) * 1.6, 0, 1); let base = n[1] > 0.35 ? mix(pal[1], pal[2], up) : mix(pal[0], pal[1], cl(n[1] + 0.75, 0, 1));
+        if (strata && f.s % 2) base = mix(base, warm, 0.35);
+        const col = p => {
+          const hgt = cl((p[1] + 0.02 * sy) / (sy * 0.45), 0, 1); let cc = mul(base, k * (0.58 + 0.42 * hgt * (2 - hgt)));      // 밑동은 어둡게
+          if (snowy && n[1] > (lod ? 0.2 : 0.42) && p[1] > sy * 0.3) cc = mix(cc, mul(snow, 0.94 + rr() * 0.06), cl((p[1] / sy - 0.3) * 6, 0, 1));
+          else if (!dark && !snowy && n[1] > 0.5) cc = mix(cc, mul(moss, 0.8 + rr() * 0.4), (strata ? 0.35 : 0.78) * cl((n[1] - 0.5) * 3, 0, 1));      // 윗면 이끼
+          return cc;
+        };
+        const C = f.p.map(col);
+        for (let i = 1; i < f.p.length - 1; i++) { const A = f.p[0], B = f.p[i], D = f.p[i + 1], ar = cross(sub(B, A), sub(D, A)); if (Math.hypot(ar[0], ar[1], ar[2]) > 1e-7) b.tri(A, B, D, C[0], C[i], C[i + 1], n, n, n); }
+      }
+    };
+    if (v === 0) one(0, 0, dark ? 0.9 : 0.78, 1, dark ? 0.74 : 0.62, 18, 5);
+    else if (v === 1) { one(-0.2, 0, 0.62, 1, 0.56, strata ? 8 : 12, 2); one(0.55, 0.12, 0.4, 0.55, 0.38, strata ? 6 : 8, 0); }
+    else { one(0.1, 0, 0.5, 1, 0.48, 11, 2); one(-0.5, -0.1, 0.42, 0.6, 0.4, 8, 0); if (!lod) one(0.3, 0.42, 0.3, 0.36, 0.28, 6, 0); }
     return b;
   }
+
+  /* --- 갈대: 얇은 잎은 양면에 같은 법선(바깥·위쪽)을 줘서 어느 쪽에서 봐도 고르게 밝다 --- */
   function reed(vr, lod, rnd) {
-    const b = new Buf(), j = a => (rnd() - 0.5) * 2 * a, g0 = hx('#4f8a3e'), g1 = hx('#7fae5a'), g2 = hx('#a4c56c'), h0 = hx('#c9b27a'), h1 = hx('#9c8450'), n = lod ? 5 : 13;
-    for (let k = 0; k < n; k++) {
-      const a = rnd() * 6.28, d = 0.03 + rnd() * 0.15, bx = Math.cos(a) * d, bz = Math.sin(a) * d, la = a + j(0.9), ln = 0.08 + rnd() * 0.24, head = k % 3 === 0, h = head ? 0.72 + rnd() * 0.14 : 0.5 + rnd() * 0.4, w = head ? 0.012 : 0.028 + rnd() * 0.014;
-      const dx = Math.cos(la), dz = Math.sin(la), sx = -dz * w, sz = dx * w, p1 = [bx + dx * ln * 0.3, h * 0.55, bz + dz * ln * 0.3], p2 = [bx + dx * ln, h, bz + dz * ln], c = mix(g1, g2, rnd());
-      b.tri2([bx - sx, -0.04, bz - sz], [bx + sx, -0.04, bz + sz], [p1[0] + sx * 0.8, p1[1], p1[2] + sz * 0.8], g0, g0, c);
-      b.tri2([bx - sx, -0.04, bz - sz], [p1[0] + sx * 0.8, p1[1], p1[2] + sz * 0.8], [p1[0] - sx * 0.8, p1[1], p1[2] - sz * 0.8], g0, c, c);
-      b.tri2([p1[0] - sx * 0.8, p1[1], p1[2] - sz * 0.8], [p1[0] + sx * 0.8, p1[1], p1[2] + sz * 0.8], p2, c, c, mix(c, g2, 0.5));
-      if (head) {           // 이삭: 길쭉한 쌍뿔
-        const r = 0.036, hl = 0.2, m = [p2[0] + dx * 0.01, p2[1] + hl * 0.4, p2[2] + dz * 0.01], t = [p2[0] + dx * 0.03, p2[1] + hl, p2[2] + dz * 0.03], q = [[r, 0], [0, r], [-r, 0], [0, -r]], ns = lod ? 3 : 4, cc = mix(h0, h1, rnd() * 0.6);
-        for (let i = 0; i < ns; i++) { const u = lod ? [Math.cos(i * 2.094) * r, Math.sin(i * 2.094) * r] : q[i], v = lod ? [Math.cos((i + 1) * 2.094) * r, Math.sin((i + 1) * 2.094) * r] : q[(i + 1) % 4], A = [m[0] + u[0], m[1], m[2] - u[1]], B = [m[0] + v[0], m[1], m[2] - v[1]]; b.tri(A, B, t, cc, cc, mul(cc, 1.12)); b.tri(B, A, p2, cc, cc, mul(cc, 0.8)); }
+    const b = new Buf(), j = a => (rnd() - 0.5) * 2 * a, g0 = hx('#3f7a36'), g1 = hx('#7fae5a'), g2 = hx('#a9c96e'), h0 = hx('#cdb880'), h1 = hx('#9c8450'), B = [];
+    for (let k = 0; k < 24; k++) { const a = rnd() * 6.28, d = 0.02 + rnd() * (k < 12 ? 0.13 : 0.19), kind = k % 6 === 0 ? 2 : k < 12 ? 1 : 0; B.push({ kind, bx: Math.cos(a) * d, bz: Math.sin(a) * d, la: a + j(0.9), ln: (kind === 2 ? 0.05 : 0.1) + rnd() * 0.24, h: kind === 2 ? 0.7 + rnd() * 0.12 : kind ? 0.5 + rnd() * 0.36 : 0.3 + rnd() * 0.34, w: kind === 2 ? 0.011 : kind ? 0.03 + rnd() * 0.014 : 0.022 + rnd() * 0.012, c: mix(g1, g2, rnd()), hc: mix(h0, h1, rnd() * 0.6) }); }
+    B.forEach((e, k) => {
+      if (lod && e.kind !== 2 && k % 4 !== 1) return;      // 멀리서는 이삭 넷과 잎 여섯만
+      const dx = Math.cos(e.la), dz = Math.sin(e.la), sx = -dz * e.w, sz = dx * e.w, n = nrm([dx * 0.6 + e.bx * 2, 0.75, dz * 0.6 + e.bz * 2]), B0 = [e.bx - sx, -0.04, e.bz - sz], B1 = [e.bx + sx, -0.04, e.bz + sz], tip = [e.bx + dx * e.ln, e.h, e.bz + dz * e.ln], cb = mul(g0, 0.75), ct = mix(e.c, g2, 0.5);
+      if (lod || e.kind !== 1) { if (lod) { const wk = e.kind === 2 ? 0.5 : 1.8; B0[0] -= sx * wk; B0[2] -= sz * wk; B1[0] += sx * wk; B1[2] += sz * wk; } b.leaf(B0, B1, tip, cb, cb, lod ? e.c : ct, n); }
+      else {
+        const m = [e.bx + dx * e.ln * 0.3, e.h * 0.55, e.bz + dz * e.ln * 0.3], M0 = [m[0] - sx * 0.8, m[1], m[2] - sz * 0.8], M1 = [m[0] + sx * 0.8, m[1], m[2] + sz * 0.8];
+        b.leaf(B0, B1, M1, cb, cb, e.c, n); b.leaf(B0, M1, M0, cb, e.c, e.c, n); b.leaf(M0, M1, tip, e.c, e.c, ct, n);
       }
-    }
+      if (e.kind === 2) {      // 이삭: 길쭉한 쌍뿔 (멀리서는 납작한 마름모 한 장)
+        const r = 0.034, hl = 0.2, m = [tip[0] + dx * 0.01, tip[1] + hl * 0.4, tip[2] + dz * 0.01], t = [tip[0] + dx * 0.03, tip[1] + hl, tip[2] + dz * 0.03];
+        if (lod) { b.leaf([m[0] - sx * 3.4, m[1], m[2] - sz * 3.4], [m[0] + sx * 3.4, m[1], m[2] + sz * 3.4], t, e.hc, e.hc, mul(e.hc, 1.1), n); return; }
+        for (let i = 0; i < 3; i++) { const a0 = i * 2.0944 + e.la, a1 = a0 + 2.0944, A = [m[0] + Math.cos(a0) * r, m[1], m[2] - Math.sin(a0) * r], D = [m[0] + Math.cos(a1) * r, m[1], m[2] - Math.sin(a1) * r], na = nrm([Math.cos(a0), 0.4, -Math.sin(a0)]), nd = nrm([Math.cos(a1), 0.4, -Math.sin(a1)]); b.tri(A, D, t, e.hc, e.hc, mul(e.hc, 1.15), na, nd, [0, 1, 0]); b.tri(D, A, tip, e.hc, e.hc, mul(e.hc, 0.75), nd, na, n); }
+      }
+    });
     return b;
   }
 
@@ -509,11 +700,27 @@ const T3Props = (() => {
     if (kind === 'bench') return bench();
     throw new Error('T3Props: 모르는 종류 ' + kind);
   }
-  const GEO = {}, MAT = {}, TEX = {};
+  const GEO = {}, MAT = {}, TEX = {}, AVG = {}, LODK = { pine: 1.15, pineS: 1.27, bush: 1.14, bushA: 1.15, reed: 1.08, rockB: 1.15 };      // LODK: 평균 색을 맞춘 뒤에도 남는 밝기 차이(tests/props_demo.html 의 __lodcmp 로 잰 것)를 메우는 배율
+  function avgCol(b) {      // 멀리 옆에서 볼 때의 평균 밝기·색: 넓이 × 보이는 정도(선 면일수록) × 받는 빛(법선이 위를 볼수록)
+    const p = b.p, c = b.c, n = b.n, s = [0, 0, 0]; let A = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2], gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx, ar = Math.hypot(gx, gy, gz);
+      if (ar < 1e-12) continue;
+      const vis = (0.3 + 0.7 * Math.hypot(gx, gz) / ar) * (gy < -0.3 * ar ? 0.3 : 1), w = ar * vis; A += w;      // 아래를 보는 면은 거의 가려진다
+      for (let q = 0; q < 3; q++) { const lit = 0.35 + 0.65 * cl(0.3 + 0.7 * n[i + q * 3 + 1], 0, 1); for (let k = 0; k < 3; k++) s[k] += w * lit * c[i + q * 3 + k] / 3; }
+    }
+    return [s[0] / (A || 1), s[1] / (A || 1), s[2] / (A || 1)];
+  }
   function geo(kind, variant, lod) {
     const I = INFO[kind]; if (!I) throw new Error('T3Props: 모르는 종류 ' + kind);
     const v = ((variant | 0) % I.variants + I.variants) % I.variants, l = Math.min(lod | 0, I.lods - 1), key = kind + '|' + v + '|' + l;
-    return GEO[key] || (GEO[key] = finish(build(kind, v, l), FIT.test(kind)));
+    if (GEO[key]) return GEO[key];
+    const b = build(kind, v, l);
+    if (FIT.test(kind) && I.lods > 1) {      // 먼 모양의 평균 색을 가까운 모양에 맞춘다 (바뀌는 순간이 눈에 띄지 않게)
+      if (!l) AVG[kind + '|' + v] = avgCol(b);
+      else { if (!AVG[kind + '|' + v]) geo(kind, v, 0); const a = AVG[kind + '|' + v], m = avgCol(b), c = b.c; for (let i = 0; i < c.length; i++) c[i] *= cl(a[i % 3] / (m[i % 3] || 1), 0.5, 2) * (LODK[kind] || 1); }
+    }
+    return GEO[key] = finish(b, FIT.test(kind));
   }
 
   /* --- 재질 --- */

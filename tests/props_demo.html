@@ -12,7 +12,8 @@
 <script>
 /* 길가 사물 모델을 눈으로 확인하는 화면.
    ?mode=lineup&page=trees1|trees2|small|big|bld|arch   종류·변형을 줄 세워 본다 (주황 상자 = 키 1.75 m)
-   ?mode=road&theme=river|hills|alpine|night|blossom|forest|coast&cam=0|1   게임과 같은 규칙으로 길가에 놓아 본다 (곧은 평지 640 m) */
+   ?mode=road&theme=river|hills|alpine|night|blossom|forest|coast&cam=0|1   게임과 같은 규칙으로 길가에 놓아 본다 (곧은 평지 640 m)
+   ?mode=close&kind=tree&h=7&theme=river&az=0&d=1   한 종류의 변형 셋을 자전거 눈높이에서 가까이 본다 (&lod=1 이면 먼 모양, &far=1 이면 150 m 밖에서 가까운 모양·먼 모양을 나란히) */
 const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'lineup', page = Q.get('page') || 'trees1', theme = Q.get('theme') || 'river', camNo = +(Q.get('cam') || 0);
 const THEMES = ['river', 'hills', 'alpine', 'night', 'blossom', 'forest', 'coast'], PAGES = ['trees1', 'trees2', 'small', 'rails', 'big', 'bld', 'arch'];
 if (!Q.get('bare')) document.getElementById('nav').innerHTML = PAGES.map(p => `<a href="?mode=lineup&page=${p}">${p}</a>`).join('') + '<br>' + THEMES.map(t => `<a href="?mode=road&theme=${t}">${t}</a><a href="?mode=road&theme=${t}&cam=1">·2</a>`).join('');
@@ -26,7 +27,7 @@ const ENV = {
   coast:   { sky: '#6cbcf0', fog: '#d5ecf7', grass: '#8cae5a', road: '#5a5d64', sh: '#44464c', sun: [0.4, 0.85, 0.35], sunC: '#fffbe6', sunI: 2.8, hemi: ['#cdeeff', '#7a8f5a', 1.25], water: '#1f7fbf', fogD: 0.0018 },
   night:   { sky: '#0a0f2c', fog: '#1a1f44', grass: '#18242c', road: '#3b3e47', sh: '#2a2d36', sun: [-0.4, 0.8, 0.45], sunC: '#9fb0ff', sunI: 0.55, hemi: ['#4a5596', '#141826', 0.75], fogD: 0.0035, night: true }
 };
-const E = ENV[mode === 'road' ? theme : (page === 'bld' || Q.get('night') ? 'night' : 'river')];
+const E = ENV[mode === 'road' || (mode === 'close' && Q.get('theme')) ? theme : (page === 'bld' || Q.get('night') ? 'night' : 'river')];
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
@@ -191,12 +192,45 @@ function road() {
   shadowBox(0, camZ - 55, 75);
 }
 
-if (mode === 'road') road(); else lineup();
+/* ---------- 가까이 보기: 변형 셋을 눈높이(1.7 m)에서 ---------- */
+function close() {
+  const kind = Q.get('kind') || 'tree', I = T3Props.info(kind), h = +(Q.get('h') || 7), lod = +(Q.get('lod') || 0), far = !!Q.get('far'), az = +(Q.get('az') || 0), dk = +(Q.get('d') || 1), bb = T3Props.geo(kind, 0, 0).boundingBox;
+  const wdt = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * h, sp = Math.max(wdt * 1.08, h * 0.5), n = I.variants;
+  plane(2000, 2000, E.grass, 0, 0, 0);
+  if (far) {      // 150 m 밖: 왼쪽이 가까운 모양, 오른쪽이 먼 모양 (변형마다 한 쌍)
+    for (let v = 0; v < n; v++) { put(kind, v, 0, h, (v - (n - 1) / 2) * sp * 2.3 - sp * 0.52, 0, 0, 0.6); put(kind, v, 1, h, (v - (n - 1) / 2) * sp * 2.3 + sp * 0.52, 0, 0, 0.6); }
+    camera = new THREE.PerspectiveCamera(50 * 720 / 800, innerWidth / innerHeight, 1, 3000); camera.position.set(0, 2.5, 160); camera.lookAt(0, h * 0.45, 0); camera.zoom = +(Q.get('zoom') || 1); camera.updateProjectionMatrix();
+    shadowBox(0, 0, sp * n * 1.4 + 6); scene.fog = new THREE.FogExp2(E.fog, E.fogD); return;
+  }
+  for (let v = 0; v < n; v++) put(kind, v, lod, h, (v - (n - 1) / 2) * sp, 0, 0, az);
+  const ref = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.75, 0.3), lam('#ff8a1f')); ref.position.set(-(n / 2) * sp - 0.2, 0.875, 0); ref.castShadow = true; scene.add(ref);
+  const dist = Math.max(sp * n * 0.62, h * 1.25) * dk + 2;
+  camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.2, 2000); camera.position.set(0, 1.7, dist); camera.lookAt(0, h * 0.47, 0);
+  shadowBox(0, 0, sp * n * 0.7 + h * 0.4 + 2);
+}
+if (mode === 'road') road(); else if (mode === 'close') close(); else lineup();
 let frames = 0;
 function loop(t) { for (const m of spin) m.rotation.z = t * 0.0006; renderer.render(scene, camera); if (++frames === 3) window.__ready = true; requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 // 삼각형 수 표 (tests/props_check.py 가 읽는다)
 window.__tris = () => T3Props.kinds.map(k => { const I = T3Props.info(k), o = { kind: k, unit: I.unit, v: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Props.tris(T3Props.geo(k, v, l))); o.v.push(a); } return o; });
+// 가까운 모양과 먼 모양을 하나씩 따로 그려 화면에 덮인 넓이와 평균 색을 견준다 (바뀌는 순간이 눈에 띄는지 재는 숫자)
+window.__lodcmp = () => {
+  const S = 96, rt = new THREE.WebGLRenderTarget(S, S), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.5, 100), px = new Uint8Array(S * S * 4), out = [];
+  sc.background = new THREE.Color(1, 0, 1); sc.add(new THREE.HemisphereLight(E.hemi[0], E.hemi[1], E.hemi[2])); const d = new THREE.DirectionalLight(E.sunC, E.sunI); d.position.set(E.sun[0], E.sun[1], E.sun[2]); sc.add(d);
+  const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+  const shot = (k, v, l, az) => {
+    const m = new THREE.Mesh(T3Props.geo(k, v, l), T3Props.mat(k)); m.rotation.y = az; sc.add(m);
+    cam.position.set(0, 0.5, 2.6); cam.lookAt(0, 0.5, 0); renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px); renderer.setRenderTarget(null); sc.remove(m);
+    let n = 0, r = 0, g = 0, b = 0; for (let i = 0; i < px.length; i += 4) if (!(px[i] > 250 && px[i + 1] < 5 && px[i + 2] > 250)) { n++; r += px[i]; g += px[i + 1]; b += px[i + 2]; }
+    return [n, r / (n || 1), g / (n || 1), b / (n || 1)];
+  };
+  for (const k of T3Props.kinds) { const I = T3Props.info(k); if (I.lods < 2 || I.unit !== 'h') continue; for (let v = 0; v < I.variants; v++) {
+    const a = [0, 0, 0, 0], b = [0, 0, 0, 0]; for (let i = 0; i < 4; i++) { const x = shot(k, v, 0, i * 1.5708 + 0.4), y = shot(k, v, 1, i * 1.5708 + 0.4); for (let c = 0; c < 4; c++) { a[c] += x[c] / 4; b[c] += y[c] / 4; } }
+    out.push({ kind: k, v, cover: +(b[0] / a[0]).toFixed(2), col0: a.slice(1).map(Math.round), col1: b.slice(1).map(Math.round) });
+  } }
+  renderer.toneMapping = tm; rt.dispose(); return out;
+};
 // 규칙 검사: NaN 없음, unit 'h' 는 높이 1, 삼각형 수 한도, 같은 인자면 같은 객체
 window.__audit = () => {
   const bad = [], part = /:|^turbine$/;
@@ -205,7 +239,10 @@ window.__audit = () => {
     for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
     for (const at of ['normal', 'color']) if (!g.attributes[at] || g.attributes[at].count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음');
     if (I.unit === 'h' && !part.test(k) && Math.abs(bb.max.y - 1) > 0.012) bad.push(id + ': 높이 ' + bb.max.y.toFixed(3));
-    if (/^(tree|pine)/.test(k) && n > (l ? 64 : 400)) bad.push(id + ': 삼각형 ' + n);
+    const lim = /^(tree|pine)/.test(k) ? [900, 80] : /^bush/.test(k) ? [260, 30] : /^rock/.test(k) ? [160, 30] : k === 'reed' ? [120, 30] : null;      // 한도: 가까운 모양, 먼 모양
+    if (lim && n > lim[l]) bad.push(id + ': 삼각형 ' + n + ' (한도 ' + lim[l] + ')');
+    if (g.index) { const ix = g.index.array; let deg = 0; for (let i = 0; i < ix.length; i += 3) if (ix[i] === ix[i + 1] || ix[i + 1] === ix[i + 2] || ix[i] === ix[i + 2]) deg++; if (deg) bad.push(id + ': 넓이 없는 삼각형 ' + deg); }
+    const nr = g.attributes.normal.array; for (let i = 0; i < nr.length; i += 3) if (Math.abs(Math.hypot(nr[i], nr[i + 1], nr[i + 2]) - 1) > 0.02) { bad.push(id + ': 법선 길이'); break; }
     if (g !== T3Props.geo(k, v, l) || !T3Props.mat(k)) bad.push(id + ': 캐시 안 됨');
   } }
   const ab = new THREE.Box3().setFromObject(T3Props.arch('finish')), sb = new THREE.Box3().setFromObject(T3Props.sign('3 km'));
