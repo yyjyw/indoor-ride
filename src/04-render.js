@@ -37,6 +37,7 @@ const R = {
   c: null, g: null, W: 0, H: 0, f: 0, px: 1, draw: DRAW_MAX, sky: 0, pitch: 0, route: null, theme: null, layers: [], spr: {}, mix: new Map(),
   sx: new Float32Array(DRAW_MAX + 2), sy: new Float32Array(DRAW_MAX + 2), sw: new Float32Array(DRAW_MAX + 2), zc: new Float32Array(DRAW_MAX + 2), xw: new Float32Array(DRAW_MAX + 2),
   dyn: [], ms: 16, slow: 0,
+  g3: false, c3: null, cT: null, gT: null, no3d: false, q3: 0, fint: 16, slow3: 0, lock3d: false,   // 3D(WebGL) 화면: 04b-gl.js
 
   init(canvas) { this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); for (let i = 0; i <= DRAW_MAX; i++) this.dyn.push([]); },
 
@@ -46,13 +47,33 @@ const R = {
     this.c.width = Math.round(w * s); this.c.height = Math.round(h * s);
     this.W = this.c.width; this.H = this.c.height; this.px = s;
     this.f = DEPTH * Math.max(this.W, this.H * 1.25) / 2;
+    if (this.c3) { const q = this.q3 ? 0.6 : 1; this.c3.width = Math.round(this.W * q); this.c3.height = Math.round(this.H * q); this.cT.width = this.W; this.cT.height = this.H; }
     if (this.theme) this.buildLayers();
+  },
+
+  // 3D 화면 켜기·끄기. 겹쳐 놓는 캔버스 두 장(WebGL 지형, 그 위의 라이더)을 처음 쓸 때 만든다. 못 쓰면 false.
+  use3d(on) {
+    if (on && !this.c3 && !this.no3d) {
+      const mk = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; return c; };
+      const c3 = mk(), cT = mk(); this.c.insertAdjacentElement('afterend', c3); c3.insertAdjacentElement('afterend', cT);
+      if (G3.init(c3)) {
+        this.c3 = c3; this.cT = cT; this.gT = cT.getContext('2d');
+        c3.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.ok = false; this.no3d = true; this.use3d(false); });
+      } else { c3.remove(); cT.remove(); this.no3d = true; }
+    }
+    this.g3 = !!(on && this.c3 && G3.ok);
+    if (this.c3) this.c3.style.display = this.cT.style.display = this.g3 ? 'block' : 'none';
+    return this.g3;
   },
 
   setRoute(rt) {
     this.route = rt; this.theme = THEMES[rt.def.theme]; this.mix.clear(); this.sky = 0; this.pitch = 0; this.bgY = null; this.draw = DRAW_MAX;
     if (!rt.spr) buildScenery(rt);
     this.buildLayers();
+    if (this.use3d(Store.d.settings.gfx !== '2d')) {
+      try { G3.setRoute(rt, this.theme); this.q3 = 0; this.fint = 16; this.slow3 = 0; }
+      catch (e) { console.warn('3D 지형을 만들지 못해 2D 로 그립니다: ' + e.message); this.no3d = true; this.use3d(false); }
+    }
   },
 
   fog(c, q) { const k = c + q; let v = this.mix.get(k); if (!v) { v = mixHex(c, this.theme.haze, q / 16); this.mix.set(k, v); } return v; },
@@ -98,7 +119,13 @@ const R = {
 
   /* --- 한 프레임 그리기 --- */
   frame(v) {
-    const g = this.g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.draw;
+    let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
+    if (this.g3 && !this.lock3d) {      // 3D 가 너무 느리면(초당 24장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 느리면 2D 로 돌아간다
+      const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
+      if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
+      this.slow3 = this.fint > 42 ? this.slow3 + 1 : 0;
+      if (this.slow3 > 120) { this.slow3 = 0; this.fint = 16; if (!this.q3) { this.q3 = 1; this.resize(); } else { this.use3d(false); this.fell = true; if (typeof Game !== 'undefined' && Game.toast) Game.toast('기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); } }
+    }
     const camZ = ((v.camZ % L) + L) % L, base = Math.floor(camZ / SEG), frac = camZ - base * SEG;
     const camY = elevAt(rt, camZ) + CAM_H;
     this.pitch += (clamp(v.grade, -0.12, 0.12) * 0.5 - this.pitch) * 0.06;
@@ -139,6 +166,7 @@ const R = {
     }
     // 지평선 아래 바탕
     g.fillStyle = this.fog(th.grass[0], 15); g.fillRect(0, by, W, H - by);
+    if (this.g3) { G3.draw(this, v, base, frac, camX, camY, hy); g = this.g = this.gT; g.clearRect(0, 0, W, H); }   // 지형·도로·사물은 GPU 가, 라이더는 맨 위 캔버스에
 
     // 움직이는 것들을 칸별로 배치
     for (let n = 0; n <= draw; n++) this.dyn[n].length = 0;
@@ -164,7 +192,22 @@ const R = {
     // 먼 곳부터 가까운 곳 순서로 그리기 (지형 → 도로 → 길가 사물 → 라이더)
     const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN, wW = th.waterW || 9;
     let fb = draw;                                   // 아직 지형을 그리지 않은 가장 먼 줄
-    for (let nb = draw - 1; nb >= 0; nb--) {
+    if (this.g3) {
+      // 3D: 라이더만 먼 순서로 그린다. 언덕 너머에 있는 라이더는 언덕 마루 선에서 잘라 낸다.
+      const cy = this.cy || (this.cy = new Float32Array(DRAW_MAX + 2)); let crest = H;
+      for (let n = 0; n <= draw; n++) { if (zc[n] >= 0.7 && sy[n] < crest) crest = sy[n]; cy[n] = crest; }
+      for (let n = draw - 1; n >= 0; n--) {
+        const dl = this.dyn[n]; if (!dl.length) continue;
+        if (dl.length > 1) dl.sort((a, b) => b.rel - a.rel);
+        for (const d of dl) {
+          const cl = cy[n], hid = d.py > cl + 2; if (hid && d.py - 1.7 * d.sc > cl) continue;
+          if (hid) { g.save(); g.beginPath(); g.rect(0, 0, W, cl); g.clip(); }
+          drawRider(g, d.px, d.py, d.sc, d.r);
+          if (hid) g.restore();
+          if (d.tag) this.tag(d.px, d.py - 1.95 * d.sc, d.r, d.sc);
+        }
+      }
+    } else for (let nb = draw - 1; nb >= 0; nb--) {
       if (nb >= 48 && nb % 4) continue;              // 먼 곳은 4칸씩 묶어 지형을 그린다
       if (zc[nb + 1] < 0.7) break;
       // 길옆 지형 (왼쪽·오른쪽)
@@ -227,6 +270,7 @@ const R = {
     }
     this.wind(v, hy);
     if (th.petals) this.petals(v);
+    this.g = g0;
   },
 
   petals(v) {      // 벚꽃잎
