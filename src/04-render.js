@@ -37,7 +37,8 @@ const R = {
   c: null, g: null, W: 0, H: 0, f: 0, px: 1, draw: DRAW_MAX, sky: 0, pitch: 0, route: null, theme: null, layers: [], spr: {}, mix: new Map(),
   sx: new Float32Array(DRAW_MAX + 2), sy: new Float32Array(DRAW_MAX + 2), sw: new Float32Array(DRAW_MAX + 2), zc: new Float32Array(DRAW_MAX + 2), xw: new Float32Array(DRAW_MAX + 2),
   dyn: [], ms: 16, slow: 0,
-  g3: false, c3: null, cT: null, gT: null, no3d: false, q3: 0, fint: 16, slow3: 0, lock3d: false,   // 3D(WebGL) 화면: 04b-gl.js
+  g3: false, c3: null, cT: null, gT: null, no3d: false, q3: 0, fint: 16, slow3: 0, lock3d: false,   // 가벼운 3D(WebGL) 화면: 04b-gl.js
+  t3: false, cH: null, noT3: false, qH: 0,                                                          // 고급 3D(three.js) 화면: 04c-three.js
 
   init(canvas) { this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); for (let i = 0; i <= DRAW_MAX; i++) this.dyn.push([]); },
 
@@ -47,33 +48,56 @@ const R = {
     this.c.width = Math.round(w * s); this.c.height = Math.round(h * s);
     this.W = this.c.width; this.H = this.c.height; this.px = s;
     this.f = DEPTH * Math.max(Math.min(this.W, this.H * 1.7), this.H * 1.25) / 2;      // 가로로 아주 긴 화면(폰 가로)은 시야를 넓혀, 내 라이더가 아래 계기판에 가려지지 않게 한다
-    if (this.c3) { const q = this.q3 ? 0.6 : 1; this.c3.width = Math.round(this.W * q); this.c3.height = Math.round(this.H * q); this.cT.width = this.W; this.cT.height = this.H; }
+    if (this.cT) { this.cT.width = this.W; this.cT.height = this.H; }
+    if (this.c3) { const q = this.q3 ? 0.6 : 1; this.c3.width = Math.round(this.W * q); this.c3.height = Math.round(this.H * q); }
+    if (this.cH && T3.ok) T3.resize(this.W, this.H);
     if (this.theme) this.buildLayers();
   },
 
-  // 3D 화면 켜기·끄기. 겹쳐 놓는 캔버스 두 장(WebGL 지형, 그 위의 라이더)을 처음 쓸 때 만든다. 못 쓰면 false.
+  // 3D 화면 켜기·끄기. 설정(gfx)이 'lite' 가 아니면 고급 3D(three.js)를 먼저 써 보고, 안 되면 가벼운 3D(G3), 그것도 안 되면 2D.
+  // 겹쳐 놓는 캔버스(고급 3D, 가벼운 3D, 맨 위의 이름표·바람)는 처음 쓸 때 만든다. 3D 를 못 쓰면 false.
   use3d(on) {
-    if (on && !this.c3 && !this.no3d) {
-      const mk = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; return c; };
-      const c3 = mk(), cT = mk(); this.c.insertAdjacentElement('afterend', c3); c3.insertAdjacentElement('afterend', cT);
-      if (G3.init(c3)) {
-        this.c3 = c3; this.cT = cT; this.gT = cT.getContext('2d');
-        c3.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.ok = false; this.no3d = true; this.use3d(false); });
-      } else { c3.remove(); cT.remove(); this.no3d = true; }
+    const mk = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; return c; };
+    const lite = Store.d.settings.gfx === 'lite';
+    if (on && !this.cT) { const cT = this.cT = mk(); this.c.insertAdjacentElement('afterend', cT); this.gT = cT.getContext('2d'); cT.width = this.W; cT.height = this.H; }
+    if (on && !lite && !this.cH && !this.noT3) {
+      const cH = mk(); this.c.insertAdjacentElement('afterend', cH); let ok = false;
+      try { ok = typeof T3 !== 'undefined' && T3.init(cH); } catch (e) { console.warn('고급 3D 를 켜지 못했습니다: ' + e.message); }
+      if (ok) { this.cH = cH; cH.addEventListener('webglcontextlost', e => { e.preventDefault(); T3.ok = false; this.noT3 = true; if (this.t3) this.fall3d(); }); }
+      else { cH.remove(); this.noT3 = true; }
     }
-    this.g3 = !!(on && this.c3 && G3.ok);
-    if (this.c3) this.c3.style.display = this.cT.style.display = this.g3 ? 'block' : 'none';
-    return this.g3;
+    this.t3 = !!(on && !lite && this.cH && T3.ok && !this.noT3);
+    if (on && !this.t3 && !this.c3 && !this.no3d) {
+      const c3 = mk(); this.c.insertAdjacentElement('afterend', c3);
+      if (G3.init(c3)) { this.c3 = c3; c3.width = this.W; c3.height = this.H; c3.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.ok = false; this.no3d = true; this.use3d(false); }); }
+      else { c3.remove(); this.no3d = true; }
+    }
+    this.g3 = !!(on && !this.t3 && this.c3 && G3.ok);
+    if (this.cH) this.cH.style.display = this.t3 ? 'block' : 'none';
+    if (this.c3) this.c3.style.display = this.g3 ? 'block' : 'none';
+    if (this.cT) this.cT.style.display = this.t3 || this.g3 ? 'block' : 'none';
+    return this.t3 || this.g3;
   },
+  // 지금 코스의 3D 장면을 만든다. 고급 3D 를 못 만들면 가벼운 3D 로, 그것도 안 되면 2D 로.
+  build3d() {
+    const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
+    if (this.t3) {
+      try { this.qH = 0; T3.quality(0); T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }
+      catch (e) { console.warn('고급 3D 장면을 만들지 못해 가벼운 화면으로 그립니다: ' + e.message); this.noT3 = true; this.use3d(true); }
+    }
+    if (this.g3) {
+      try { G3.setRoute(rt, this.theme); this.resize(); }
+      catch (e) { console.warn('3D 지형을 만들지 못해 2D 로 그립니다: ' + e.message); this.no3d = true; this.use3d(false); }
+    }
+  },
+  // 고급 3D 를 더 쓸 수 없을 때(느림·오류·GPU 끊김) 가벼운 화면으로 내려간다
+  fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
 
   setRoute(rt) {
     this.route = rt; this.theme = THEMES[rt.def.theme]; this.mix.clear(); this.sky = 0; this.pitch = 0; this.bgY = null; this.draw = DRAW_MAX;
     if (!rt.spr) buildScenery(rt);
     this.buildLayers();
-    if (this.use3d(Store.d.settings.gfx !== '2d')) {
-      try { G3.setRoute(rt, this.theme); this.q3 = 0; this.fint = 16; this.slow3 = 0; }
-      catch (e) { console.warn('3D 지형을 만들지 못해 2D 로 그립니다: ' + e.message); this.no3d = true; this.use3d(false); }
-    }
+    if (this.use3d(Store.d.settings.gfx !== '2d')) this.build3d();
   },
 
   fog(c, q) { const k = c + q; let v = this.mix.get(k); if (!v) { v = mixHex(c, this.theme.haze, q / 16); this.mix.set(k, v); } return v; },
@@ -120,6 +144,27 @@ const R = {
   /* --- 한 프레임 그리기 --- */
   frame(v) {
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
+    if (this.t3) {      // 고급 3D: 장면 전체를 three.js 가 그리고, 맨 위 캔버스에는 이름표·바람만
+      if (!this.lock3d) {      // 느리면 품질을 두 번 낮춰 보고(그림자 작게 → 그림자·구름 끔), 그래도 느리면 가벼운 3D 로
+        const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
+        if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
+        this.slow3 = this.fint > 28 ? this.slow3 + 1 : 0;
+        if (this.slow3 > 120) { this.slow3 = 0; this.fint = 16; if (this.qH < 2) { T3.quality(++this.qH); T3.resize(W, H); } else { this.fall3d(true); return this.frame(v); } }
+      }
+      const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
+      try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }
+      g = this.g = this.gT; g.clearRect(0, 0, W, H);
+      const tg = T3.tags.sort((a, b) => a.rel - b.rel), boxes = [];      // 이름표는 가까운 순서로 3개까지, 서로 겹치는 것은 건너뛴다
+      for (const d of tg) {
+        if (boxes.length >= 3) break; if (d.rel < 3 || d.rel > 90) continue;
+        const fs = clamp(d.sc * 0.26, 11 * this.px, 17 * this.px); g.font = '700 ' + fs + 'px system-ui, sans-serif';
+        const hw = (g.measureText(d.r.name + (d.r.sub ? '  ' + d.r.sub : '')).width + fs) / 2 + 3 * this.px;
+        if (boxes.some(b => Math.abs(b.x - d.x) < b.hw + hw && Math.abs(b.y - d.y) < fs * 1.7)) continue;
+        boxes.push({ x: d.x, y: d.y, hw }); this.tag(d.x, d.y, d.r, d.sc);
+      }
+      this.wind(v, H * hyF); if (th.petals) this.petals(v);
+      this.g = g0; return;
+    }
     if (this.g3 && !this.lock3d) {      // 3D 가 느리면(초당 36장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 초당 24장이 안 되면 2D 로 돌아간다
       const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
       if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;

@@ -16,9 +16,10 @@ const UI = {
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); });
-    $('btnGfx').addEventListener('click', () => {      // 달리는 중에 3D ↔ 2D
-      const want = !R.g3; S.gfx = want ? '3d' : '2d'; Store.save(); $('optGfx').checked = want;
-      if (want && Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } else R.use3d(false);
+    $('btnGfx').addEventListener('click', () => {      // 달리는 중에 화면 바꾸기: 고급 3D → 가벼운 3D → 2D → 고급 3D
+      const next = R.t3 ? 'lite' : R.g3 ? '2d' : '3d'; S.gfx = next; Store.save(); $('optGfx').checked = next !== '2d';
+      if (next === '3d' && R.noT3 && typeof T3 !== 'undefined' && T3.ok) R.noT3 = false;      // 느려서 내려갔던 것은 직접 고르면 다시 켜 본다
+      if (next !== '2d' && Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } else R.use3d(false);
       this.gfxLabel();
     });
     // 기록 모두 지우기: 시뮬레이션으로 시험해 본 기록을 비우고 실제 기록을 새로 쌓을 때 쓴다. 설정(체중·FTP 등)과 내 코스는 남긴다
@@ -107,7 +108,7 @@ const UI = {
   },
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
-  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.g3 ? '3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D'); },
+  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D'); },
 
   async keepAwake(on) {
     this.wakeWant = on;
