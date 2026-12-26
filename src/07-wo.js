@@ -11,8 +11,9 @@ const MyWo = {
       if (!s) return { err: '단계를 적어 주세요. 예: 10분 55%, 5x(3분 110%, 2분 50%), 10분 50%' };
       const one = t => {      // 한 단계
         t = t.trim(); if (!t) return [];
-        const mm = /(\d+(?:\.\d+)?)\s*(?:분|min|m(?![a-z]))/i.exec(t), ss = /(\d+(?:\.\d+)?)\s*(?:초|sec|s(?![a-z]))/i.exec(t), pc = /(\d+(?:\.\d+)?)\s*%/.exec(t), w = /(\d+(?:\.\d+)?)\s*(?:w|와트)/i.exec(t);
-        const sec = Math.round((mm ? +mm[1] * 60 : 0) + (ss ? +ss[1] : 0)), f = pc ? +pc[1] / 100 : w ? +w[1] / Math.max(1, ftp || 200) : 0;
+        const hh = /(\d+(?:\.\d+)?)\s*(?:시간|h(?![a-z]))/i.exec(t), mm = /(\d+(?:\.\d+)?)\s*(?:분|min|m(?![a-z]))/i.exec(t), ss = /(\d+(?:\.\d+)?)\s*(?:초|sec|s(?![a-z]))/i.exec(t), pc = /(\d+(?:\.\d+)?)\s*%/.exec(t), w = /(\d+(?:\.\d+)?)\s*(?:w|와트)/i.exec(t);
+        const sec = Math.round((hh ? +hh[1] * 3600 : 0) + (mm ? +mm[1] * 60 : 0) + (ss ? +ss[1] : 0)), f = pc ? +pc[1] / 100 : w ? +w[1] / Math.max(1, ftp || 200) : 0;
+        if (/^\d+\s*(?:x|회|번)/i.test(t)) throw '「' + t + '」: 되풀이할 단계를 괄호로 묶어 주세요. 예: 3x(10분 90%)';
         if (!sec) throw '「' + t + '」에 시간이 없어요. 예: 3분, 90초, 1분 30초';
         if (!f) throw '「' + t + '」에 세기가 없어요. 예: 110% 또는 250W';
         if (sec < 5 || sec > 7200) throw '「' + t + '」: 한 단계는 5초에서 2시간까지예요.';

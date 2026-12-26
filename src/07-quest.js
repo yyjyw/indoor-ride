@@ -23,7 +23,7 @@ const Quest = {
       make(r) { const lo = Quest.r5(r.ftp * 0.85), hi = Quest.r5(r.ftp); return { dur: 60, lo, hi, need: 0.8, text: '60초 동안 ' + lo + '–' + hi + ' W 지키기', say: '60초 동안 ' + lo + '에서 ' + hi + '와트 지키기' }; } },
     smooth: { icon: '🌊', name: '고르게 밟기', xp: 15, w: 1, can: () => true,
       make(r) { const mid = Quest.r5(r.ftp * 0.7), lo = Math.round(mid * 0.92), hi = Math.round(mid * 1.08); return { dur: 45, lo, hi, need: 0.85, text: '45초 동안 ' + lo + '–' + hi + ' W 로 고르게', say: '45초 동안 ' + mid + '와트 안팎으로 고르게 밟기' }; } },
-    spin: { icon: '🌀', name: '빠른 회전', xp: 18, w: 1.5, can: (r, c) => r.cad > 0 && c.g < 0.04,
+    spin: { icon: '🌀', name: '빠른 회전', xp: 18, w: 1.5, can: (r, c) => r.cad > 0 && c.g < 0.025,
       make(r) { const on = r.sc.filter(x => x > 0), avg = on.length ? on.reduce((a, b) => a + b, 0) / on.length : 85, goal = avg >= 95 ? 110 : 100; return { dur: 40, goal, text: '40초 동안 평균 ' + goal + ' rpm 이상', say: '40초 동안 회전수 ' + goal + ' 이상. 기어를 가볍게' }; } },
     dash: { icon: '🚩', name: '대시', xp: 25, w: 2, can: (r, c) => c.batt >= 0.4 && c.room > 900,
       make(r, c) { const len = c.g > 0.04 ? 300 : 500, limit = Math.ceil(Quest.sim(r, r.ftp * 1.08, len).t); return { len, limit, text: len + ' m 앞 깃발까지 ' + limit + '초 안에', say: len + '미터 대시. ' + limit + '초 안에 통과' }; } },

@@ -7,6 +7,9 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c =>
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
-    .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./'))));
+  const saved = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./') : undefined));
+  const net = fetch(req).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); } return res; });
+  // 와이파이가 끊긴 게 아니라 느리기만 할 때: 3초 안에 안 오면 저장해 둔 것으로 열고, 새 파일은 뒤에서 받아 다음에 쓴다
+  const slow = new Promise(ok => setTimeout(ok, 3000)).then(saved).then(r => r || net);
+  e.respondWith(Promise.race([net, slow]).catch(() => saved().then(r => r || Response.error())));
 });

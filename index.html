@@ -18,7 +18,7 @@ body { font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-s
 .hidden { display:none !important; }
 button { font:inherit; color:inherit; cursor:pointer; }
 .screen { min-height:100%; }
-.wrap { max-width:980px; margin:0 auto; padding:max(14px,env(safe-area-inset-top)) 14px 40px; display:grid; gap:12px; }
+.wrap { max-width:980px; margin:0 auto; padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); display:grid; gap:12px; }
 .dim { color:var(--dim); } .ok { color:var(--ok); } .warn { color:var(--acc); } .bad { color:var(--bad); }
 h2 { font-size:15px; margin:0 0 10px; color:var(--dim); font-weight:700; letter-spacing:.02em; }
 h2 small { color:var(--text); font-weight:600; margin-left:6px; }
@@ -48,7 +48,7 @@ h2 small { color:var(--text); font-weight:600; margin-left:6px; }
 .check { display:flex; gap:10px; align-items:flex-start; font-size:14.5px; padding:8px 0; }
 .check input { width:21px; height:21px; flex:none; margin:0; accent-color:var(--acc); }
 .check small { display:block; color:var(--dim); }
-details { color:var(--dim); font-size:13px; } summary { padding:4px 0; cursor:pointer; }
+details { color:var(--dim); font-size:13px; } summary { padding:12px 0; min-height:44px; cursor:pointer; }
 pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; margin:4px 0 0; }
 .fields { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
 .fields label, .goal { display:grid; gap:5px; font-size:13px; color:var(--dim); font-weight:600; }
@@ -62,12 +62,12 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .jersey small { font-size:11px; color:var(--dim); }
 .jersey.on { border-color:var(--acc); } .jersey:disabled { opacity:.4; }
 .tabs { display:grid; grid-template-columns:repeat(3,1fr); background:var(--panel2); border-radius:11px; padding:4px; gap:4px; }
-.tabs button { background:none; border:0; border-radius:8px; padding:11px 4px; font-weight:700; color:var(--dim); }
+.tabs button { background:none; border:0; border-radius:8px; padding:11px 4px; min-height:44px; font-weight:700; color:var(--dim); }
 .tabs button.on { background:var(--acc); color:#151515; }
 .routes { display:grid; gap:10px; grid-template-columns:repeat(4,1fr); }
 .mission { display:flex; align-items:center; gap:10px; background:var(--panel2); border:1px dashed #3a4a5f; border-radius:11px; padding:9px 12px; margin-bottom:12px; }
 .mission span { font-size:22px; } .mission div { flex:1; display:grid; } .mission small { color:var(--dim); font-size:12px; } .mission b { font-size:14.5px; } .mission em { font-style:normal; color:var(--ok); font-weight:800; font-size:13px; }
-.mission.rec { border-style:solid; border-color:rgba(255,178,36,.5); } .mission.rec button { background:var(--accent, #ffb224); color:#1a1205; border:0; border-radius:9px; padding:9px 13px; font-weight:800; font-size:13.5px; cursor:pointer; white-space:nowrap; min-height:40px; } .mission.rec small + b + small { margin-top:2px; line-height:1.4; }
+.mission.rec { border-style:solid; border-color:rgba(255,178,36,.5); } .mission.rec button { background:var(--accent, #ffb224); color:#1a1205; border:0; border-radius:9px; padding:9px 13px; font-weight:800; font-size:13.5px; cursor:pointer; white-space:nowrap; min-height:44px; } .mission.rec small + b + small { margin-top:2px; line-height:1.4; }
 .chal { background:var(--panel2); border:1px solid #2c3a4d; border-radius:11px; padding:9px 12px; margin-bottom:12px; display:grid; gap:7px; }
 .chal > small { color:var(--dim); font-size:12px; } .chal-row { display:grid; grid-template-columns:1.6em 1fr auto; align-items:center; gap:4px 8px; font-size:13.5px; font-weight:700; }
 .chal-row em { font-style:normal; color:var(--dim); font-size:12.5px; font-weight:700; } .chal-row.done em { color:var(--ok); } .chal-row .bar { grid-column:2 / 4; height:5px; background:#243142; border-radius:99px; overflow:hidden; } .chal-row .bar i { display:block; height:100%; background:var(--acc); border-radius:99px; } .chal-row.done .bar i { background:var(--ok); }
@@ -93,11 +93,11 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .r-num { font-weight:800; font-variant-numeric:tabular-nums; } .r-desc { color:var(--dim); font-size:12.5px; line-height:1.4; } .r-pr { font-size:12.5px; color:var(--acc); min-height:1em; }
 .opt-row { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
 .opt-row span { color:var(--dim); font-size:13.5px; font-weight:600; min-width:64px; }
-.opt-row button { background:var(--panel2); border:2px solid transparent; border-radius:9px; padding:9px 15px; font-weight:700; min-width:48px; }
+.opt-row button { background:var(--panel2); border:2px solid transparent; border-radius:9px; padding:9px 15px; font-weight:700; min-width:48px; min-height:44px; }
 .opt-row button.on { border-color:var(--acc); color:var(--acc); }
 .workouts { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
 .st-tbl { display:grid; gap:2px; font-size:14px; } .st-row { display:grid; grid-template-columns:minmax(0,2.2fr) 1fr 1fr 1.5fr .9fr; gap:6px; padding:7px 4px; border-bottom:1px solid var(--line); align-items:baseline; } .st-row span { text-align:right; font-variant-numeric:tabular-nums; } .st-row b { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .st-head { color:var(--dim); font-size:12px; } .st-head span:first-child { text-align:left; } .st-row .bad { color:var(--bad); } .st-row small { color:inherit; opacity:.8; }
-.wo-cats { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:9px; } .wo-cats button { background:var(--panel2); border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:6px 12px; font-weight:700; font-size:13px; min-height:34px; } .wo-cats button.on { background:var(--acc); color:#1a1205; border-color:transparent; } .wo-cats.hidden { display:none; }
+.wo-cats { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:9px; } .wo-cats button { background:var(--panel2); border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:6px 14px; font-weight:700; font-size:13px; min-height:44px; } .wo-cats button.on { background:var(--acc); color:#1a1205; border-color:transparent; } .wo-cats.hidden { display:none; }
 .wo-card { text-align:left; background:var(--panel2); border:2px solid transparent; border-radius:12px; padding:11px; display:grid; gap:6px; }
 .wo-card.on { border-color:var(--acc); } .wo-card small { color:var(--dim); }
 .wo-bars { display:flex; align-items:flex-end; height:40px; gap:1px; } .wo-bars i { display:block; border-radius:2px 2px 0 0; min-width:2px; }
@@ -124,19 +124,19 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 /* 주행 */
 #ride { position:fixed; inset:0; overflow:hidden; background:#000; }
 #view { position:absolute; inset:0; width:100%; height:100%; display:block; }
-#hud { position:absolute; inset:0; pointer-events:none; font-variant-numeric:tabular-nums; --u:clamp(9px,1.25vw + .4vh,18px); font-size:var(--u); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#hud { position:absolute; inset:0; pointer-events:none; font-variant-numeric:tabular-nums; --u:clamp(10px,1.25vw + .4vh,18px); font-size:var(--u); --dim:#c3cedb; --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); }
 #hud button, #hud input { pointer-events:auto; }
-.h-left { position:absolute; left:1em; top:1em; display:grid; gap:.6em; justify-items:start; }
+.h-left { position:absolute; left:max(1em,var(--sl)); top:max(1em,var(--st)); display:grid; gap:.6em; justify-items:start; }
 .pbox { background:var(--glass); border-radius:1em; padding:.6em 1em .7em; min-width:11.5em; }
 .pline { font-size:4.4em; font-weight:900; line-height:1; letter-spacing:-.03em; } .pline small { font-size:.3em; color:var(--dim); margin-left:.3em; font-weight:700; letter-spacing:0; }
 .zbar { height:.45em; background:rgba(255,255,255,.14); border-radius:1em; margin:.5em 0 .35em; overflow:hidden; } .zbar i { display:block; height:100%; width:0; border-radius:1em; transition:width .2s; }
-.psub { color:#c9d3df; font-weight:700; font-size:.95em; }
-.batt { display:flex; align-items:center; gap:.4em; margin-top:.4em; font-size:.82em; font-weight:800; color:#c9d3df; } .batt > div { flex:1; height:.62em; background:rgba(255,255,255,.14); border-radius:.3em; overflow:hidden; } .batt i { display:block; height:100%; width:100%; background:#3ddc84; border-radius:.3em; transition:width .5s, background .5s; } .batt b { min-width:2.6em; text-align:right; }
+.psub { color:#c9d3df; font-weight:700; font-size:max(11px,.95em); }
+.batt { display:flex; align-items:center; gap:.4em; margin-top:.4em; font-size:max(11px,.82em); font-weight:800; color:#c9d3df; } .batt > div { flex:1; height:.62em; background:rgba(255,255,255,.14); border-radius:.3em; overflow:hidden; } .batt i { display:block; height:100%; width:100%; background:#3ddc84; border-radius:.3em; transition:width .5s, background .5s; } .batt b { min-width:2.6em; text-align:right; }
 .batt.low b { color:#ff5d5d; } .batt.low > div { animation:battPulse 1s infinite; } @keyframes battPulse { 50% { opacity:.45; } }
-.mini { display:flex; gap:.6em; } .mini > div { background:var(--glass); border-radius:.8em; padding:.4em .8em; } .mini b { font-size:1.9em; font-weight:800; } .mini small { color:var(--dim); margin-left:.3em; font-weight:700; }
-.badge { background:#1f6fb5; color:#fff; font-weight:800; border-radius:99px; padding:.35em .9em; } .badge.top { background:rgba(10,14,19,.78); border:1px solid rgba(255,178,36,.6); font-size:.9em; }
-.h-top { position:absolute; left:50%; top:1em; transform:translateX(-50%); display:grid; gap:.6em; justify-items:center; width:min(36em,46vw); }
-.pill { display:flex; gap:1.3em; background:var(--glass); border-radius:1em; padding:.5em 1.2em; white-space:nowrap; } .pill div { display:grid; justify-items:center; } .pill b { font-size:1.75em; font-weight:800; line-height:1.1; } .pill small { color:var(--dim); font-weight:700; font-size:.82em; }
+.mini { display:flex; flex-wrap:wrap; gap:.6em; max-width:calc(50vw - min(18em,23vw) - 2em - var(--sl)); } .mini > div { background:var(--glass); border-radius:.8em; padding:.4em .8em; } .mini b { font-size:1.9em; font-weight:800; } .mini small { color:var(--dim); margin-left:.3em; font-weight:700; font-size:max(11px,.82em); }
+.badge { background:#1f6fb5; color:#fff; font-weight:800; border-radius:99px; padding:.35em .9em; } .badge.top { background:rgba(10,14,19,.78); border:1px solid rgba(255,178,36,.6); font-size:max(11px,.9em); }
+.h-top { position:absolute; left:50%; top:max(1em,var(--st)); transform:translateX(-50%); display:grid; gap:.6em; justify-items:center; width:min(36em,46vw); }
+.pill { display:flex; gap:1.3em; background:var(--glass); border-radius:1em; padding:.5em 1.2em; white-space:nowrap; } .pill div { display:grid; justify-items:center; } .pill b { font-size:1.75em; font-weight:800; line-height:1.1; } .pill small { color:var(--dim); font-weight:700; font-size:max(11px,.82em); }
 .seg, .wo { background:var(--glass); border-radius:1em; padding:.6em .9em; width:100%; display:grid; gap:.35em; border:1px solid rgba(255,255,255,.12); }
 .quest { background:var(--glass); border-radius:1em; padding:.5em .9em; width:100%; display:grid; gap:.3em; border:2px solid rgba(255,178,36,.8); }
 .q-mid { display:flex; justify-content:space-between; align-items:baseline; gap:1em; font-weight:700; } #qText { color:#dfe7ef; font-size:.95em; } #qVal { font-size:1.5em; font-weight:900; color:#ff8a8a; white-space:nowrap; }
@@ -144,30 +144,33 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .quest.lead { animation:qpulse .7s ease-in-out infinite alternate; } .quest.ok { border-color:var(--ok); } .quest.ok #qName { color:var(--ok); } .quest.fail { border-color:#6b7684; } .quest.fail #qName { color:#aeb8c4; }
 @keyframes qpulse { from { box-shadow:0 0 0 0 rgba(255,178,36,0); } to { box-shadow:0 0 0 .4em rgba(255,178,36,.4); } }
 .mission .q-list { display:flex; flex-wrap:wrap; gap:.3em; margin-top:.35em; } .q-list i { font-style:normal; font-size:.82em; font-weight:700; padding:.15em .55em; border-radius:99px; background:rgba(61,220,132,.16); color:#8ff0b8; } .q-list i.no { background:rgba(255,255,255,.07); color:#9aa7b6; text-decoration:line-through; }
-.seg-top { display:flex; justify-content:space-between; gap:1em; font-weight:700; } .seg-top span, .seg-top small { color:#c9d3df; }
+.seg-top { display:flex; justify-content:space-between; gap:1em; font-weight:700; } .seg-top span, .seg-top small { color:#c9d3df; } .seg-top small { font-size:max(11px,.83em); }
 .seg-mid { display:flex; justify-content:space-between; align-items:baseline; } #segTime { font-size:2.1em; font-weight:900; } #segDelta { font-weight:800; }
 .bar { height:.5em; background:rgba(255,255,255,.14); border-radius:1em; overflow:hidden; } .bar i { display:block; height:100%; width:0; background:var(--acc); } .bar.thin { height:.28em; }
 .wo-mid { display:flex; justify-content:space-between; align-items:baseline; font-weight:700; } .wo-mid b { font-size:2em; font-weight:900; color:var(--acc); }
 .wo-track { position:relative; height:1.1em; background:rgba(255,255,255,.12); border-radius:1em; } .wo-track em { position:absolute; left:40%; width:20%; top:0; bottom:0; background:rgba(61,220,132,.3); border-radius:.3em; } .wo-track i { position:absolute; top:-.2em; width:.6em; height:1.5em; margin-left:-.3em; border-radius:.3em; background:#fff; transition:left .25s; }
 .toast { background:rgba(10,14,19,.86); border-radius:99px; padding:.55em 1.2em; font-weight:800; font-size:1.15em; text-align:center; border:1px solid rgba(255,255,255,.15); }
 .toast.go { background:var(--acc); color:#151515; border-color:transparent; } .toast.good { background:#12804a; border-color:transparent; }
-.h-right { position:absolute; right:1em; top:1em; display:grid; gap:.6em; justify-items:end; }
-.btns { display:flex; gap:.5em; justify-content:flex-end; } .btns button svg { display:block; margin:auto; } .btns button { width:2.9em; height:2.9em; min-width:40px; min-height:40px; border-radius:.8em; border:0; background:var(--glass); color:#fff; font-size:1.05em; font-weight:800; }
+.h-right { position:absolute; right:max(1em,var(--sr)); top:max(1em,var(--st)); display:grid; gap:.6em; justify-items:end; }
+.btns { display:flex; gap:.5em; justify-content:flex-end; } .btns button svg { display:block; margin:auto; } .btns button { width:2.9em; height:2.9em; min-width:44px; min-height:44px; border-radius:.8em; border:0; background:var(--glass); color:#fff; font-size:1.05em; font-weight:800; }
 .riders { background:var(--glass); border-radius:1em; padding:.5em .6em; min-width:13.5em; display:grid; gap:.15em; }
 .rk-h { font-weight:900; font-size:1.5em; padding:0 .3em .15em; } .rk-h small { font-size:.6em; color:var(--dim); font-weight:700; }
 .rk { display:flex; align-items:center; gap:.5em; padding:.28em .4em; border-radius:.5em; font-weight:600; } .rk i { width:.7em; height:.7em; border-radius:50%; flex:none; } .rk .n { flex:1; white-space:nowrap; } .rk .g { color:#c9d3df; }
 .rk.me { background:rgba(255,178,36,.9); color:#151515; font-weight:800; } .rk.me .g { color:#151515; } .rk.gh { opacity:.85; border-top:1px dashed rgba(255,255,255,.25); border-radius:0; margin-top:.15em; }
-.h-bottom { position:absolute; left:1em; right:1em; bottom:.8em; display:grid; grid-template-columns:minmax(0,1fr); gap:.5em; }
+.h-bottom { position:absolute; left:max(1em,var(--sl)); right:max(1em,var(--sr)); bottom:max(.8em,var(--sb)); display:grid; grid-template-columns:minmax(0,1fr); gap:.5em; }
 .prof { display:flex; gap:.6em; align-items:stretch; background:var(--glass); border-radius:1em; padding:.45em; }
 #gradeBox { border-radius:.7em; min-width:5.6em; display:flex; align-items:baseline; justify-content:center; gap:.15em; padding:.5em .4em; align-self:stretch; align-items:center; transition:background .4s; } #gradeBox b { font-size:1.9em; font-weight:900; } #gradeBox small { font-weight:700; }
 #profile { flex:1 1 0; width:0; min-width:0; height:4.4em; display:block; }
-.sim { justify-self:start; display:flex; align-items:center; gap:.6em; background:var(--glass); border-radius:1em; padding:.4em .7em; font-weight:700; } .sim button { border:0; border-radius:.6em; background:#2a3646; color:#fff; padding:.5em .7em; font-weight:800; min-height:36px; } .sim input { width:min(34vw,16em); accent-color:var(--acc); } .sim span { color:#ffd98a; white-space:nowrap; }
+.sim { justify-self:start; display:flex; align-items:center; gap:.6em; background:var(--glass); border-radius:1em; padding:.4em .7em; font-weight:700; } .sim button { border:0; border-radius:.6em; background:#2a3646; color:#fff; padding:.5em .7em; font-weight:800; min-height:44px; min-width:44px; } .sim input { width:min(34vw,16em); accent-color:var(--acc); } .sim span { color:#ffd98a; white-space:nowrap; }
 .overlay { position:absolute; inset:0; background:rgba(5,8,12,.7); display:grid; place-items:center; z-index:10; }
-.sheet { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; display:grid; gap:10px; min-width:260px; } .sheet h2 { text-align:center; font-size:18px; color:var(--text); }
+.sheet { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; display:grid; gap:10px; min-width:260px; max-height:calc(100% - 12px); overflow:auto; } .sheet h2 { text-align:center; font-size:18px; color:var(--text); }
 
 @media (max-width:900px) { .routes { grid-template-columns:repeat(2,1fr); } }
 @media (max-height:480px) and (orientation:landscape) {
+  .h-top:has(#woPanel:not(.hidden)) #segPanel .seg-top, .h-top:has(#woPanel:not(.hidden)) #segPanel .bar { display:none; } .h-top:has(#woPanel:not(.hidden)) #segTime { font-size:1.15em; }
   .h-top.q-on #segPanel .seg-top, .h-top.q-on #segPanel .bar { display:none; } .h-top.q-on #segTime { font-size:1.15em; } .quest { padding:.35em .8em; gap:.2em; } #qVal { font-size:1.2em; }
+  .sheet { grid-template-columns:repeat(2,minmax(180px,1fr)); padding:12px 14px; gap:8px; } .sheet h2 { grid-column:1/-1; margin:0; font-size:16px; } .sheet #btnResume { grid-column:1/-1; }
+  .h-left { gap:.4em; } .mini { max-width:calc(50vw - min(15em,22vw) - 1.6em - var(--sl)); gap:.35em; } .mini > div { padding:.2em .45em; } .mini b { font-size:1.45em; } .mini small { margin-left:.15em; } .sim { justify-self:end; }
   #profile { height:3em; } .h-top { gap:.4em; width:min(30em,44vw); } #segTime { font-size:1.5em; } .seg, .wo { padding:.4em .8em; gap:.2em; } .pline { font-size:3.6em; } .wo-mid b { font-size:1.5em; }
 }
 @media (max-width:760px) {
@@ -181,7 +184,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
     padding:max(1em,env(safe-area-inset-top)) max(1em,env(safe-area-inset-right)) max(.8em,env(safe-area-inset-bottom)) max(1em,env(safe-area-inset-left)); }
   .h-left, .h-top, .h-right, .h-bottom { position:static; transform:none; }
   .h-left { grid-area:left; align-content:start; } .h-right { grid-area:right; align-content:start; } .h-top { grid-area:top; width:auto; } .h-bottom { grid-area:bottom; }
-  .mini { flex-wrap:wrap; } .pline { font-size:3.8em; } .pbox { min-width:10em; } .riders { min-width:0; }
+  .mini { max-width:none; } .sim input { width:24vw; } .pline { font-size:3.8em; } .pbox { min-width:10em; } .riders { min-width:0; }
   .pill { justify-self:stretch; justify-content:space-around; gap:1em; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
@@ -189,7 +192,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 /* 오르막 코치 · 라이드 분석 */
 .coach { border-radius:.9em; padding:.4em .8em; background:var(--glass); border:2px solid var(--acc); display:grid; gap:.05em; }
 .coach b { font-size:1.05em; }
-.coach small { font-size:.82em; color:var(--dim); font-weight:700; }
+.coach small { font-size:max(11px,.82em); color:var(--dim); font-weight:700; }
 .coach.ok { border-color:var(--ok); }
 .coach.ok b { color:var(--ok); }
 .coach.adj b { color:var(--acc); }
@@ -214,9 +217,9 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .mywo input, .mywo textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:9px; padding:10px 12px; font:inherit; font-size:15px; resize:vertical; }
 .mywo .wo-bars { height:44px; }
 /* GPX 내 코스 · 체력 추이 · 파워 커브 */
-.gpx-btn { display:inline-flex; align-items:center; background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:9px 15px; font-weight:700; cursor:pointer; min-height:42px; }
+.gpx-btn { display:inline-flex; align-items:center; background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:9px 15px; font-weight:700; cursor:pointer; min-height:44px; }
 .gpx-msg { color:var(--dim); font-size:12.5px; line-height:1.45; flex:1 1 200px; min-width:0; } .gpx-msg.bad { color:var(--bad); } .gpx-msg.ok { color:var(--ok); }
-.r-del { justify-self:start; font-size:12px; font-weight:700; color:var(--bad); border:1px solid #5a2a2e; border-radius:7px; padding:4px 10px; }
+.r-del { justify-self:start; font-size:12px; font-weight:700; color:var(--bad); border:1px solid #5a2a2e; border-radius:7px; padding:4px 14px; min-height:44px; display:inline-flex; align-items:center; margin-top:4px; }
 .fit-chart { height:150px; margin-top:4px; } .pc-chart { height:180px; }
 .totals div.nb { outline:1px solid rgba(61,220,132,.55); } .totals div.nb small { color:var(--ok); }
 #ftpUpCard { border-color:rgba(255,178,36,.55); } #ftpUpCard h2 { color:var(--text); font-size:17px; } #ftpUpCard p { margin:0 0 12px; line-height:1.5; }
@@ -333,7 +336,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <h2>최근 라이드</h2>
       <div id="history"></div>
     </section>
-    <div class="row end" style="margin-top:6px"><small id="bakMsg" class="gpx-msg"></small><button id="btnBackup" class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 백업 파일 저장</button><label class="btn ghost" style="min-height:40px;padding:8px 12px;font-size:13.5px;cursor:pointer">백업 불러오기<input type="file" id="bakFile" accept=".json,application/json,text/plain,application/octet-stream" hidden></label><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
+    <div class="row end" style="margin-top:6px"><small id="bakMsg" class="gpx-msg"></small><button id="btnBackup" class="btn ghost" style="min-height:44px;padding:8px 12px;font-size:13.5px">기록 백업 파일 저장</button><label class="btn ghost" style="min-height:44px;padding:8px 12px;font-size:13.5px;cursor:pointer">백업 불러오기<input type="file" id="bakFile" accept=".json,application/json,text/plain,application/octet-stream" hidden></label><button id="btnWipe" class="btn ghost danger" style="min-height:44px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
     <details class="card diag" id="cardDiag"><summary>기기 점검 <small>태블릿·폰에서 처음 탈 때: 연결과 화면 속도를 한 번에 확인하고 복사할 수 있어요</small></summary>
       <pre id="diagTxt"></pre>
       <div class="row end"><small id="diagMsg" class="gpx-msg"></small><button id="btnDiag" class="btn ghost">다시 읽기</button><button id="btnDiagCopy" class="btn">복사</button></div>
@@ -407,6 +410,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <button id="btnGfx" class="btn ghost">화면: 3D</button>
       <button id="btnCam" class="btn ghost">카메라: 기본</button>
       <button id="btnRecon" class="btn ghost">파워미터 다시 연결</button>
+      <button id="btnReconHr" class="btn ghost">심박계 연결</button>
       <button id="btnEnd" class="btn ghost danger">라이드 끝내기</button>
     </div>
   </div>
@@ -443,20 +447,33 @@ const Store = {
   key: 'indoorRide.v1', d: null,
   defaults() {
     return {
-      v: 1,
+      v: 2,
       settings: { weight: 70, bike: 9, ftp: 200, hrMax: 0, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
       history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }, tour: null, tours: []
     };
   },
+  // 저장된 값의 꼴이 틀어져 있으면(깨진 백업, 옛 버전) 그 칸만 기본값으로 되돌린다. 하나가 깨져서 앱이 안 열리는 일이 없게
+  fix(d) {
+    const def = this.defaults(), obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    for (const k in def) { const a = def[k]; if (a === null) { if (d[k] != null && !obj(d[k])) d[k] = null; } else if (Array.isArray(a) ? !Array.isArray(d[k]) : typeof a === 'object' ? !obj(d[k]) : typeof a === 'number' ? !Number.isFinite(d[k]) : typeof d[k] !== typeof a) d[k] = a; }
+    const S = d.settings = Object.assign({}, def.settings, d.settings), lim = { weight: [30, 150], bike: [5, 25], ftp: [60, 500], hrMax: [0, 230], weeklyGoal: [5, 1000], laps: [1, 20], difficulty: [0, 2], jersey: [0, 99], planDays: [3, 5] };
+    for (const k in lim) S[k] = Number.isFinite(S[k]) ? clamp(S[k], lim[k][0], lim[k][1]) : def.settings[k];
+    if (!['race', 'free', 'workout'].includes(S.mode)) S.mode = 'race';
+    d.totals = Object.assign({}, def.totals, d.totals); for (const k in def.totals) if (!Number.isFinite(d.totals[k])) d.totals[k] = 0;
+    d.history = d.history.filter(h => obj(h) && Number.isFinite(h.date) && typeof h.day === 'string' && Number.isFinite(h.dist) && Number.isFinite(h.time)).slice(0, 40);
+    for (const k of ['prs', 'ghosts']) for (const i in d[k]) if (!obj(d[k][i]) || !Number.isFinite(d[k][i].time)) delete d[k][i];
+    if (d.tour && !Array.isArray(d.tour.st)) d.tour = null;
+    if (!(d.v >= 2)) { for (const k of ['dongbu:1', 'dongbu:2', 'jirisan:0']) delete d.prs[k]; d.v = 2; }      // 2: KOM 자리를 실제 오르막에 맞춰 옮긴 세 구간은 옛 기록과 견줄 수 없다
+    return d;
+  },
   load() {
-    let d = null;
-    try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) { }
+    let d = null, raw = null;
+    try { raw = localStorage.getItem(this.key); d = JSON.parse(raw); } catch (e) { }
+    if (raw && (!d || typeof d !== 'object')) { try { localStorage.setItem(this.key + '.bad', raw); } catch (e) { } }      // 못 읽은 기록은 덮어쓰기 전에 따로 남겨 둔다
     const def = this.defaults();
     if (d && typeof d === 'object') {
-      this.d = Object.assign(def, d);
-      this.d.settings = Object.assign(this.defaults().settings, d.settings || {});
-      this.d.totals = Object.assign(this.defaults().totals, d.totals || {});
+      this.d = this.fix(d);
     } else this.d = def;
   },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); return true; } catch (e) { return false; } },
@@ -498,7 +515,7 @@ const Sensors = {
   src: 'none',            // 'ble' | 'sim' | 'none'
   bleOk: false, bleMsg: '',
   pDev: null, pConn: false, pName: '', pBatt: null, manual: false, retrying: false,
-  hDev: null, hConn: false, hName: '',
+  hDev: null, hConn: false, hName: '', hManual: false, hRetry: false,
   raw: 0, cad: 0, hrv: 0, tData: 0, tCrank: 0, tHr: 0, prevCrank: null, pkts: 0,
   simTarget: 150, simAuto: false, simT: 0, err: '',
   logs: [], onChange() { },
@@ -515,42 +532,49 @@ const Sensors = {
     this.onChange(); return this.bleOk;
   },
 
+  // 응답이 없는 채로 멈춘 블루투스 요청을 ms 뒤에 포기한다 (안드로이드에서는 연결 요청이 끝없이 기다리는 일이 있다)
+  _within(p, ms) { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('응답이 없어요')), ms); })]).finally(() => clearTimeout(t)); },
+  _link(dev, ms) { return this._within(dev.gatt.connect(), ms).catch(e => { try { dev.gatt.disconnect(); } catch (er) { } throw e; }); },
+  // 끊긴 센서를 다시 잇는다: 처음 30초는 2초마다, 그 뒤로는 5초마다, 길게는 20분. go() 가 false 면 그만둔다
+  async _again(go, open) { const t0 = Date.now(); for (let i = 1; go() && Date.now() - t0 < 12e5; i++) { try { await open(); } catch (e) { } if (go()) await sleep(i <= 15 ? 2000 : 5000); } },      // 이어지자마자 다시 끊긴 경우도 go() 로 알아차린다
+
   /* --- 파워미터 --- */
   async connectPower() {
     if (this.pConn) { this.manual = true; if (this.pDev && this.pDev.gatt.connected) this.pDev.gatt.disconnect(); else this._pLost(); return; }
     this.err = '';
     try {
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC_POWER] }, { namePrefix: 'ASSIOMA' }], optionalServices: [SVC_BATT] });
-      if (this.pDev) this.pDev.removeEventListener('gattserverdisconnected', this._pLostB);
-      this.pDev = dev; this.manual = false;
+      if (this.pDev) { this.pDev.removeEventListener('gattserverdisconnected', this._pLostB); if (this.pDev !== dev) try { this.pDev.gatt.disconnect(); } catch (e) { } }
+      this.pDev = dev; this.manual = false; if (this.src === 'sim') this.src = 'none';
       this._pLostB = this._pLostB || (() => this._pLost());
       dev.addEventListener('gattserverdisconnected', this._pLostB);
-      await this._openPower();
+      try { await this._openPower(); } catch (e) { if (this.pConn) return; this.manual = true; try { dev.gatt.disconnect(); } catch (er) { } throw e; }      // 반쯤 이어진 채로 두면 페달이 다음 검색에 안 나타난다
     } catch (e) {
-      if (e.name === 'NotFoundError') this.log('기기 선택을 취소했어요.');
+      if (e.name === 'NotFoundError' && !this.manual) this.log('기기 선택을 취소했어요.');
       else { this.err = e.name === 'SecurityError' ? '이 화면에서는 블루투스 사용이 막혀 있어요. 크롬에서 https 주소로 직접 열어 주세요.' : '파워미터 연결 실패: ' + e.message + ' — 페달을 돌려 깨우고, Favero 앱이 켜져 있으면 끈 뒤 다시 시도해 주세요.'; this.log('파워미터 연결 실패: ' + e.name + ' – ' + e.message); }
     }
   },
   async _openPower() {
-    const server = await this.pDev.gatt.connect();
+    const dev = this.pDev, server = await this._link(dev, 20000);
     const svc = await server.getPrimaryService(SVC_POWER);
     const ch = await svc.getCharacteristic(CHR_POWER);
-    ch.addEventListener('characteristicvaluechanged', ev => this._onPower(ev.target.value));
+    if (dev !== this.pDev) throw new Error('다른 기기로 바꿨어요');
+    this._pData = this._pData || (ev => this._onPower(ev.target.value));
+    if (this.pCh) this.pCh.removeEventListener('characteristicvaluechanged', this._pData);      // 다시 이었을 때 같은 값을 두 번 받지 않게
+    this.pCh = ch; ch.addEventListener('characteristicvaluechanged', this._pData);
     await ch.startNotifications();
-    this.pConn = true; this.src = 'ble'; this.prevCrank = null; this.pkts = 0; this.pName = this.pDev.name || '파워미터';
+    this.pConn = true; this.err = ''; this.prevCrank = null; this.pkts = 0; this.pName = dev.name || '파워미터'; if (this.src !== 'sim') this.src = 'ble';      // 다시 잇는 사이에 시뮬레이션으로 바꿨으면 그대로 둔다
     this.log('파워미터 연결됨: ' + this.pName);
-    try { const b = await (await (await server.getPrimaryService(SVC_BATT)).getCharacteristic(CHR_BATT)).readValue(); this.pBatt = b.getUint8(0); this.onChange(); } catch (e) { }
+    this._batt(server);      // 배터리는 기다리지 않는다(읽는 사이에 끊기면 다시 잇기가 막힌다)
   },
+  async _batt(server) { try { const b = await (await (await server.getPrimaryService(SVC_BATT)).getCharacteristic(CHR_BATT)).readValue(); this.pBatt = b.getUint8(0); this.onChange(); } catch (e) { } },
   async _pLost() {
-    this.pConn = false; this.onChange();
-    if (this.manual || !this.pDev) { this.log('파워미터 연결을 끊었어요.'); if (this.src === 'ble') this.src = 'none'; return; }
+    this.pConn = false; this.raw = 0; this.cad = 0; this.onChange();
+    if (this.manual || !this.pDev) { this.log('파워미터 연결을 끊었어요.'); if (this.src === 'ble') this.src = 'none'; this.onChange(); return; }
     if (this.retrying) return;
     this.retrying = true; this.log('파워미터 연결이 끊겨 다시 연결합니다.');
-    for (let i = 1; i <= 15 && !this.manual; i++) {
-      try { await this._openPower(); this.retrying = false; return; }
-      catch (e) { await sleep(2000); }
-    }
-    this.retrying = false; this.log('다시 연결하지 못했어요. 페달을 돌려 깨운 뒤 다시 연결해 주세요.');
+    const dev = this.pDev; await this._again(() => !this.manual && !this.pConn && this.pDev === dev, () => this._openPower());
+    this.retrying = false; if (!this.pConn && this.pDev === dev && !this.manual) this.log('다시 연결하지 못했어요. 페달을 돌려 깨운 뒤 다시 연결해 주세요.'); else this.onChange();
   },
   _onPower(dv) {
     if (this.tap) { try { this.tap(dv); } catch (e) { } }      // 기기 점검(Diag)이 받은 그대로를 적어 둔다
@@ -576,16 +600,35 @@ const Sensors = {
 
   /* --- 심박계 (선택) --- */
   async connectHR() {
-    if (this.hConn) { if (this.hDev && this.hDev.gatt.connected) this.hDev.gatt.disconnect(); this.hConn = false; this.onChange(); return; }
+    if (this.hConn) { this.hManual = true; if (this.hDev && this.hDev.gatt.connected) this.hDev.gatt.disconnect(); else this._hLost(); return; }
     try {
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC_HR] }] });
-      this.hDev = dev;
-      dev.addEventListener('gattserverdisconnected', () => { this.hConn = false; this.onChange(); });
-      const ch = await (await (await dev.gatt.connect()).getPrimaryService(SVC_HR)).getCharacteristic(CHR_HR);
-      ch.addEventListener('characteristicvaluechanged', ev => { const v = ev.target.value; this.hrv = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1); this.tHr = Date.now(); });
-      await ch.startNotifications();
-      this.hConn = true; this.hName = dev.name || '심박계'; this.log('심박계 연결됨: ' + this.hName);
+      if (this.hDev) { this.hDev.removeEventListener('gattserverdisconnected', this._hLostB); if (this.hDev !== dev) try { this.hDev.gatt.disconnect(); } catch (e) { } }
+      this.hDev = dev; this.hManual = false; this._hLostB = this._hLostB || (() => this._hLost());
+      dev.addEventListener('gattserverdisconnected', this._hLostB);
+      await this._openHR();
     } catch (e) { if (e.name !== 'NotFoundError') this.log('심박계 연결 실패: ' + e.message); }
+  },
+  async _openHR() {
+    const dev = this.hDev, ch = await (await (await this._link(dev, 20000)).getPrimaryService(SVC_HR)).getCharacteristic(CHR_HR);
+    if (dev !== this.hDev) throw new Error('다른 기기로 바꿨어요');
+    this._hData = this._hData || (ev => this._onHR(ev.target.value));
+    if (this.hCh) this.hCh.removeEventListener('characteristicvaluechanged', this._hData);
+    this.hCh = ch; ch.addEventListener('characteristicvaluechanged', this._hData);
+    await ch.startNotifications();
+    this.hConn = true; this.hName = dev.name || '심박계'; this.log('심박계 연결됨: ' + this.hName);
+  },
+  async _hLost() {
+    this.hConn = false; this.hrv = 0; this.onChange();
+    if (this.hManual || !this.hDev) { this.log('심박계 연결을 끊었어요.'); return; }
+    if (this.hRetry) return;
+    this.hRetry = true; this.log('심박계 연결이 끊겨 다시 연결합니다.');
+    const dev = this.hDev; await this._again(() => !this.hManual && !this.hConn && this.hDev === dev, () => this._openHR());
+    this.hRetry = false; this.onChange();
+  },
+  _onHR(v) {
+    if (v.byteLength < 2) return; const wide = v.getUint8(0) & 1; if (wide && v.byteLength < 3) return;
+    const h = wide ? v.getUint16(1, true) : v.getUint8(1); if (h > 250) return; this.hrv = h; this.tHr = Date.now();      // 피부에서 떨어지면 0 을 보내는 기기가 있다 → 0 은 「심박 없음」
   },
 
   /* --- 시뮬레이션 --- */
@@ -682,13 +725,13 @@ const ROUTE_DEFS = [
     id: 'dongbu', name: '동부 5고개', tag: '고개 넘기', theme: 'hills', desc: '경기 동부의 고개 다섯을 잇달아 넘는 18 km. 오르막마다 KOM.',
     sections: [[600, 0, 0], [900, 5.5, 1.5], [400, 7.5, -2], [900, -6, 2], [500, -2, -1], [500, 0, 0], [1100, 4.5, -1.5], [500, 6.5, 2], [1000, -5.5, -2], [600, -3, 1], [600, 0, 0],
       [700, 6, 2], [600, 8.5, -2.5], [900, -7, 2], [700, -3.5, -1.5], [500, 0, 0], [1200, 4, 1.5], [400, 7, -2], [1100, -5, 2], [600, -2.5, -1], [500, 0, 0], [800, 5, -1.5], [500, 9, 2.5], [900, -6.5, -2], [600, -4, 1.5], [500, 0, 0]],
-    timed: [{ type: 'kom', name: '첫 고개 KOM', start: 600, len: 1300 }, { type: 'kom', name: '셋째 고개 KOM', start: 8700, len: 1300 }, { type: 'kom', name: '마지막 고개 KOM', start: 15300, len: 1300 }]
+    timed: [{ type: 'kom', name: '첫 고개 KOM', start: 600, len: 1300 }, { type: 'kom', name: '셋째 고개 KOM', start: 7600, len: 1300 }, { type: 'kom', name: '마지막 고개 KOM', start: 14800, len: 1300 }]
   },
   {
     id: 'jirisan', name: '지리산 정령치', tag: '긴 업힐', theme: 'forest', desc: '지리산 고갯길을 본뜬 숲길. 6.6 km를 평균 7%쯤으로 쉬지 않고 올라요.',
     sections: [[500, 0, 0], [400, 3, 1.5], [600, 6, -2.5], [500, 8, 2.5], [400, 6.5, -3], [600, 7.5, 2], [500, 9.5, -2.5], [400, 6, 3], [500, 8, -2], [600, 7, 2.5], [500, 9, -3], [400, 7.5, 2], [500, 5.5, -1.5], [200, 2, 0], [300, 0, 0],
       [700, -8, -3], [600, -7, 2.5], [700, -9, -2.5], [600, -7.5, 3], [700, -8, -2], [600, -6.5, 2], [600, -6, -1.5], [500, -4, 1], [500, -2, 0]],
-    timed: [{ type: 'kom', name: '정령치 KOM', start: 900, len: 6600 }]
+    timed: [{ type: 'kom', name: '정령치 KOM', start: 500, len: 6100 }]
   }
 ];
 
@@ -734,7 +777,7 @@ function curveAt(rt, z) { z = ((z % rt.len) + rt.len) % rt.len; return rt.curve[
 function stepSpeed(v, power, grade, mass, cda, dt) {
   const th = Math.atan(grade);
   const F = mass * 9.81 * Math.sin(th) + mass * 9.81 * 0.005 * Math.cos(th) + 0.5 * 1.2 * cda * v * v;
-  v += ((power * 0.975) / Math.max(v, 1.2) - F) / (mass * 1.02) * dt;
+  v += (Math.min(power * 0.975 / Math.max(v, 0.15), mass * 2.2) - F) / (mass * 1.02) * dt;      // 느릴 때 미는 힘은 체중에 비례한 값까지만(출발이 튀지 않게). 가파른 오르막에서 약하게 밟아도 천천히 나아간다
   return clamp(v, 0, 21);
 }
 const CDA = 0.35;
@@ -869,8 +912,8 @@ const ACHS = [
   { id: 'c1000', icon: '⛰️', name: '천 미터 클럽', desc: '누적 상승 1,000 m', test: s => s.totals.climb >= 1000 },
   { id: 'pr', icon: '⚡', name: '기록 갱신', desc: '구간 PR 세우기', test: (s, r) => r.newPr > 0 },
   { id: 'kom', icon: '👑', name: '정상 정복', desc: '고갯길 KOM 완주', test: (s, r) => r.segs.some(x => x.key.startsWith('alpine')) },
-  { id: 'win', icon: '🥇', name: '우승', desc: '레이스 1위', test: (s, r) => r.mode === 'race' && r.place === 1 },
-  { id: 'podium', icon: '🏅', name: '포디움', desc: '레이스 3위 이내', test: (s, r) => r.mode === 'race' && r.place > 0 && r.place <= 3 },
+  { id: 'win', icon: '🥇', name: '우승', desc: '레이스 1위', test: (s, r) => r.mode === 'race' && r.completed && r.place === 1 },
+  { id: 'podium', icon: '🏅', name: '포디움', desc: '레이스 3위 이내', test: (s, r) => r.mode === 'race' && r.completed && r.place > 0 && r.place <= 3 },
   { id: 'sprint', icon: '💥', name: '스프린터', desc: '5초 파워가 FTP의 2.5배', test: (s, r) => r.best[5] >= r.ftp * 2.5 },
   { id: 'ftp20', icon: '🔥', name: '역치 돌파', desc: '20분 파워가 FTP 이상', test: (s, r) => r.best[1200] >= r.ftp },
   { id: 'cad', icon: '🌀', name: '케이던스 장인', desc: '20분 이상, 평균 90 rpm', test: (s, r) => r.time >= 1200 && r.avgCad >= 90 },
@@ -953,13 +996,15 @@ const R = {
     if (on && !lite && !this.cH && !this.noT3) {
       const cH = mk(); this.c.insertAdjacentElement('afterend', cH); let ok = false;
       try { ok = typeof T3 !== 'undefined' && T3.init(cH); } catch (e) { console.warn('고급 3D 를 켜지 못했습니다: ' + e.message); }
-      if (ok) { this.cH = cH; cH.addEventListener('webglcontextlost', e => { e.preventDefault(); T3.ok = false; this.noT3 = true; if (this.t3) this.fall3d(); }); }
+      if (ok) { this.cH = cH; cH.addEventListener('webglcontextlost', e => { e.preventDefault(); T3.ok = false; this.noT3 = this.gone = true; if (this.t3) this.fall3d(); });
+        cH.addEventListener('webglcontextrestored', () => { if (!this.gone) return; this.gone = false; T3.ok = true; this.noT3 = false; for (const o of T3.riders) T3.unsnap(o); this.back3d(); }); }      // 그래픽 칩이 돌아오면 고급 3D 로 되돌아간다
       else { cH.remove(); this.noT3 = true; }
     }
     this.t3 = !!(on && !lite && this.cH && T3.ok && !this.noT3);
     if (on && !this.t3 && !this.c3 && !this.no3d) {
       const c3 = mk(); this.c.insertAdjacentElement('afterend', c3);
-      if (G3.init(c3)) { this.c3 = c3; c3.width = this.W; c3.height = this.H; c3.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.ok = false; this.no3d = true; this.use3d(false); }); }
+      if (G3.init(c3)) { this.c3 = c3; c3.width = this.W; c3.height = this.H; c3.addEventListener('webglcontextlost', e => { e.preventDefault(); G3.ok = false; this.no3d = true; this.use3d(false); });
+        c3.addEventListener('webglcontextrestored', () => { if (G3.init(c3)) { this.no3d = false; this.back3d(); } }); }
       else { c3.remove(); this.no3d = true; }
     }
     this.g3 = !!(on && !this.t3 && this.c3 && G3.ok);
@@ -968,11 +1013,13 @@ const R = {
     if (this.cT) this.cT.style.display = this.t3 || this.g3 ? 'block' : 'none';
     return this.t3 || this.g3;
   },
+  // 끊겼던 GPU 연결이 돌아왔을 때: 달리는 중이면 장면을 다시 만든다
+  back3d() { if (typeof Game !== 'undefined' && Game.running && Game.ride && Store.d.settings.gfx !== '2d') { this.setRoute(Game.ride.rt); this.resize(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); } },
   // 지금 코스의 3D 장면을 만든다. 고급 3D 를 못 만들면 가벼운 3D 로, 그것도 안 되면 2D 로.
   build3d() {
     const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
     if (this.t3) {
-      try { const gq = Store.d.settings.gq; this.qH = gq === 'best' ? 0 : gq === 'smooth' ? 2 : gq === 'light' ? 3 : clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH);      // 화질을 직접 골랐으면 그 단계에서(선명하게 0 · 부드럽게 2 · 가볍게 3), 자동이면
+      try { const gq = Store.d.settings.gq; this.qH = gq === 'best' ? 0 : gq === 'smooth' ? 2 : gq === 'light' ? 3 : this.autoLv(); this.lv0 = this.qH; T3.level(this.qH);      // 화질을 직접 골랐으면 그 단계에서(선명하게 0 · 부드럽게 2 · 가볍게 3), 자동이면
         T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
       catch (e) { console.warn('고급 3D 장면을 만들지 못해 가벼운 화면으로 그립니다: ' + e.message); this.noT3 = true; this.use3d(true); }
     }
@@ -980,6 +1027,12 @@ const R = {
       try { G3.setRoute(rt, this.theme); this.resize(); }
       catch (e) { console.warn('3D 지형을 만들지 못해 2D 로 그립니다: ' + e.message); this.no3d = true; this.use3d(false); }
     }
+  },
+  // 자동 화질의 시작 단계. 열·절전 때문에 하루 느렸던 기기가 낮은 단계에 굳지 않게, 사흘에 한 번은 한 단계 위에서 시작해 본다(1분을 버티면 그 단계로 올린다)
+  autoLv() {
+    const S = Store.d.settings, base = T3.mobile ? 1 : 0, lv = clamp(Math.max(base, S.t3lv | 0), 0, 3); this.tryLv = 0;
+    if (lv > base && !this.lock3d && Date.now() - (S.t3try || 0) > 3 * 864e5) { S.t3try = Date.now(); this.tryLv = performance.now() + 60000; return lv - 1; }
+    return lv;
   },
   // 고급 3D 를 더 쓸 수 없을 때(느림·오류·GPU 끊김) 가벼운 화면으로 내려간다
   fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
@@ -1040,8 +1093,11 @@ const R = {
         const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
         if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
         const gq = Store.d.settings.gq;      // 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다
-        this.slow3 = !this.lock3d && this.fint > (gq === 'best' && this.qH < 3 ? 45 : this.qH < 3 ? 21 : 40) ? this.slow3 + 1 : 0;
-        if (this.slow3 > 90) { this.slow3 = 0; this.fint = 16; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); if (!gq) { Store.d.settings.t3lv = this.qH; Store.save(); } } else { this.fall3d(true); return this.frame(v); } }
+        if (this.tryLv && tn > this.tryLv && !this.slow3) { this.tryLv = 0; Store.d.settings.t3lv = this.qH; Store.d.settings.t3try = 0; Store.save(); }      // 한 단계 위에서 1분을 버텼다 → 그 단계로 올리고, 다음 라이드에 또 한 단계 올려 본다
+        // 화면이 초당 30장으로 묶인 기기(절전 모드)는 가장 가벼운 단계에서도 33 ms 다 → 단계를 내린 것이 헛일이므로 처음 단계로 되돌린다
+        if (!this.lock3d && !this.cap30 && !gq && this.qH === 3 && this.lv0 < 3 && this.fint > 32 && this.fint < 34.8) { if (++this.at33 > 120) { this.cap30 = true; this.fint = 33; this.qH = this.lv0; T3.level(this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); } } else this.at33 = 0;
+        this.slow3 = !this.lock3d && this.fint > (this.qH < 3 ? (gq === 'best' || this.cap30 ? 45 : 21) : 40) ? this.slow3 + 1 : 0;
+        if (this.slow3 > 90) { this.slow3 = 0; this.fint = this.cap30 ? 33 : 16; this.tryLv = 0; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); if (!gq) { Store.d.settings.t3lv = this.qH; Store.save(); } } else { this.fall3d(true); return this.frame(v); } }
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
       try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }
@@ -1964,7 +2020,8 @@ const T3 = {
     this.mBright = sm(T3_BRIGHT_FS, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } }); this.mBlur = sm(T3_BLUR_FS, { tMap: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.mFinal = sm(T3_FINAL_FS, { tMap: { value: null }, tBloom: { value: null }, uBloom: { value: 0.55 }, uVig: { value: 0.55 }, uSat: { value: 1.1 }, uSharp: { value: 0.6 }, uPx: { value: new THREE.Vector2() } });
     this.hdr = rd.capabilities.isWebGL2 && (rd.extensions.has('EXT_color_buffer_float') || rd.extensions.has('EXT_color_buffer_half_float'));      // 없으면 후처리를 하지 않는다
-    this.mobile = (navigator.maxTouchPoints || 0) > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');                    // 폰·태블릿은 후처리 없이, 그림자 지도를 작게
+    this.mobile = (navigator.maxTouchPoints || 0) > 0 && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.userAgentData && navigator.userAgentData.platform === 'Android') || matchMedia('(pointer:coarse)').matches);      // (큰 태블릿은 「데스크톱 사이트」로 열려 이름에 Android 가 없을 수 있다)
+                       // 폰·태블릿은 후처리 없이, 그림자 지도를 작게
     this.ok = true; return true;
   },
   // 후처리용 버퍼 (화면 크기가 바뀌면 다시 만든다)
@@ -2066,7 +2123,7 @@ const T3 = {
   clear() {
     for (const c of this.chunks.values()) { this.world.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } this.chunks.clear();
     for (const b of this.buckets.values()) { this.propG.remove(b.mesh); b.mesh.dispose(); } this.buckets.clear(); this._bk = null; this.dynB = []; if (this.anims) this.anims.length = 0;
-    for (const s of this.singles.values()) this.propG.remove(s); this.singles.clear();
+    for (const s of this.singles.values()) { this.propG.remove(s); const d = s.userData.decal; if (d) { d.geometry.dispose(); d.material.map.dispose(); d.material.dispose(); } } this.singles.clear();
     while (this.backG.children.length) { const m = this.backG.children[0]; this.backG.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
   },
   // 도로 무늬: 아스팔트 + 갓길 + 흰 가장자리선 + 노란 점선. 가로 = 길 폭 8.84 m, 세로 = 12 m 되풀이
@@ -6091,8 +6148,9 @@ const T3Life = (() => {
 const Game = {
   ride: null, timeScale: 1, last: 0, hudT: 0, toastQ: [], toastUntil: 0, running: false,
 
-  start() {
-    const s = Store.d.settings, ts = Tour.take(), rt = ROUTES[ts ? ts.route : s.route] || ROUTES.river, mode = ts ? 'race' : s.mode, laps = mode === 'race' ? (ts ? ts.laps : s.laps) : 0;      // ts: 스테이지 투어의 이번 스테이지
+  // quiet: 화면을 만들지 않는다(중단된 라이드를 기록으로만 남길 때)
+  start(quiet) {
+    const s = Store.d.settings, ts = quiet ? null : Tour.take(), rt = ROUTES[ts ? ts.route : s.route] || ROUTES.river, mode = ts ? 'race' : s.mode, laps = mode === 'race' ? (ts ? ts.laps : s.laps) : 0;      // ts: 스테이지 투어의 이번 스테이지
     const r = this.ride = {
       rt, mode, laps, total: laps * rt.len, mass: s.weight + s.bike, weight: s.weight, ftp: s.ftp, jersey: JERSEYS[s.jersey] || JERSEYS[0],
       t: 0, started: false, dist: 0, v: 0, climbed: 0, lap: 1, lapT0: 0, power: 0, cad: 0, hr: 0, acc: 0,
@@ -6112,6 +6170,7 @@ const Game = {
     }
     for (const b of r.bots) b.seg = r.segs.map(s => ({ next: s.d.start, t0: -1 }));
     if (mode === 'workout') { const def = WORKOUTS.find(w => w.id === s.workout) || WORKOUTS[0]; r.wo = { def, i: 0, ts: 0, ok: 0, work: 0, tsum: 0, tn: 0, done: false, total: def.steps.reduce((a, x) => a + x[0], 0), el: 0 }; }
+    if (quiet) return;
     R.setRoute(rt); R.resize(); Profile.build(rt);
     this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.snapAt = Date.now();
     this.toast('페달을 밟으면 출발해요');
@@ -6130,35 +6189,34 @@ const Game = {
     } catch (e) { }
   },
   unsnap() { try { localStorage.removeItem(this.LIVE); } catch (e) { } },
-  // 저장해 둔 것이 쓸 만하면 돌려준다(6시간 안, 1분 넘게 탄 것, 코스·워크아웃이 아직 있는 것)
+  // 저장해 둔 것이 쓸 만하면 돌려준다(1분 넘게 탄 것, 코스·워크아웃이 아직 있는 것). 이어 타기는 6시간 안(fresh), 기록으로 저장하기는 30일까지
   saved() {
     try {
-      const o = JSON.parse(localStorage.getItem(this.LIVE) || 'null'); if (!o || !o.rtId || !(o.t >= 60) || !Array.isArray(o.sp) || Date.now() - o.at > 6 * 3600e3 || !ROUTES[o.rtId]) return null;
-      if (o.woS && !WORKOUTS.some(w => w.id === o.woS.def)) return null; return o;
+      const o = JSON.parse(localStorage.getItem(this.LIVE) || 'null'); if (!o || !o.rtId || !(o.t >= 60) || !Array.isArray(o.sp) || !(Date.now() - o.at < 30 * 864e5) || !ROUTES[o.rtId]) return null;
+      if (o.woS && !WORKOUTS.some(w => w.id === o.woS.def)) return null; o.fresh = Date.now() - o.at < 6 * 3600e3; return o;
     } catch (e) { return null; }
   },
   // 저장해 둔 상태로 다시 시작한다(일시정지 상태로 열린다). 못 하면 false
-  resume() {
-    const o = this.saved(); if (!o) return false; const s = Store.d.settings;
+  resume(quiet) {
+    const o = this.saved(); if (!o) return false; const s = Store.d.settings, was = { route: s.route, mode: s.mode, laps: s.laps, workout: s.workout }, endAt = quiet ? o.at : 0;
     s.route = o.rtId; s.mode = o.mode; if (o.mode === 'race' && o.laps) s.laps = o.laps; if (o.woS) s.workout = o.woS.def;
-    this.start(); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
-    const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; Object.assign(r, o, keep);
+    this.start(quiet); if (quiet || o.tour) Object.assign(s, was); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
+    const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; delete o.fresh; Object.assign(r, o, keep); r.endAt = endAt;
     if (keep.wo && woS) Object.assign(r.wo, woS, { def: keep.wo.def });
-    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; if (r.tour) Tour.dress(r); this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
+    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; if (quiet) return true; if (r.tour) Tour.dress(r); this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
     return true;
   },
+  // 중단된 라이드를 화면 없이 기록으로 저장한다. 저장한 결과를 돌려준다(없으면 null)
+  bank() { try { if (!this.resume(true)) return null; this.finish(false, true); const res = this.ride.res; this.ride = null; return res; } catch (e) { this.ride = null; return null; } },
   toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
 
   frame(ts) {
-    const r = this.ride; if (!r || !this.running) return;
+    const r = this.ride; if (!r || !this.running || this.hidT) return;
     Amb.tick(r);
-    const dtReal = this.last ? Math.min(0.1, (ts - this.last) / 1000) : 0.016; this.last = ts;
+    const dtReal = this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지)
     let dt = 0;
     if (r.done && r.res) { r.dist += r.v * dtReal; r.v *= (1 - 0.35 * dtReal); r.phase += 3 * dtReal; for (const b of r.bots) { b.pos += b.v * dtReal; b.phase += 8 * dtReal; } }
-    if (!r.paused && !r.done) {
-      dt = dtReal * this.timeScale; const steps = Math.max(1, Math.ceil(dt / 0.1)), h = dt / steps;
-      for (let k = 0; k < steps && !r.done; k++) this.step(h);
-    }
+    if (!r.paused && !r.done) dt = this.advance(r, dtReal);
     // 라이더 자세: 굽잇길에서는 기울이고, 힘껏 밟거나 가파른 오르막에서는 안장에서 일어선다
     const leanAt = (z, v) => clamp(curveAt(r.rt, z) * v * 2.6, -0.13, 0.13), gNow = gradeAt(r.rt, r.dist);
     const wantStand = r.started && r.v > 0.5 && (r.power > r.ftp * 1.18 || (gNow > 0.065 && r.cad > 0 && r.cad < 74)) ? 1 : 0;
@@ -6179,6 +6237,23 @@ const Game = {
     if (ts - this.hudT > 160) { this.hudT = ts; HUD.update(r, ts); }
   },
 
+  // 시간을 sec 초만큼 진행한다. 파워미터 연결이 끊긴 동안에는 레이스·테스트까지 모두 멈춘다(끊긴 탓에 지거나 FTP 가 낮게 나오지 않게)
+  advance(r, sec) {
+    const lost = Sensors.src === 'ble' && !Sensors.pConn && r.started;
+    if (lost !== !!r.lost) { r.lost = lost; Voice.say(lost ? '파워미터 연결이 끊겨서 잠시 멈췄어요' : '다시 연결됐어요. 계속 가요', 2); if (!lost) this.toast('파워미터가 다시 연결됐어요', 'good'); }
+    if (lost) { r.power = 0; r.cad = 0; return 0; }
+    const dt = sec * this.timeScale, steps = Math.max(1, Math.ceil(dt / 0.1)), h = dt / steps;
+    for (let k = 0; k < steps && !r.done; k++) this.step(h);
+    return dt;
+  },
+  /* 다른 앱을 잠깐 보는 동안(화면이 가려진 동안)에는 그리기가 멈춘다 → 1초마다 도는 시계로 달리기만 이어 간다.
+     브라우저가 그 시계마저 늦추면(한 번에 5초 넘게 비면) 그 시간은 멈춘 것으로 치고, 돌아왔을 때 알려 준다. */
+  hide(on) {
+    const r = this.ride;
+    if (on) { if (this.hidT || !r || !this.running || r.done) return; let last = Date.now(); r.away = 0; this.hidT = setInterval(() => { const now = Date.now(), d = (now - last) / 1000; last = now; if (r.done || r.paused || Sensors.src === 'sim') return; if (d > 5) r.away += d - 1; this.advance(r, d > 5 ? 1 : d); Amb.tick(r); }, 1000); if (Sensors.src === 'sim') { Amb.mute(); Voice.stop(); } }      // 시뮬레이션은 가려지면 그냥 멈춘다
+    else if (this.hidT) { clearInterval(this.hidT); this.hidT = 0; this.last = 0; if (r && !r.done && !r.paused && r.away >= 5) this.toast('화면이 가려진 동안 ' + Voice.dur(r.away) + '은 기록되지 않았어요'); }
+  },
+
   ghostPos(t) {
     const g = this.ride.ghost; if (!g) return null;
     const u = t / 2, j = Math.floor(u); if (j >= g.d.length) return null;
@@ -6195,7 +6270,7 @@ const Game = {
     r.phase += r.cad / 60 * 6.283 * h;
 
     if (!r.started) {
-      if (r.power > 10) { r.started = true; Sound.start(); this.toast(r.mode === 'race' ? '출발! 봇들과 레이스 시작' : '출발!', 'go'); Voice.say(r.wo ? Voice.step(r.wo.def.steps[r.wo.i], r.ftp, '출발. ') : '출발', 2); }
+      if (r.power > 10) { r.started = true; r.t0wall = Date.now(); Sound.start(); this.toast(r.mode === 'race' ? '출발! 봇들과 레이스 시작' : '출발!', 'go'); Voice.say(r.wo ? Voice.step(r.wo.def.steps[r.wo.i], r.ftp, '출발. ') : '출발', 2); }
       else return;
     }
     // 드래프트
@@ -6252,9 +6327,9 @@ const Game = {
         while (s.splits.length < 9 && prog >= (s.splits.length + 1) / 10) s.splits.push(+(r.t - s.t0).toFixed(1));
         if (prog >= 1) {
           const time = r.t - (r.dist - s.next - d.len) / Math.max(1, r.v) - s.t0, prev = s.pr ? s.pr.time : null, isPr = prev == null || time < prev;
-          if (isPr) { Store.d.prs[s.key] = { time: +time.toFixed(2), splits: s.splits.slice(), date: dayStr() }; r.newPr++; r.xpBonus += 40; Sound.good(); this.toast('🏆 ' + (prev == null ? '첫 기록 ' : 'PR 갱신! ') + fmtT1(time) + (prev != null ? ' (−' + (prev - time).toFixed(1) + '초)' : ''), 'good'); }
+          if (isPr) { Store.d.prs[s.key] = { time: +time.toFixed(2), splits: s.splits.slice(), date: dayStr() }; Store.save(); r.newPr++; r.xpBonus += 40; Sound.good(); this.toast('🏆 ' + (prev == null ? '첫 기록 ' : 'PR 갱신! ') + fmtT1(time) + (prev != null ? ' (−' + (prev - time).toFixed(1) + '초)' : ''), 'good'); }
           else { r.xpBonus += 15; this.toast(d.name + ' ' + fmtT1(time) + ' (PR +' + (time - prev).toFixed(1) + '초)'); Sound.tick(); }
-          let rank = 0, of = 0; if (r.mode === 'race') { of = r.bots.length + 1; rank = 1 + (s.board || []).filter(x => x < time).length; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '구간 ' + rank + '위 / ' + of + '명', rank <= 3 ? 'good' : ''); if (rank === 1) r.xpBonus += 30; }
+          let rank = 0, of = 0; if (r.mode === 'race') { of = r.bots.length + 1; const bb = {}; (s.board || []).forEach((x, i) => { const k = s.who[i]; if (bb[k] == null || x < bb[k]) bb[k] = x; }); rank = 1 + Object.keys(bb).filter(k => bb[k] < time).length; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '구간 ' + rank + '위 / ' + of + '명', rank <= 3 ? 'good' : ''); if (rank === 1) r.xpBonus += 30; }
           if (!r.wo) Voice.say('구간 기록 ' + Voice.dur(time) + (isPr ? (prev == null ? ', 첫 기록' : ', 개인 최고 기록') : '') + (rank ? ', 구간 ' + rank + '위' : ''), 2);
           r.segRes.push({ key: s.key, name: d.name, type: d.type, time, prev, isPr, lap: r.lap, rank, of });
           s.on = false; s.ann = false; s.next += rt.len;
@@ -6290,6 +6365,7 @@ const Game = {
         if (!r.wBurn) { if (r.wbal > r.wPk) r.wPk = r.wbal; if (r.wbal < r.wPk - 0.2 * W) { r.wBurn = true; r.matches++; r.wTr = r.wbal; } }
         else { if (r.wbal < r.wTr) r.wTr = r.wbal; if (r.wbal > r.wTr + 0.1 * W) { r.wBurn = false; r.wPk = r.wbal; } }
         r.sw.push(Math.round(clamp(r.wbal / W, 0, 1) * 100)); Voice.batt(r); }
+      if (this.timeScale === 1) { const G = r.gaps || (r.gaps = []), off = Date.now() - r.t0wall - r.sp.length * 1000, was = G.length ? G[G.length - 1][1] : 0; if (off - was > 3000) G.push([r.sp.length - 1, Math.round(off / 1000) * 1000]); }      // 멈췄던 시간: 내보내는 파일의 시각을 실제 시계에 맞춘다
       Voice.coach(r);
       if (Date.now() - (this.snapAt || 0) > 15000) this.snap();
       if (r.wo && !r.wo.done) this.woTick();
@@ -6317,19 +6393,21 @@ const Game = {
     }
   },
 
-  pause(on) { const r = this.ride; if (!r || r.done) return; r.paused = on; $('pause').classList.toggle('hidden', !on); $('btnRecon').classList.toggle('hidden', Sensors.src === 'sim' || Sensors.pConn); },
+  pause(on) { const r = this.ride; if (!r || r.done) return; r.paused = on; $('pause').classList.toggle('hidden', !on); $('btnRecon').classList.toggle('hidden', Sensors.src === 'sim' || Sensors.pConn); $('btnReconHr').classList.toggle('hidden', !Sensors.bleOk || Sensors.hConn); },
 
   /* --- 종료 · 정산 --- */
-  finish(completed) {
-    const r = this.ride; if (!r || r.done) return; r.done = true; this.unsnap();
+  // quiet: 결과 화면을 띄우지 않는다. r.endAt: 중단된 라이드를 나중에 저장할 때 그 라이드가 끝난 때
+  finish(completed, quiet) {
+    const r = this.ride; if (!r || r.done) return; if (!quiet) this.snap(); r.done = true;      // 정산하다 오류가 나도 이어 타기 자료는 남는다(저장이 끝난 뒤에 지운다)
+    const endAt = r.endAt || Date.now(), today = dayStr(new Date(endAt)), late = today !== dayStr();
     const S = Store.d, n = r.sp.length, sum = a => a.reduce((x, y) => x + y, 0);
     const time = completed && r.mode === 'race' ? r.finT : r.t;
     const cadOn = r.sc.filter(x => x > 0), hrOn = r.sh.filter(x => x > 0);
     const best = Train.curve(r.sp);      // 5초~60분 최고 평균 파워 (파워 커브)
     let np = 0; if (n >= 60) { let s = 0, q = 0, c = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= 30) s -= r.sp[i - 30]; if (i >= 29) { q += Math.pow(s / 30, 4); c++; } } np = Math.round(Math.pow(q / c, 0.25)); }
-    const res = { date: Date.now(), day: dayStr(), route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
+    const res = { date: endAt, day: today, route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
       avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
-      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim' || !!r.wasSim,
+      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: quiet ? !!r.wasSim : Sensors.src === 'sim' || !!r.wasSim,
       coachN: r.coachN, coach: r.coachN >= 30 ? Math.round(r.coachOk / r.coachN * 100) : 0,
       wcap: Math.round(r.wcap), wmin: Math.round(clamp(r.wlow / r.wcap, 0, 1) * 100), wover: r.wlow < 0 ? Math.round(-r.wlow) : 0, matches: r.matches, quest: Quest.result(r) };
     if (res.quest) res.questLog = r.q.log;
@@ -6352,30 +6430,33 @@ const Game = {
       if (r.mode === 'race' && completed) xp += 80 + ([0, 60, 40, 20][res.place] || 0);
       if (r.wo && r.wo.done) xp += 100;
       if (r.tour) xp += Tour.record(r, res, completed);      // 스테이지 투어
-      const ms = todayMission(); let mOk = false; try { mOk = ms.test(res); } catch (e) { }
+      const ms = todayMission(); let mOk = false; try { mOk = !late && ms.test(res); } catch (e) { }
       if (S.missionDay !== dayStr() && mOk) { S.missionDay = dayStr(); res.mission = ms.text; xp += 100; }
-      { const st = chalStatus(S, res), cs = S.chal && S.chal.week === st.week ? S.chal : (S.chal = { week: st.week, done: {} }); res.chal = [];      // 이번 주 챌린지: 이번 라이드로 채웠으면 +150 XP
+      if (!late) { const st = chalStatus(S, res), cs = S.chal && S.chal.week === st.week ? S.chal : (S.chal = { week: st.week, done: {} }); res.chal = [];      // 이번 주 챌린지: 이번 라이드로 채웠으면 +150 XP
         for (const x of st.list) if (x.done && !cs.done[x.c.id]) { cs.done[x.c.id] = 1; xp += 150; res.chal.push(x.c.icon + ' ' + x.c.text); } }
       res.xp = Math.round(xp);
       const lv0 = levelFor(S.xp); S.xp += res.xp; const lv1 = levelFor(S.xp); if (lv1 > lv0) res.levelUp = lv1;
       if (res.quest) { const q = S.quest || (S.quest = { n: 0, ok: 0, best: 0 }); q.n += res.quest.n; q.ok += res.quest.ok; if (res.quest.best > q.best) q.best = res.quest.best; }
       S.totals.dist += r.dist; S.totals.climb += r.climbed; S.totals.time += r.t; S.totals.rides++; S.totals.kj += r.kj;
-      const today = dayStr(), y = new Date(); y.setDate(y.getDate() - 1);
-      if (S.lastDay !== today) { S.streak = S.lastDay === dayStr(y) ? S.streak + 1 : 1; S.lastDay = today; }
+      const y = new Date(endAt); y.setDate(y.getDate() - 1);
+      if (S.lastDay < today) { S.streak = S.lastDay === dayStr(y) ? S.streak + 1 : 1; S.lastDay = today; }
       if (r.dist >= r.rt.len) S.routesDone[r.rt.id] = 1;
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; if (h.tour) h.tour = { i: h.tour.i, place: h.tour.place, gcPlace: h.tour.gcPlace, final: !!h.tour.final }; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; if (h.tour) h.tour = { i: h.tour.i, place: h.tour.place, gcPlace: h.tour.gcPlace, final: !!h.tour.final }; S.history.unshift(h); if (late) S.history.sort((a, b) => b.date - a.date); if (S.history.length > 40) S.history.length = 40;
     }
-    Store.save();
-    res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw };
-    r.res = res;
+    if (Store.save()) this.unsnap(); else res.saveErr = true;
+    res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw, gaps: r.gaps || [] };
+    r.res = res; if (quiet) return;
     if (completed && R.t3 && typeof T3 !== 'undefined') { try { T3.party(); } catch (e) { } }      // 완주 축하 색종이
     const show = () => { if (this.ride === r) { this.running = false; UI.showSummary(res); } };
     if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); Sound.good(); Voice.say(r.mode === 'race' ? '완주! ' + res.place + '위' : r.wo ? '워크아웃 완료. 수고했어요' : '라이드 완료', 2); setTimeout(show, R.t3 ? 4200 : 2600); } else { Voice.stop(); show(); }
   }
 };
+
+// i 번째 초(0부터)가 끝난 실제 시각(ms). 멈췄던 시간만큼 뒤로 밀린다
+function trackAt(k, i) { let off = 0; for (const g of k.gaps || []) { if (g[0] > i) break; off = g[1]; } return k.t0 + (i + 1) * 1000 + off; }
 
 /* ===== 고도 프로필 띠 ===== */
 const Profile = {
@@ -6423,6 +6504,7 @@ const HUD = {
     $('hZone').style.width = clamp(p / (r.ftp * 1.5) * 100, 0, 100) + '%'; $('hZone').style.background = Z.c;
     $('hWkg').textContent = (p / r.weight).toFixed(1); $('hZoneName').textContent = Z.name;
     $('hCad').textContent = r.cad ? Math.round(r.cad) : '–'; $('hHr').textContent = r.hr || '–';
+    $('hrBox').classList.toggle('hidden', !Sensors.hConn && !Sensors.hRetry);
     $('hAvg').textContent = r.sp.length ? Math.round(r.psum / r.sp.length) : '–';
     { const q = clamp(r.wbal / r.wcap, 0, 1), pc = Math.round(q * 100), bb = $('hBatt'); if (pc !== r.battShown) { r.battShown = pc; bb.style.width = pc + '%'; bb.style.background = q > 0.5 ? '#3ddc84' : q > 0.25 ? '#ffd23f' : '#ff5d5d'; $('hBattPct').textContent = pc + '%'; $('battBox').classList.toggle('low', q <= 0.25); } }
     // 오르막 코치
@@ -6442,7 +6524,7 @@ const HUD = {
     gb.style.background = gr >= 8 ? '#c0262d' : gr >= 5 ? '#d9661f' : gr >= 2 ? '#b98a12' : gr <= -2 ? '#1f6fb5' : 'rgba(10,14,19,.72)';
     { const L = r.rt.len, z = ((r.dist % L) + L) % L, c = climbsOf(r.rt).find(c => z >= c.s - 200 && z < c.e - 20), el = $('hTop'); let tx = '';      // 오르막 안내: 앞에 오르막이 있거나 오르는 중이면 꼭대기까지 남은 거리·높이
       if (c && r.started) { const km = d => d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
-        tx = z < c.s ? '⛰️ ' + km(c.s - z) + ' 앞 오르막 ' + km(c.e - c.s) + ' · 평균 ' + (c.avg * 100).toFixed(1) + '%' : '⛰️ 정상까지 ' + km(c.e - z) + ' · +' + Math.round(elevAt(r.rt, c.e - 1) - elevAt(r.rt, z)) + ' m'; }
+        tx = z < c.s - 10 ? '⛰️ ' + km(c.s - z) + ' 앞 오르막 ' + km(c.e - c.s) + ' · 평균 ' + (c.avg * 100).toFixed(1) + '%' : '⛰️ 정상까지 ' + km(c.e - z) + ' · +' + Math.round(elevAt(r.rt, c.e - 1) - elevAt(r.rt, z)) + ' m'; }
       if (tx !== r.topTx) { r.topTx = tx; el.textContent = tx; el.classList.toggle('hidden', !tx); } }
     $('hDraft').classList.toggle('hidden', r.draft < 0.25);
     if (Sensors.src === 'sim') $('simVal').textContent = Math.round(Sensors.simTarget);
@@ -6497,7 +6579,7 @@ const HUD = {
     if (r.done && !Game.toastQ.length) { /* 완주 알림 유지 */ } else if (ts > Game.toastUntil) {
       const nx = Game.toastQ.shift();
       if (nx) { t.textContent = nx.msg; t.className = 'toast ' + (nx.kind || ''); Game.toastUntil = ts + 2600; }
-      else if (Sensors.src === 'ble' && !Sensors.pConn) { t.textContent = '파워미터 연결이 끊겼어요 — 다시 연결 중… (안 되면 Ⅱ 메뉴에서 다시 연결)'; t.className = 'toast'; }
+      else if (Sensors.src === 'ble' && !Sensors.pConn) { t.textContent = Sensors.retrying ? '파워미터 연결이 끊겨 멈췄어요 — 다시 연결 중… (페달을 돌려 깨워 주세요)' : '파워미터 연결이 끊겼어요 — Ⅱ 메뉴의 「파워미터 다시 연결」을 눌러 주세요'; t.className = 'toast'; }
       else if (!r.started) { t.textContent = '페달을 밟으면 출발해요'; t.className = 'toast'; }
       else if (!r.moving && r.mode !== 'race') { t.textContent = '일시정지 — 페달을 밟으면 계속돼요'; t.className = 'toast'; }
       else t.classList.add('hidden');
@@ -6518,7 +6600,7 @@ const UI = {
     Sensors.checkEnv();
     const S = Store.d.settings;
     // 입력칸
-    const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); this.renderHome(); }); };
+    const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); setTimeout(() => this.renderHome(), 350); }); };
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
     { const el = $('inHrMax'); el.value = S.hrMax || ''; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); S.hrMax = v >= 100 && v <= 230 ? v : 0; el.value = S.hrMax || ''; Store.save(); }); }      // 최대 심박: 비우면 0(모름) → 기록의 최고 심박을 쓴다
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
@@ -6545,13 +6627,13 @@ const UI = {
       try { e.target.value = ''; } catch (er) { }
       if (r.err) { msg.textContent = r.err; msg.className = 'gpx-msg bad'; return; }
       if (!confirm('백업 파일(라이드 ' + (r.d.totals.rides || 0) + '회' + (r.at ? ', ' + dayStr(new Date(r.at)) + ' 저장' : '') + ')의 기록으로 바꿀까요?\n지금 이 기기에 있는 기록(라이드 ' + Store.d.totals.rides + '회)은 사라져요.')) return;
-      try { localStorage.setItem(Store.key, JSON.stringify(r.d)); location.reload(); } catch (er) { msg.textContent = '불러오지 못했어요(저장 공간 부족).'; msg.className = 'gpx-msg bad'; }
+      try { localStorage.setItem(Store.key, JSON.stringify(r.d)); Game.unsnap(); location.reload(); } catch (er) { msg.textContent = '불러오지 못했어요(저장 공간 부족).'; msg.className = 'gpx-msg bad'; }
     });
     $('btnWipe').addEventListener('click', () => {
       const D = Store.d;
       if (!confirm('라이드 기록 ' + D.history.length + '개, 레벨·업적, 구간 기록, 최고 파워, 체력 추이를 모두 지울까요?\n체중·FTP 같은 설정과 GPX 내 코스, 내 워크아웃은 남아요. 되돌릴 수 없어요.')) return;
       const keep = { settings: D.settings, custom: D.custom, myWo: D.myWo }; keep.settings.jersey = 0; keep.settings.planStart = 0;
-      Store.d = Object.assign(Store.defaults(), keep); Store.save(); location.reload();
+      Store.d = Object.assign(Store.defaults(), keep); Store.save(); Game.unsnap(); location.reload();
     });
     $('optQuest').checked = S.quest !== false; $('optQuest').addEventListener('change', e => { S.quest = e.target.checked; Store.save(); });
     $('optAmb').checked = S.amb !== false; $('optAmb').addEventListener('change', e => { S.amb = e.target.checked; Store.save(); });
@@ -6578,13 +6660,16 @@ const UI = {
       const b = e.target.closest('[data-live]'); if (!b) return; const a = b.dataset.live;
       if (a === 'drop') { if (confirm('중단된 라이드를 버릴까요? 되돌릴 수 없어요.')) { Game.unsnap(); this.renderHome(); } return; }
       if (a === 'go' && !Sensors.ready()) { $('liveMsg').textContent = '먼저 아래에서 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('liveMsg').className = 'gpx-msg bad'; return; }
-      $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.show('ride'); $('pause').classList.add('hidden');
+      if (a === 'save') { const res = Game.bank(); if (res) this.showSummary(res); else { Game.unsnap(); this.renderHome(); } return; }
+      this.setTrap(); $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.show('ride'); $('pause').classList.add('hidden');
       if (!Game.resume()) { this.show('home'); Game.unsnap(); this.renderHome(); return; }
       this.gfxLabel();
-      if (a === 'save') Game.finish(false); else { this.keepAwake(true); Game.pause(true); }      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
+      this.keepAwake(true); Game.pause(true);      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
     });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Game.snap(); });
+    document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
+    // 안드로이드 뒤로 가기: 달리는 중에 잘못 눌러도 앱을 나가지 않고 일시정지 메뉴가 뜬다. 결과 화면에서는 홈으로
+    window.addEventListener('popstate', () => { this.trap = false; if (!$('summary').classList.contains('hidden')) { this.renderHome(); this.show('home'); } else if (!$('ride').classList.contains('hidden') && Game.ride && !Game.ride.done) { this.gfxLabel(); Game.pause(true); } });
     $('woCats').addEventListener('click', e => { const b = e.target.closest('[data-wcat]'); if (!b) return; this.woCat = b.dataset.wcat; this.renderHome(); });
     $('todayRec').addEventListener('click', e => {      // 추천대로 모드·워크아웃(또는 코스)을 고른다
       if (!e.target.closest('[data-rec]') || !this.rec) return; const p = this.rec.pick; S.mode = p.mode; if (p.wo && WORKOUTS.some(w => w.id === p.wo)) { S.workout = p.wo; this.woCat = ''; } if (p.route && ROUTES[p.route]) S.route = p.route;
@@ -6596,7 +6681,7 @@ const UI = {
       if (del) { const rt = ROUTES[del.dataset.del]; if (rt && confirm('「' + rt.def.name + '」 코스를 지울까요? 이 코스의 구간 기록과 최고 기록도 함께 지워져요.')) { Gpx.remove(del.dataset.del); this.renderHome(); $('gpxMsg').className = 'gpx-msg'; $('gpxMsg').textContent = '코스를 지웠어요.'; } return; }
       const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
-    $('gqRow').addEventListener('click', e => { const b = e.target.closest('[data-gq]'); if (!b) return; S.gq = b.dataset.gq; Store.save(); this.renderHome(); });      // 화질: 고급 3D 의 시작 단계를 직접 고른다
+    $('gqRow').addEventListener('click', e => { const b = e.target.closest('[data-gq]'); if (!b) return; S.gq = b.dataset.gq; if (!S.gq) S.t3lv = S.t3try = 0; Store.save(); this.renderHome(); });      // 화질: 고급 3D 의 시작 단계를 직접 고른다
     $('todRow').addEventListener('click', e => { const b = e.target.closest('[data-tod]'); if (!b) return; S.tod = b.dataset.tod; Store.save(); this.renderHome(); });      // 시간대: 고급 3D 화면의 빛과 하늘
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
     $('workouts').addEventListener('click', e => {
@@ -6632,21 +6717,22 @@ const UI = {
     $('jerseys').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (!b || b.disabled) return; S.jersey = +b.dataset.j; Store.save(); this.renderHome(); });
     // 주행 중 버튼
     $('btnMenu').addEventListener('click', () => { this.gfxLabel(); Game.pause(true); });
-    $('btnResume').addEventListener('click', () => Game.pause(false));
+    $('btnResume').addEventListener('click', () => { this.setTrap(); Game.pause(false); });
     $('btnEnd').addEventListener('click', () => { $('pause').classList.add('hidden'); Game.finish(false); });
     $('btnSound').addEventListener('click', () => { S.sound = !S.sound; Store.save(); $('btnSound').textContent = '소리 ' + (S.sound ? '켜짐' : '꺼짐'); if (!S.sound) Voice.stop(); });
     $('btnFull').addEventListener('click', () => this.fullscreen());
+    $('btnReconHr').addEventListener('click', () => { if (Sensors.bleOk && !Sensors.hConn) Sensors.connectHR(); });
     $('btnRecon').addEventListener('click', () => { if (Sensors.bleOk && !Sensors.pConn) Sensors.connectPower(); });
     const setSim = v => { Sensors.simTarget = clamp(v, 0, 800); Sensors.simAuto = false; $('simRange').value = Sensors.simTarget; $('simVal').textContent = Math.round(Sensors.simTarget); };
     $('simRange').addEventListener('input', e => setSim(+e.target.value));
     $('simDn').addEventListener('click', () => setSim(Sensors.simTarget - 25)); $('simUp').addEventListener('click', () => setSim(Sensors.simTarget + 25));
     window.addEventListener('keydown', e => { if ($('ride').classList.contains('hidden') || Sensors.src !== 'sim') return; if (e.key === 'ArrowUp') setSim(Sensors.simTarget + 10); if (e.key === 'ArrowDown') setSim(Sensors.simTarget - 10); });
-    window.addEventListener('resize', () => { if (!$('ride').classList.contains('hidden')) { R.resize(); if (Game.ride) Profile.build(Game.ride.rt); } });
+    window.addEventListener('resize', () => { if (!$('ride').classList.contains('hidden')) { R.resize(); if (Game.ride) Profile.build(Game.ride.rt); } else { clearTimeout(this.rsT); this.rsT = setTimeout(() => { if (!$('summary').classList.contains('hidden')) { if (this.lastRes) { this.drawAnalysis(this.lastRes); Train.drawCurve(this.lastRes); } } else Train.drawFit(); }, 200); } });      // 화면을 돌리면 그래프도 새 크기로 다시 그린다
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Game.running) this.keepAwake(true); });      // 화면이 가려지면 잠금이 풀리므로 돌아왔을 때 다시 건다
     $('sumBody').addEventListener('click', e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'home') { this.renderHome(); this.show('home'); }
-      if (b.dataset.act === 'again') this.startRide();
+      if (b.dataset.act === 'again') { if (this.lastRes && this.lastRes.tour && Tour.cur() && Tour.next() >= 0) Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
       if (b.dataset.act === 'tcx') this.exportTcx();
       if (b.dataset.act === 'card') this.saveCard(b);
       if (b.dataset.act === 'ftp') { S.ftp = +b.dataset.v; $('inFtp').value = S.ftp; Store.save(); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
@@ -6679,13 +6765,22 @@ const UI = {
   },
   fullscreen() { try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { }); else if (document.exitFullscreen) document.exitFullscreen(); } catch (e) { } },
 
+  setTrap() { if (this.trap) return; try { history.pushState({ ride: 1 }, ''); this.trap = true; } catch (e) { } },      // 뒤로 가기를 한 번 받아 낼 자리
+
   startRide() {
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = '';
+    const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
+    if (rt0 && rt0.len > 30000 && !this.prep) {      // 아주 긴 내 코스는 준비에 1초 넘게 걸린다 → 먼저 알리고 다음 화면에서 시작한다
+      this.prep = true; $('btnStart').textContent = '코스 준비 중… (' + Math.round(rt0.len / 1000) + ' km)';
+      setTimeout(() => { try { this.startRide(); } finally { this.prep = false; } }, 80); return;
+    }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');
-    this.keepAwake(true); Sound.soft();
-    Game.start(); this.gfxLabel();      // (어떤 화면으로 켜졌는지는 시작한 뒤에야 안다 → 카메라 버튼 보이기)
+    this.keepAwake(true); this.setTrap(); Sound.soft();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });      // 저장 공간이 모자랄 때 브라우저가 기록을 지우지 않게 부탁한다
+    const left = Game.saved(), old = left && Game.bank();      // 중단된 라이드가 남아 있으면 덮어쓰기 전에 기록으로 저장한다
+    Game.start(); if (old && old.saved) Game.toast('중단됐던 라이드(' + old.routeName + ' ' + fmtTime(old.time) + ')는 기록으로 저장했어요'); this.gfxLabel();      // (어떤 화면으로 켜졌는지는 시작한 뒤에야 안다 → 카메라 버튼 보이기)
   },
 
   renderSensors() {
@@ -6723,7 +6818,7 @@ const UI = {
     const ms = todayMission(), mDone = D.missionDay === dayStr();
     $('mission').innerHTML = '<span>' + (mDone ? '✅' : '🎯') + '</span><div><small>오늘의 미션 · +100 XP</small><b>' + ms.text + '</b></div>' + (mDone ? '<em>완료</em>' : ''); $('mission').classList.toggle('done', mDone);
     { const lv = Game.saved(), c = $('cardLive'); c.classList.toggle('hidden', !lv);      // 중단된 라이드
-      if (lv) c.innerHTML = '<h2>중단된 라이드가 있어요</h2><p><b>' + esc(lv.rtName || '') + '</b> · ' + fmtTime(lv.t) + ' · ' + (lv.dist / 1000).toFixed(1) + ' km' + (lv.sim ? ' · 시뮬레이션' : '') + ' <small class="dim">(' + Math.max(1, Math.round((Date.now() - lv.at) / 60000)) + '분 전)</small></p><div class="row"><button class="btn" data-live="go">이어 타기</button><button class="btn ghost" data-live="save">여기까지 기록으로 저장</button><button class="btn ghost danger" data-live="drop">버리기</button></div><small id="liveMsg" class="gpx-msg"></small>'; }
+      if (lv) c.innerHTML = '<h2>중단된 라이드가 있어요</h2><p><b>' + esc(lv.rtName || '') + '</b> · ' + fmtTime(lv.t) + ' · ' + (lv.dist / 1000).toFixed(1) + ' km' + (lv.sim ? ' · 시뮬레이션' : '') + ' <small class="dim">(' + (m => m < 60 ? m + '분' : m < 2880 ? Math.round(m / 60) + '시간' : Math.round(m / 1440) + '일')(Math.max(1, Math.round((Date.now() - lv.at) / 60000))) + ' 전)</small></p><div class="row">' + (lv.fresh ? '<button class="btn" data-live="go">이어 타기</button>' : '') + '<button class="btn' + (lv.fresh ? ' ghost' : '') + '" data-live="save">여기까지 기록으로 저장</button><button class="btn ghost danger" data-live="drop">버리기</button></div><small id="liveMsg" class="gpx-msg"></small>'; }
     { const rc = Train.today(D), on = rc.pick.mode === S.mode && (rc.pick.wo ? S.workout === rc.pick.wo : S.route === rc.pick.route); this.rec = rc;      // 오늘의 추천
       $('todayRec').innerHTML = '<span>' + rc.icon + '</span><div><small>오늘의 추천</small><b>' + esc(rc.text) + '</b><small>' + esc(rc.why) + '</small></div>' + (on ? '<em>골랐어요</em>' : '<button type="button" data-rec="1">이걸로</button>'); }
     // 주간 훈련 계획
@@ -6766,7 +6861,7 @@ const UI = {
     Train.renderFit();
     $('achs').innerHTML = ACHS.map(x => '<div class="ach' + (D.ach[x.id] ? ' got' : '') + '" title="' + x.desc + '"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('');
     $('achCount').textContent = Object.keys(D.ach).length + ' / ' + ACHS.length;
-    $('history').innerHTML = D.history.length ? D.history.slice(0, 8).map(h => '<div class="hrow"><span>' + h.day.slice(5).replace('-', '/') + '</span><b>' + esc(h.routeName) + '</b><span>' + ({ race: '레이스', free: '자유', workout: '워크아웃' }[h.mode]) + (h.place ? ' ' + h.place + '위' : '') + '</span><span>' + (h.dist / 1000).toFixed(1) + ' km</span><span>' + fmtTime(h.time) + '</span><span>' + h.avgP + ' W</span></div>').join('') : '<div class="dim">아직 기록이 없어요. 첫 라이드를 시작해 보세요.</div>';
+    $('history').innerHTML = D.history.length ? D.history.slice(0, 8).map(h => '<div class="hrow"><span>' + h.day.slice(5).replace('-', '/') + '</span><b>' + esc(h.routeName) + '</b><span>' + ({ race: '레이스', free: '자유', workout: '워크아웃' }[h.mode]) + (h.place && h.completed !== false ? ' ' + h.place + '위' : '') + '</span><span>' + (h.dist / 1000).toFixed(1) + ' km</span><span>' + fmtTime(h.time) + '</span><span>' + h.avgP + ' W</span></div>').join('') : '<div class="dim">아직 기록이 없어요. 첫 라이드를 시작해 보세요.</div>';
   },
 
   // 결과 사진: 이번 라이드를 한 장으로 (1200×1200 PNG). 제목·숫자 6개·파워(존 색)와 고도 그래프
@@ -6806,7 +6901,7 @@ const UI = {
     let x = '<?xml version="1.0" encoding="UTF-8"?>\n<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">\n<Activities><Activity Sport="Biking"><Id>' + iso(k.t0) + '</Id>\n<Lap StartTime="' + iso(k.t0) + '"><TotalTimeSeconds>' + n + '</TotalTimeSeconds><DistanceMeters>' + res.dist.toFixed(1) + '</DistanceMeters><Calories>' + res.kj + '</Calories><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>\n<Track>\n';
     for (let i = 0; i < n; i++) {
       const v = i ? k.d[i] - k.d[i - 1] : 0;
-      x += '<Trackpoint><Time>' + iso(k.t0 + (i + 1) * 1000) + '</Time><AltitudeMeters>' + (100 + k.e[i]).toFixed(1) + '</AltitudeMeters><DistanceMeters>' + k.d[i] + '</DistanceMeters>' + (k.h[i] ? '<HeartRateBpm><Value>' + k.h[i] + '</Value></HeartRateBpm>' : '') + '<Cadence>' + k.c[i] + '</Cadence><Extensions><ns3:TPX><ns3:Speed>' + v.toFixed(2) + '</ns3:Speed><ns3:Watts>' + k.p[i] + '</ns3:Watts></ns3:TPX></Extensions></Trackpoint>\n';
+      x += '<Trackpoint><Time>' + iso(trackAt(k, i)) + '</Time><AltitudeMeters>' + (100 + k.e[i]).toFixed(1) + '</AltitudeMeters><DistanceMeters>' + k.d[i] + '</DistanceMeters>' + (k.h[i] ? '<HeartRateBpm><Value>' + k.h[i] + '</Value></HeartRateBpm>' : '') + '<Cadence>' + k.c[i] + '</Cadence><Extensions><ns3:TPX><ns3:Speed>' + v.toFixed(2) + '</ns3:Speed><ns3:Watts>' + k.p[i] + '</ns3:Watts></ns3:TPX></Extensions></Trackpoint>\n';
     }
     x += '</Track></Lap><Notes>' + esc(res.routeName) + ' (가상 코스)</Notes></Activity></Activities></TrainingCenterDatabase>\n';
     try {
@@ -6850,6 +6945,7 @@ const UI = {
     const stat = (k, v, u) => '<div class="s-stat"><small>' + k + '</small><b>' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</div>';
     let h = '<div class="sum-head"><div class="sum-title">' + (res.mode === 'race' ? (res.completed ? (res.place === 1 ? '🥇 우승!' : res.place <= 3 ? '🏅 ' + res.place + '위 포디움!' : res.place + '위로 완주') : '레이스 중단') : res.mode === 'workout' ? (res.completed ? '🎯 워크아웃 완료' : '워크아웃 중단') : '라이드 완료') + '</div>' +
       '<div class="sum-sub">' + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + esc(res.woName) : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
+    if (res.saveErr) h += '<div class="card warn">기기의 저장 공간이 모자라서 이 라이드를 저장하지 못했어요. 이 화면을 닫기 전에 아래의 파일 저장 버튼으로 내보내거나, 홈 화면 맨 아래에서 백업 파일을 저장해 주세요.</div>';
     if (!res.saved) h += '<div class="card dim">300 m 미만이라 기록에 남기지 않았어요.</div>';
     h += '<div class="s-grid">' + stat('시간', fmtTime(res.time)) + stat('거리', (res.dist / 1000).toFixed(2), 'km') + stat('평균 속도', res.time > 0 ? (res.dist / res.time * 3.6).toFixed(1) : '0', 'km/h') + stat('상승', Math.round(res.climb), 'm') +
       stat('평균 파워', res.avgP, 'W') + stat(res.np ? '표준화 파워(NP)' : '최대 파워', res.np || res.maxP, 'W') + stat('평균 케이던스', res.avgCad || '–', 'rpm') + stat(res.avgHr ? '평균 심박' : '에너지', res.avgHr || res.kj, res.avgHr ? 'bpm' : 'kJ') + '</div>';
@@ -7064,7 +7160,7 @@ const Fit = {
   encode(res) {
     const k = res && res.track; if (!k || !k.p || !k.p.length) return null;
     const M = this.M, n = k.p.length, H = k.h || [], C = k.c || [], D = k.d || [], E = k.e || [];
-    const t0 = Math.round((k.t0 || (res.date || Date.now()) - n * 1000) / 1000) - this.EPOCH, t1 = t0 + n;      // 시작·끝 (FIT 시각)
+    const t0 = Math.round((k.t0 || (res.date || Date.now()) - n * 1000) / 1000) - this.EPOCH, t1 = n ? Math.max(t0 + n, Math.round(trackAt(k, n - 1) / 1000) - this.EPOCH) : t0;      // 시작·끝 (FIT 시각)
     const sec = res.time > 0 && Math.abs(res.time - n) <= 2 ? res.time : n, dist = D.length ? D[n - 1] : (res.dist || 0);
     // 합계: 기록에서 다시 센다 (평균 회전수·심박은 0 인 초를 뺀 평균 — 결과 화면과 같다)
     let pS = 0, pM = 0, cS = 0, cN = 0, cM = 0, hS = 0, hN = 0, hM = 0, vM = 0;
@@ -7081,7 +7177,7 @@ const Fit = {
     o = this.def(dv, o, 1, M.event); o = this.msg(dv, o, 1, M.event, [t0, 0, 0, 0, 0]);      // 타이머 시작
     o = this.def(dv, o, 2, M.record);
     for (let i = 0; i < n; i++)      // 1초에 한 줄. 고도는 (m + 500) × 5, 거리는 cm, 속도는 mm/s
-      o = this.msg(dv, o, 2, M.record, [t0 + i + 1, (D[i] || 0) * 100, ((E[i] || 0) + 100 + 500) * 5, this.spd(D, i) * 1000, k.p[i] || 0, H[i] > 0 ? H[i] : null, C[i] || 0]);
+      o = this.msg(dv, o, 2, M.record, [Math.round(trackAt(k, i) / 1000) - this.EPOCH, (D[i] || 0) * 100, ((E[i] || 0) + 100 + 500) * 5, this.spd(D, i) * 1000, k.p[i] || 0, H[i] > 0 ? H[i] : null, C[i] || 0]);
     o = this.msg(dv, o, 1, M.event, [t1, 0, 4, 0, 0]);      // 타이머 끝(stop_all)
     o = this.def(dv, o, 3, M.lap);
     o = this.msg(dv, o, 3, M.lap, [0, t1, 9, 1, t0, ms, ms, dcm, kj, vAvg, vM * 1000, sum.avgHr, sum.maxHr, sum.avgCad, sum.maxCad, sum.avgP, sum.maxP, sum.climb, 7, 2, sum.np, 6, kj * 1000]);
@@ -7164,7 +7260,7 @@ const Quest = {
       make(r) { const lo = Quest.r5(r.ftp * 0.85), hi = Quest.r5(r.ftp); return { dur: 60, lo, hi, need: 0.8, text: '60초 동안 ' + lo + '–' + hi + ' W 지키기', say: '60초 동안 ' + lo + '에서 ' + hi + '와트 지키기' }; } },
     smooth: { icon: '🌊', name: '고르게 밟기', xp: 15, w: 1, can: () => true,
       make(r) { const mid = Quest.r5(r.ftp * 0.7), lo = Math.round(mid * 0.92), hi = Math.round(mid * 1.08); return { dur: 45, lo, hi, need: 0.85, text: '45초 동안 ' + lo + '–' + hi + ' W 로 고르게', say: '45초 동안 ' + mid + '와트 안팎으로 고르게 밟기' }; } },
-    spin: { icon: '🌀', name: '빠른 회전', xp: 18, w: 1.5, can: (r, c) => r.cad > 0 && c.g < 0.04,
+    spin: { icon: '🌀', name: '빠른 회전', xp: 18, w: 1.5, can: (r, c) => r.cad > 0 && c.g < 0.025,
       make(r) { const on = r.sc.filter(x => x > 0), avg = on.length ? on.reduce((a, b) => a + b, 0) / on.length : 85, goal = avg >= 95 ? 110 : 100; return { dur: 40, goal, text: '40초 동안 평균 ' + goal + ' rpm 이상', say: '40초 동안 회전수 ' + goal + ' 이상. 기어를 가볍게' }; } },
     dash: { icon: '🚩', name: '대시', xp: 25, w: 2, can: (r, c) => c.batt >= 0.4 && c.room > 900,
       make(r, c) { const len = c.g > 0.04 ? 300 : 500, limit = Math.ceil(Quest.sim(r, r.ftp * 1.08, len).t); return { len, limit, text: len + ' m 앞 깃발까지 ' + limit + '초 안에', say: len + '미터 대시. ' + limit + '초 안에 통과' }; } },
@@ -7727,8 +7823,9 @@ const MyWo = {
       if (!s) return { err: '단계를 적어 주세요. 예: 10분 55%, 5x(3분 110%, 2분 50%), 10분 50%' };
       const one = t => {      // 한 단계
         t = t.trim(); if (!t) return [];
-        const mm = /(\d+(?:\.\d+)?)\s*(?:분|min|m(?![a-z]))/i.exec(t), ss = /(\d+(?:\.\d+)?)\s*(?:초|sec|s(?![a-z]))/i.exec(t), pc = /(\d+(?:\.\d+)?)\s*%/.exec(t), w = /(\d+(?:\.\d+)?)\s*(?:w|와트)/i.exec(t);
-        const sec = Math.round((mm ? +mm[1] * 60 : 0) + (ss ? +ss[1] : 0)), f = pc ? +pc[1] / 100 : w ? +w[1] / Math.max(1, ftp || 200) : 0;
+        const hh = /(\d+(?:\.\d+)?)\s*(?:시간|h(?![a-z]))/i.exec(t), mm = /(\d+(?:\.\d+)?)\s*(?:분|min|m(?![a-z]))/i.exec(t), ss = /(\d+(?:\.\d+)?)\s*(?:초|sec|s(?![a-z]))/i.exec(t), pc = /(\d+(?:\.\d+)?)\s*%/.exec(t), w = /(\d+(?:\.\d+)?)\s*(?:w|와트)/i.exec(t);
+        const sec = Math.round((hh ? +hh[1] * 3600 : 0) + (mm ? +mm[1] * 60 : 0) + (ss ? +ss[1] : 0)), f = pc ? +pc[1] / 100 : w ? +w[1] / Math.max(1, ftp || 200) : 0;
+        if (/^\d+\s*(?:x|회|번)/i.test(t)) throw '「' + t + '」: 되풀이할 단계를 괄호로 묶어 주세요. 예: 3x(10분 90%)';
         if (!sec) throw '「' + t + '」에 시간이 없어요. 예: 3분, 90초, 1분 30초';
         if (!f) throw '「' + t + '」에 세기가 없어요. 예: 110% 또는 250W';
         if (sec < 5 || sec > 7200) throw '「' + t + '」: 한 단계는 5초에서 2시간까지예요.';

@@ -30,6 +30,12 @@ async def home(pg):
 
 def real(errs): return [e for e in errs if 'context' not in e.lower() and 'VALIDATE_STATUS' not in e]
 
+async def lag(pg, cond):      # 느린 기기 흉내: 프레임 간격을 길게 두고 단계가 바뀔 때까지 기다린다(PC 가 바빠도 결과가 같게)
+    await pg.evaluate('R.fint = 1e6; 0')
+    try: await pg.wait_for_function(cond, timeout=30000)
+    except Exception: pass
+    await pg.wait_for_timeout(300)
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**LAUNCH)
@@ -63,14 +69,14 @@ async def main():
         await home(pg)
         # 느릴 때: 후처리 끔 → 해상도 0.75 → 그림자 끔 → 가벼운 3D
         await start(pg, 'river'); await pg.wait_for_timeout(500); w0 = await pg.evaluate('R.cH.width'); lv0 = await pg.evaluate('R.qH')
-        await pg.evaluate('R.lock3d = false; R.fint = 1e6; 0'); await pg.wait_for_timeout(3000)
+        await pg.evaluate('R.lock3d = false; 0'); await lag(pg, 'R.qH === 1')
         check('느리면 먼저 후처리를 끔(단계 1, 해상도 그대로)', lv0 == 0 and await pg.evaluate('R.qH === 1 && R.t3 && !T3.fb') and await pg.evaluate('R.cH.width') == w0, [lv0, await pg.evaluate('R.qH')])
-        await pg.evaluate('R.fint = 1e6; 0'); await pg.wait_for_timeout(3000)
+        await lag(pg, 'R.qH === 2')
         check('더 느리면 해상도를 낮춤(단계 2, 0.75)', await pg.evaluate('R.qH === 2 && R.t3') and await pg.evaluate('R.cH.width') < w0, await pg.evaluate('R.cH.width'))
-        await pg.evaluate('R.fint = 1e6; 0'); await pg.wait_for_timeout(3000)
+        await lag(pg, 'R.qH === 3')
         check('더 느리면 그림자를 끔(단계 3)', await pg.evaluate('R.qH === 3 && R.t3 && !T3.rd.shadowMap.enabled'))
         check('내려간 단계를 기억함', await pg.evaluate('Store.d.settings.t3lv') == 3)
-        await pg.evaluate('R.fint = 1e6; 0'); await pg.wait_for_timeout(3000)
+        await lag(pg, '!R.t3')
         check('그래도 느리면 가벼운 3D 로 내려가 계속 달림', await pg.evaluate("!R.t3 && R.g3 && R.cH.style.display === 'none' && Game.ride.dist > 0"))
         d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
         check('내려간 뒤에도 진행', await pg.evaluate('Game.ride.dist') > d1)

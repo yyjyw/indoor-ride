@@ -192,7 +192,8 @@ const T3 = {
     this.mBright = sm(T3_BRIGHT_FS, { tMap: { value: null }, uPx: { value: new THREE.Vector2() } }); this.mBlur = sm(T3_BLUR_FS, { tMap: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.mFinal = sm(T3_FINAL_FS, { tMap: { value: null }, tBloom: { value: null }, uBloom: { value: 0.55 }, uVig: { value: 0.55 }, uSat: { value: 1.1 }, uSharp: { value: 0.6 }, uPx: { value: new THREE.Vector2() } });
     this.hdr = rd.capabilities.isWebGL2 && (rd.extensions.has('EXT_color_buffer_float') || rd.extensions.has('EXT_color_buffer_half_float'));      // 없으면 후처리를 하지 않는다
-    this.mobile = (navigator.maxTouchPoints || 0) > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');                    // 폰·태블릿은 후처리 없이, 그림자 지도를 작게
+    this.mobile = (navigator.maxTouchPoints || 0) > 0 && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.userAgentData && navigator.userAgentData.platform === 'Android') || matchMedia('(pointer:coarse)').matches);      // (큰 태블릿은 「데스크톱 사이트」로 열려 이름에 Android 가 없을 수 있다)
+                       // 폰·태블릿은 후처리 없이, 그림자 지도를 작게
     this.ok = true; return true;
   },
   // 후처리용 버퍼 (화면 크기가 바뀌면 다시 만든다)
@@ -294,7 +295,7 @@ const T3 = {
   clear() {
     for (const c of this.chunks.values()) { this.world.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } this.chunks.clear();
     for (const b of this.buckets.values()) { this.propG.remove(b.mesh); b.mesh.dispose(); } this.buckets.clear(); this._bk = null; this.dynB = []; if (this.anims) this.anims.length = 0;
-    for (const s of this.singles.values()) this.propG.remove(s); this.singles.clear();
+    for (const s of this.singles.values()) { this.propG.remove(s); const d = s.userData.decal; if (d) { d.geometry.dispose(); d.material.map.dispose(); d.material.dispose(); } } this.singles.clear();
     while (this.backG.children.length) { const m = this.backG.children[0]; this.backG.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
   },
   // 도로 무늬: 아스팔트 + 갓길 + 흰 가장자리선 + 노란 점선. 가로 = 길 폭 8.84 m, 세로 = 12 m 되풀이

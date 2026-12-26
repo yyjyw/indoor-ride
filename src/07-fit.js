@@ -40,7 +40,7 @@ const Fit = {
   encode(res) {
     const k = res && res.track; if (!k || !k.p || !k.p.length) return null;
     const M = this.M, n = k.p.length, H = k.h || [], C = k.c || [], D = k.d || [], E = k.e || [];
-    const t0 = Math.round((k.t0 || (res.date || Date.now()) - n * 1000) / 1000) - this.EPOCH, t1 = t0 + n;      // 시작·끝 (FIT 시각)
+    const t0 = Math.round((k.t0 || (res.date || Date.now()) - n * 1000) / 1000) - this.EPOCH, t1 = n ? Math.max(t0 + n, Math.round(trackAt(k, n - 1) / 1000) - this.EPOCH) : t0;      // 시작·끝 (FIT 시각)
     const sec = res.time > 0 && Math.abs(res.time - n) <= 2 ? res.time : n, dist = D.length ? D[n - 1] : (res.dist || 0);
     // 합계: 기록에서 다시 센다 (평균 회전수·심박은 0 인 초를 뺀 평균 — 결과 화면과 같다)
     let pS = 0, pM = 0, cS = 0, cN = 0, cM = 0, hS = 0, hN = 0, hM = 0, vM = 0;
@@ -57,7 +57,7 @@ const Fit = {
     o = this.def(dv, o, 1, M.event); o = this.msg(dv, o, 1, M.event, [t0, 0, 0, 0, 0]);      // 타이머 시작
     o = this.def(dv, o, 2, M.record);
     for (let i = 0; i < n; i++)      // 1초에 한 줄. 고도는 (m + 500) × 5, 거리는 cm, 속도는 mm/s
-      o = this.msg(dv, o, 2, M.record, [t0 + i + 1, (D[i] || 0) * 100, ((E[i] || 0) + 100 + 500) * 5, this.spd(D, i) * 1000, k.p[i] || 0, H[i] > 0 ? H[i] : null, C[i] || 0]);
+      o = this.msg(dv, o, 2, M.record, [Math.round(trackAt(k, i) / 1000) - this.EPOCH, (D[i] || 0) * 100, ((E[i] || 0) + 100 + 500) * 5, this.spd(D, i) * 1000, k.p[i] || 0, H[i] > 0 ? H[i] : null, C[i] || 0]);
     o = this.msg(dv, o, 1, M.event, [t1, 0, 4, 0, 0]);      // 타이머 끝(stop_all)
     o = this.def(dv, o, 3, M.lap);
     o = this.msg(dv, o, 3, M.lap, [0, t1, 9, 1, t0, ms, ms, dcm, kj, vAvg, vM * 1000, sum.avgHr, sum.maxHr, sum.avgCad, sum.maxCad, sum.avgP, sum.maxP, sum.climb, 7, 2, sum.np, 6, kj * 1000]);

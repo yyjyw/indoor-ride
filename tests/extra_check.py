@@ -37,7 +37,7 @@ async def main():
         check('쉬면 다시 차고 알려 줌', h2['pct'] > h['pct'] + 30 and any('다시 찼' in s for s in h2['said']), h2)
 
         # --- 이어 타기: 타는 중 상태 저장 → 새로고침 → 홈 화면 카드 → 이어 타기 ---
-        await ev("Game.timeScale = 1; Game.snap(); 0")
+        await ev("Game.timeScale = 0; Game.snap(); 0")      # 시계를 세워 새로고침 직전의 값과 비교한다
         st0 = await ev("({ t: Game.ride.t, dist: Game.ride.dist, n: Game.ride.sp.length, bal: Game.ride.wbal })")
         await pg.reload(); await pg.wait_for_timeout(500)
         check('새로고침하면 홈 화면에 「중단된 라이드」', await pg.is_visible('#cardLive') and '강변 순환' in await pg.inner_text('#cardLive'), await pg.inner_text('#cardLive') if await pg.is_visible('#cardLive') else None)
@@ -67,7 +67,7 @@ async def main():
         check('「여기까지 기록으로 저장」 → 결과 화면, 기록 한 건 추가', await ev("Store.d.history.length") == n0 + 1 and await ev("localStorage.getItem('indoorRide.live')") is None and await ev("UI.lastRes.sim === true"))
         await pg.click('[data-act="home"]')
         await ev("localStorage.setItem('indoorRide.live', '{bad json'); UI.renderHome(); 0"); check('깨진 저장은 무시', not await pg.is_visible('#cardLive'))
-        await ev("localStorage.setItem('indoorRide.live', JSON.stringify({ rtId: 'river', t: 500, dist: 3000, sp: [], at: Date.now() - 7 * 3600e3 })); UI.renderHome(); 0"); check('6시간 넘은 것은 보여 주지 않음', not await pg.is_visible('#cardLive'))
+        await ev("localStorage.setItem('indoorRide.live', JSON.stringify({ rtId: 'river', t: 500, dist: 3000, sp: [], at: Date.now() - 31 * 864e5 })); UI.renderHome(); 0"); check('30일 넘은 것은 보여 주지 않음', not await pg.is_visible('#cardLive'))
         await ev("localStorage.removeItem('indoorRide.live'); 0")
 
         # --- 오늘의 추천 ---

@@ -26,20 +26,33 @@ const Store = {
   key: 'indoorRide.v1', d: null,
   defaults() {
     return {
-      v: 1,
+      v: 2,
       settings: { weight: 70, bike: 9, ftp: 200, hrMax: 0, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
       history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }, tour: null, tours: []
     };
   },
+  // 저장된 값의 꼴이 틀어져 있으면(깨진 백업, 옛 버전) 그 칸만 기본값으로 되돌린다. 하나가 깨져서 앱이 안 열리는 일이 없게
+  fix(d) {
+    const def = this.defaults(), obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    for (const k in def) { const a = def[k]; if (a === null) { if (d[k] != null && !obj(d[k])) d[k] = null; } else if (Array.isArray(a) ? !Array.isArray(d[k]) : typeof a === 'object' ? !obj(d[k]) : typeof a === 'number' ? !Number.isFinite(d[k]) : typeof d[k] !== typeof a) d[k] = a; }
+    const S = d.settings = Object.assign({}, def.settings, d.settings), lim = { weight: [30, 150], bike: [5, 25], ftp: [60, 500], hrMax: [0, 230], weeklyGoal: [5, 1000], laps: [1, 20], difficulty: [0, 2], jersey: [0, 99], planDays: [3, 5] };
+    for (const k in lim) S[k] = Number.isFinite(S[k]) ? clamp(S[k], lim[k][0], lim[k][1]) : def.settings[k];
+    if (!['race', 'free', 'workout'].includes(S.mode)) S.mode = 'race';
+    d.totals = Object.assign({}, def.totals, d.totals); for (const k in def.totals) if (!Number.isFinite(d.totals[k])) d.totals[k] = 0;
+    d.history = d.history.filter(h => obj(h) && Number.isFinite(h.date) && typeof h.day === 'string' && Number.isFinite(h.dist) && Number.isFinite(h.time)).slice(0, 40);
+    for (const k of ['prs', 'ghosts']) for (const i in d[k]) if (!obj(d[k][i]) || !Number.isFinite(d[k][i].time)) delete d[k][i];
+    if (d.tour && !Array.isArray(d.tour.st)) d.tour = null;
+    if (!(d.v >= 2)) { for (const k of ['dongbu:1', 'dongbu:2', 'jirisan:0']) delete d.prs[k]; d.v = 2; }      // 2: KOM 자리를 실제 오르막에 맞춰 옮긴 세 구간은 옛 기록과 견줄 수 없다
+    return d;
+  },
   load() {
-    let d = null;
-    try { d = JSON.parse(localStorage.getItem(this.key)); } catch (e) { }
+    let d = null, raw = null;
+    try { raw = localStorage.getItem(this.key); d = JSON.parse(raw); } catch (e) { }
+    if (raw && (!d || typeof d !== 'object')) { try { localStorage.setItem(this.key + '.bad', raw); } catch (e) { } }      // 못 읽은 기록은 덮어쓰기 전에 따로 남겨 둔다
     const def = this.defaults();
     if (d && typeof d === 'object') {
-      this.d = Object.assign(def, d);
-      this.d.settings = Object.assign(this.defaults().settings, d.settings || {});
-      this.d.totals = Object.assign(this.defaults().totals, d.totals || {});
+      this.d = this.fix(d);
     } else this.d = def;
   },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); return true; } catch (e) { return false; } },

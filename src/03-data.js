@@ -65,13 +65,13 @@ const ROUTE_DEFS = [
     id: 'dongbu', name: '동부 5고개', tag: '고개 넘기', theme: 'hills', desc: '경기 동부의 고개 다섯을 잇달아 넘는 18 km. 오르막마다 KOM.',
     sections: [[600, 0, 0], [900, 5.5, 1.5], [400, 7.5, -2], [900, -6, 2], [500, -2, -1], [500, 0, 0], [1100, 4.5, -1.5], [500, 6.5, 2], [1000, -5.5, -2], [600, -3, 1], [600, 0, 0],
       [700, 6, 2], [600, 8.5, -2.5], [900, -7, 2], [700, -3.5, -1.5], [500, 0, 0], [1200, 4, 1.5], [400, 7, -2], [1100, -5, 2], [600, -2.5, -1], [500, 0, 0], [800, 5, -1.5], [500, 9, 2.5], [900, -6.5, -2], [600, -4, 1.5], [500, 0, 0]],
-    timed: [{ type: 'kom', name: '첫 고개 KOM', start: 600, len: 1300 }, { type: 'kom', name: '셋째 고개 KOM', start: 8700, len: 1300 }, { type: 'kom', name: '마지막 고개 KOM', start: 15300, len: 1300 }]
+    timed: [{ type: 'kom', name: '첫 고개 KOM', start: 600, len: 1300 }, { type: 'kom', name: '셋째 고개 KOM', start: 7600, len: 1300 }, { type: 'kom', name: '마지막 고개 KOM', start: 14800, len: 1300 }]
   },
   {
     id: 'jirisan', name: '지리산 정령치', tag: '긴 업힐', theme: 'forest', desc: '지리산 고갯길을 본뜬 숲길. 6.6 km를 평균 7%쯤으로 쉬지 않고 올라요.',
     sections: [[500, 0, 0], [400, 3, 1.5], [600, 6, -2.5], [500, 8, 2.5], [400, 6.5, -3], [600, 7.5, 2], [500, 9.5, -2.5], [400, 6, 3], [500, 8, -2], [600, 7, 2.5], [500, 9, -3], [400, 7.5, 2], [500, 5.5, -1.5], [200, 2, 0], [300, 0, 0],
       [700, -8, -3], [600, -7, 2.5], [700, -9, -2.5], [600, -7.5, 3], [700, -8, -2], [600, -6.5, 2], [600, -6, -1.5], [500, -4, 1], [500, -2, 0]],
-    timed: [{ type: 'kom', name: '정령치 KOM', start: 900, len: 6600 }]
+    timed: [{ type: 'kom', name: '정령치 KOM', start: 500, len: 6100 }]
   }
 ];
 
@@ -117,7 +117,7 @@ function curveAt(rt, z) { z = ((z % rt.len) + rt.len) % rt.len; return rt.curve[
 function stepSpeed(v, power, grade, mass, cda, dt) {
   const th = Math.atan(grade);
   const F = mass * 9.81 * Math.sin(th) + mass * 9.81 * 0.005 * Math.cos(th) + 0.5 * 1.2 * cda * v * v;
-  v += ((power * 0.975) / Math.max(v, 1.2) - F) / (mass * 1.02) * dt;
+  v += (Math.min(power * 0.975 / Math.max(v, 0.15), mass * 2.2) - F) / (mass * 1.02) * dt;      // 느릴 때 미는 힘은 체중에 비례한 값까지만(출발이 튀지 않게). 가파른 오르막에서 약하게 밟아도 천천히 나아간다
   return clamp(v, 0, 21);
 }
 const CDA = 0.35;
@@ -252,8 +252,8 @@ const ACHS = [
   { id: 'c1000', icon: '⛰️', name: '천 미터 클럽', desc: '누적 상승 1,000 m', test: s => s.totals.climb >= 1000 },
   { id: 'pr', icon: '⚡', name: '기록 갱신', desc: '구간 PR 세우기', test: (s, r) => r.newPr > 0 },
   { id: 'kom', icon: '👑', name: '정상 정복', desc: '고갯길 KOM 완주', test: (s, r) => r.segs.some(x => x.key.startsWith('alpine')) },
-  { id: 'win', icon: '🥇', name: '우승', desc: '레이스 1위', test: (s, r) => r.mode === 'race' && r.place === 1 },
-  { id: 'podium', icon: '🏅', name: '포디움', desc: '레이스 3위 이내', test: (s, r) => r.mode === 'race' && r.place > 0 && r.place <= 3 },
+  { id: 'win', icon: '🥇', name: '우승', desc: '레이스 1위', test: (s, r) => r.mode === 'race' && r.completed && r.place === 1 },
+  { id: 'podium', icon: '🏅', name: '포디움', desc: '레이스 3위 이내', test: (s, r) => r.mode === 'race' && r.completed && r.place > 0 && r.place <= 3 },
   { id: 'sprint', icon: '💥', name: '스프린터', desc: '5초 파워가 FTP의 2.5배', test: (s, r) => r.best[5] >= r.ftp * 2.5 },
   { id: 'ftp20', icon: '🔥', name: '역치 돌파', desc: '20분 파워가 FTP 이상', test: (s, r) => r.best[1200] >= r.ftp },
   { id: 'cad', icon: '🌀', name: '케이던스 장인', desc: '20분 이상, 평균 90 rpm', test: (s, r) => r.time >= 1200 && r.avgCad >= 90 },
