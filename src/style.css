@@ -66,6 +66,8 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .t-go { display:flex; gap:10px; flex-wrap:wrap; } .t-go .primary { flex:1; min-width:200px; } .t-sum h3 { margin:0 0 6px; font-size:16px; } .t-sum h3 em { font-style:normal; color:var(--ok); font-size:13px; margin-left:6px; } .t-sum p { margin:0 0 9px; font-size:14px; }
 .diag summary { cursor:pointer; font-weight:800; font-size:15px; } .diag summary small { color:var(--dim); font-weight:600; font-size:12.5px; margin-left:6px; } .diag pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; background:var(--panel2); border-radius:9px; padding:10px 12px; margin:10px 0; max-height:340px; overflow:auto; user-select:text; }
 .mission.done { border-style:solid; border-color:rgba(61,220,132,.45); } .card.mission { margin:0; background:var(--panel); }
+/* 결과 화면 「심박」 카드: 존 이름 옆에 심박 범위를 적어서 이름 칸이 넓다 */
+.hr-z { margin-top:10px; } .zrow.hz { grid-template-columns:128px 1fr 92px; } .zrow.hz small { color:var(--dim); font-weight:600; font-size:12px; margin-left:2px; }
 .route { text-align:left; background:var(--panel2); border:2px solid transparent; border-radius:12px; padding:11px; display:grid; gap:5px; }
 .route.on { border-color:var(--acc); box-shadow:0 0 0 3px rgba(255,178,36,.15); }
 .r-top { display:flex; justify-content:space-between; align-items:center; gap:6px; } .r-top b { font-size:16px; }

@@ -13,6 +13,7 @@ const UI = {
     // 입력칸
     const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); this.renderHome(); }); };
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
+    { const el = $('inHrMax'); el.value = S.hrMax || ''; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); S.hrMax = v >= 100 && v <= 230 ? v : 0; el.value = S.hrMax || ''; Store.save(); }); }      // 최대 심박: 비우면 0(모름) → 기록의 최고 심박을 쓴다
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
@@ -327,6 +328,7 @@ const UI = {
     g.globalAlpha = 1; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5 * dpr; g.beginPath();                    // 고도 선 (막대 위에 다시)
     for (let i = 0; i < n; i++) { const y = padT + ph - (0.08 + (k.e[i] - e0) / es * 0.5) * ph; i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke();
     if (k.w && k.w.length >= n - 2) { g.strokeStyle = '#5ad1ff'; g.lineWidth = 1.6 * dpr; g.beginPath(); for (let i = 0; i < k.w.length; i++) { const y = padT + ph * (1 - k.w[i] / 100 * 0.98); i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke(); }      // 무산소 배터리 (위가 100%)
+    Train.hrLine(g, res, X, padT, ph, dpr);      // 심박 선 (심박계를 쓴 라이드만)
     g.font = (10.5 * dpr) + 'px system-ui, sans-serif'; g.fillStyle = '#8b9aad'; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = dpr;
     g.textAlign = 'right'; g.textBaseline = 'middle';
     for (let p = 0; p <= pMax; p += pMax > 400 ? 200 : 100) { g.beginPath(); g.moveTo(padL, Y(p)); g.lineTo(padL + pw, Y(p)); g.stroke(); g.fillText(p, padL - 5 * dpr, Y(p)); }
@@ -386,6 +388,7 @@ const UI = {
       '<div class="totals">' + PC_DURS.filter(d => res.best[d] > 0 || d === 5 || d === 60 || d === 300 || d === 1200).map(d => '<div' + (nb.includes(d) ? ' class="nb"' : '') + '><small>' + PC_LBL[d] + (nb.includes(d) ? ' · 새 최고' : '') + '</small><b>' + (res.best[d] ? res.best[d] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
     h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + (res.saved ? '<button class="btn ghost" data-act="card">결과 사진 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
     $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res); Train.drawCurve(res);
+    Train.heartUI(res); Fit.addBtn(res);      // 「심박」 카드(심박계를 쓴 라이드만), FIT 파일 저장 버튼(TCX 와 같은 규칙)
     if (res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();
   }
 };
