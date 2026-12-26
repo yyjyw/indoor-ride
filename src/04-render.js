@@ -82,7 +82,7 @@ const R = {
   build3d() {
     const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
     if (this.t3) {
-      try { this.qH = 0; T3.quality(0); T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }
+      try { this.qH = clamp(Math.max(T3.mobile ? 1 : 0, Store.d.settings.t3lv | 0), 0, 3); T3.level(this.qH); T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
       catch (e) { console.warn('고급 3D 장면을 만들지 못해 가벼운 화면으로 그립니다: ' + e.message); this.noT3 = true; this.use3d(true); }
     }
     if (this.g3) {
@@ -145,11 +145,11 @@ const R = {
   frame(v) {
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
     if (this.t3) {      // 고급 3D: 장면 전체를 three.js 가 그리고, 맨 위 캔버스에는 이름표·바람만
-      if (!this.lock3d) {      // 느리면 품질을 두 번 낮춰 보고(그림자 작게 → 그림자·구름 끔), 그래도 느리면 가벼운 3D 로
+      {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로
         const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
         if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-        this.slow3 = this.fint > (this.qH < 2 ? 28 : 40) ? this.slow3 + 1 : 0;      // 품질을 다 낮춘 뒤에는 초당 25장 아래일 때만 가벼운 3D 로 (30장이면 고급 3D 를 유지하는 편이 보기 좋다)
-        if (this.slow3 > 120) { this.slow3 = 0; this.fint = 16; if (this.qH < 2) { T3.quality(++this.qH); T3.resize(W, H); } else { this.fall3d(true); return this.frame(v); } }
+        this.slow3 = !this.lock3d && this.fint > (this.qH < 3 ? 21 : 40) ? this.slow3 + 1 : 0;
+        if (this.slow3 > 90) { this.slow3 = 0; this.fint = 16; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); } else { this.fall3d(true); return this.frame(v); } }
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
       try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }

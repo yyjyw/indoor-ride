@@ -18,6 +18,7 @@ const UI = {
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); });
     $('btnGfx').addEventListener('click', () => {      // 달리는 중에 화면 바꾸기: 고급 3D → 가벼운 3D → 2D → 고급 3D
       const next = R.t3 ? 'lite' : R.g3 ? '2d' : '3d'; S.gfx = next; Store.save(); $('optGfx').checked = next !== '2d';
+      if (next === '3d') S.t3lv = 0;      // 직접 고르면 화면 단계도 처음부터 다시 맞춘다
       if (next === '3d' && R.noT3 && typeof T3 !== 'undefined' && T3.ok) R.noT3 = false;      // 느려서 내려갔던 것은 직접 고르면 다시 켜 본다
       if (next !== '2d' && Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } else R.use3d(false);
       this.gfxLabel();
