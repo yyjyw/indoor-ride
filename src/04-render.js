@@ -102,7 +102,7 @@ const R = {
     const camZ = ((v.camZ % L) + L) % L, base = Math.floor(camZ / SEG), frac = camZ - base * SEG;
     const camY = elevAt(rt, camZ) + CAM_H;
     this.pitch += (clamp(v.grade, -0.12, 0.12) * 0.5 - this.pitch) * 0.06;
-    const hy = H * 0.44 + this.pitch * f;
+    const hy = H * (H > W * 1.2 ? 0.5 : 0.44) + this.pitch * f;      // 세로 화면은 계기판이 위에 쌓이므로 지평선을 조금 내린다
     this.sky += v.curve * v.speed * v.dt * 2.2;
 
     // 앞으로 훑으며 화면 좌표 계산
@@ -151,7 +151,15 @@ const R = {
       const d = { r, rel, px: W / 2 + sc * (X - camX), py: hy - sc * Y, sc, tag: false };
       this.dyn[n].push(d); if (r.name && rel > 3 && rel < 90) tagged.push(d);
     }
-    tagged.sort((a, b) => a.rel - b.rel); for (let k = 0; k < Math.min(3, tagged.length); k++) tagged[k].tag = true;
+    tagged.sort((a, b) => a.rel - b.rel);
+    const boxes = [];      // 이름표는 가까운 순서로 3개까지, 서로 겹치는 것은 건너뛴다
+    for (const d of tagged) {
+      if (boxes.length >= 3) break;
+      const fs = clamp(d.sc * 0.26, 11 * this.px, 17 * this.px), y = d.py - 1.95 * d.sc;
+      g.font = '700 ' + fs + 'px system-ui, sans-serif'; const hw = (g.measureText(d.r.name + (d.r.sub ? '  ' + d.r.sub : '')).width + fs) / 2 + 3 * this.px;
+      if (boxes.some(b => Math.abs(b.x - d.px) < b.hw + hw && Math.abs(b.y - y) < fs * 1.7)) continue;
+      boxes.push({ x: d.px, y, hw }); d.tag = true;
+    }
 
     // 먼 곳부터 가까운 곳 순서로 그리기 (지형 → 도로 → 길가 사물 → 라이더)
     const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN, wW = th.waterW || 9;
@@ -198,7 +206,7 @@ const R = {
             const wpx = hpx * im.aspect, cx = x1 + s.o * w1;
             if (cx + wpx < 0 || cx - wpx > W) continue;
             const ao = Math.abs(s.o), yb = y1 - w1 * (s.o < 0 ? slL[i] : slR[i]) * clamp(ao - T_IN, 0, TW);   // 비탈 위에 세운다
-            let al = fade; if (s.arch) al *= clamp((zc[n] - 3.5) / 9, 0, 1);                                  // 아치는 바로 앞에서 흐려져 시야를 가리지 않는다
+            let al = fade; if (s.arch) al *= clamp((zc[n] - 9) / 12, 0, 1);                                  // 아치는 바로 앞에서 흐려져 시야를 가리지 않는다
             if (al <= 0.02) continue;
             if (al < 1) g.globalAlpha = al;
             if (s.sh && hpx > 16) { g.fillStyle = 'rgba(0,0,0,.17)'; g.beginPath(); g.ellipse(cx + wpx * 0.1, yb, wpx * 0.42, Math.max(1.5, hpx * 0.03), 0, 0, 6.3); g.fill(); }

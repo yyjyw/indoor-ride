@@ -149,13 +149,18 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
   #profile { height:3em; } .h-top { gap:.4em; width:min(30em,44vw); } #segTime { font-size:1.5em; } .seg, .wo { padding:.4em .8em; gap:.2em; } .pline { font-size:3.6em; } .wo-mid b { font-size:1.5em; }
 }
 @media (max-width:760px) {
-  .routes { grid-template-columns:1fr; } .route { grid-template-columns:1fr; } .workouts { grid-template-columns:1fr; }
+  .routes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .route { grid-template-columns:minmax(0,1fr); padding:9px; align-content:start; } .workouts { grid-template-columns:1fr; }
+  .r-top { flex-wrap:wrap; } .r-top b { font-size:14.5px; } .route svg { height:38px; } .r-num { font-size:13.5px; } .route:not(.on) .r-desc { display:none; }
   .s-grid { grid-template-columns:repeat(2,1fr); } .xpbar { width:70px; } #xpTxt { display:none; }
 }
 @media (orientation:portrait) {
-  #hud { --u:clamp(9px,2.4vw,14px); }
-  .h-top { top:17.5em; width:calc(100% - 2em); }
-  .pline { font-size:3.6em; } .riders { min-width:11.5em; } .pill { gap:1.6em; }
+  /* 세로 화면: 겹치지 않게 위에서부터 쌓는다 (왼쪽 파워·오른쪽 순위표 → 속도 줄 → 구간·워크아웃 → 아래 고도) */
+  #hud { --u:clamp(10px,3.2vw,17px); display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto minmax(0,1fr) auto; grid-template-areas:"left right" "top top" ". ." "bottom bottom"; gap:.6em;
+    padding:max(1em,env(safe-area-inset-top)) max(1em,env(safe-area-inset-right)) max(.8em,env(safe-area-inset-bottom)) max(1em,env(safe-area-inset-left)); }
+  .h-left, .h-top, .h-right, .h-bottom { position:static; transform:none; }
+  .h-left { grid-area:left; align-content:start; } .h-right { grid-area:right; align-content:start; } .h-top { grid-area:top; width:auto; } .h-bottom { grid-area:bottom; }
+  .mini { flex-wrap:wrap; } .pline { font-size:3.8em; } .pbox { min-width:10em; } .riders { min-width:0; }
+  .pill { justify-self:stretch; justify-content:space-around; gap:1em; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 
@@ -806,7 +811,7 @@ const R = {
     const camZ = ((v.camZ % L) + L) % L, base = Math.floor(camZ / SEG), frac = camZ - base * SEG;
     const camY = elevAt(rt, camZ) + CAM_H;
     this.pitch += (clamp(v.grade, -0.12, 0.12) * 0.5 - this.pitch) * 0.06;
-    const hy = H * 0.44 + this.pitch * f;
+    const hy = H * (H > W * 1.2 ? 0.5 : 0.44) + this.pitch * f;      // 세로 화면은 계기판이 위에 쌓이므로 지평선을 조금 내린다
     this.sky += v.curve * v.speed * v.dt * 2.2;
 
     // 앞으로 훑으며 화면 좌표 계산
@@ -855,7 +860,15 @@ const R = {
       const d = { r, rel, px: W / 2 + sc * (X - camX), py: hy - sc * Y, sc, tag: false };
       this.dyn[n].push(d); if (r.name && rel > 3 && rel < 90) tagged.push(d);
     }
-    tagged.sort((a, b) => a.rel - b.rel); for (let k = 0; k < Math.min(3, tagged.length); k++) tagged[k].tag = true;
+    tagged.sort((a, b) => a.rel - b.rel);
+    const boxes = [];      // 이름표는 가까운 순서로 3개까지, 서로 겹치는 것은 건너뛴다
+    for (const d of tagged) {
+      if (boxes.length >= 3) break;
+      const fs = clamp(d.sc * 0.26, 11 * this.px, 17 * this.px), y = d.py - 1.95 * d.sc;
+      g.font = '700 ' + fs + 'px system-ui, sans-serif'; const hw = (g.measureText(d.r.name + (d.r.sub ? '  ' + d.r.sub : '')).width + fs) / 2 + 3 * this.px;
+      if (boxes.some(b => Math.abs(b.x - d.px) < b.hw + hw && Math.abs(b.y - y) < fs * 1.7)) continue;
+      boxes.push({ x: d.px, y, hw }); d.tag = true;
+    }
 
     // 먼 곳부터 가까운 곳 순서로 그리기 (지형 → 도로 → 길가 사물 → 라이더)
     const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN, wW = th.waterW || 9;
@@ -902,7 +915,7 @@ const R = {
             const wpx = hpx * im.aspect, cx = x1 + s.o * w1;
             if (cx + wpx < 0 || cx - wpx > W) continue;
             const ao = Math.abs(s.o), yb = y1 - w1 * (s.o < 0 ? slL[i] : slR[i]) * clamp(ao - T_IN, 0, TW);   // 비탈 위에 세운다
-            let al = fade; if (s.arch) al *= clamp((zc[n] - 3.5) / 9, 0, 1);                                  // 아치는 바로 앞에서 흐려져 시야를 가리지 않는다
+            let al = fade; if (s.arch) al *= clamp((zc[n] - 9) / 12, 0, 1);                                  // 아치는 바로 앞에서 흐려져 시야를 가리지 않는다
             if (al <= 0.02) continue;
             if (al < 1) g.globalAlpha = al;
             if (s.sh && hpx > 16) { g.fillStyle = 'rgba(0,0,0,.17)'; g.beginPath(); g.ellipse(cx + wpx * 0.1, yb, wpx * 0.42, Math.max(1.5, hpx * 0.03), 0, 0, 6.3); g.fill(); }
