@@ -15,6 +15,18 @@ const THEMES = {
     sky: ['#2a66b8', '#b3d7f3'], haze: '#d7e7f3', grass: ['#5c9a58', '#559252'], road: ['#676b72', '#62666d'], shoulder: ['#8d9388', '#878d82'], line: '#f6f6f6', center: '#f2c230',
     far: '#8ea4c2', near: '#476a5a', sun: [0.2, 0.2, '#ffffff'], cloud: '#ffffff', snow: true
   },
+  blossom: {
+    sky: ['#6fb2e8', '#e6f1fb'], haze: '#e9eef5', grass: ['#7cba5a', '#73b152'], road: ['#5e6168', '#595c63'], shoulder: ['#a9a48e', '#a39e88'], line: '#f4f4f0', center: '#f2c230',
+    far: '#9db7cf', near: '#6a9a6a', sun: [0.7, 0.3, '#fffbe6'], cloud: '#ffffff', city: true, petals: true
+  },
+  forest: {
+    sky: ['#4f9bd9', '#cfe8f7'], haze: '#d6e6ee', grass: ['#4f9a4d', '#489246'], road: ['#5f636a', '#5a5e65'], shoulder: ['#7f8a72', '#79846c'], line: '#f4f4f0', center: '#f2c230',
+    far: '#7fa0b9', near: '#3f7a52', sun: [0.25, 0.3, '#fffbe6'], cloud: '#ffffff', city: true
+  },
+  coast: {
+    sky: ['#3aa0e8', '#cdeeff'], haze: '#d5ecf7', grass: ['#8cae5a', '#84a653'], road: ['#5a5d64', '#55585f'], shoulder: ['#44464c', '#3f4147'], line: '#f4f4f0', center: '#f2c230',
+    water: ['#1f7fbf', '#2688c8'], waterW: 70, far: '#8fb4cf', near: '#5d8f6a', sun: [0.6, 0.25, '#fffbe6'], cloud: '#ffffff'
+  },
   night: {
     sky: ['#070b1f', '#2a2f63'], haze: '#23284f', grass: ['#18242c', '#15202a'], road: ['#3b3e47', '#373a43'], shoulder: ['#2a2d36', '#272a33'], line: '#e6e6e6', center: '#f2c230',
     far: '#151a3a', near: '#0f1430', sun: [0.72, 0.62, '#f3f1e4'], cloud: '#3b4170', city: true, night: true
@@ -142,7 +154,7 @@ const R = {
     tagged.sort((a, b) => a.rel - b.rel); for (let k = 0; k < Math.min(3, tagged.length); k++) tagged[k].tag = true;
 
     // 먼 곳부터 가까운 곳 순서로 그리기 (지형 → 도로 → 길가 사물 → 라이더)
-    const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN;
+    const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN, wW = th.waterW || 9;
     let fb = draw;                                   // 아직 지형을 그리지 않은 가장 먼 줄
     for (let nb = draw - 1; nb >= 0; nb--) {
       if (nb >= 48 && nb % 4) continue;              // 먼 곳은 4칸씩 묶어 지형을 그린다
@@ -167,7 +179,7 @@ const R = {
         const q = Math.min(15, Math.round(15 * Math.pow(n / draw, 2.4))), band = ((i / 3) | 0) & 1;
         const top = Math.min(y1, y2), ht = Math.abs(y1 - y2);
         if (top < H && ht >= 1) {
-          if (th.water) { g.fillStyle = this.fog(th.water[band], q); quad(g, x1 + w1 * 1.55, y1, x1 + w1 * 9, y1, x2 + w2 * 9, y2, x2 + w2 * 1.55, y2); }
+          if (th.water) { g.fillStyle = this.fog(th.water[band], q); quad(g, x1 + w1 * 1.55, y1, x1 + w1 * wW, y1, x2 + w2 * wW, y2, x2 + w2 * 1.55, y2); }
           if (n < lineMax) { g.fillStyle = this.fog(th.shoulder[band], q); quad(g, x1 - w1 * 1.13, y1, x1 + w1 * 1.13, y1, x2 + w2 * 1.13, y2, x2 - w2 * 1.13, y2); }
           g.fillStyle = this.fog(th.road[band], q); quad(g, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2);
           if (n < lineMax) {
@@ -206,6 +218,16 @@ const R = {
       fb = nb;
     }
     this.wind(v, hy);
+    if (th.petals) this.petals(v);
+  },
+
+  petals(v) {      // 벚꽃잎
+    const g = this.g, W = this.W, H = this.H; g.fillStyle = '#ffdbe8';
+    for (let k = 0; k < 28; k++) {
+      const t = (v.now * (0.05 + (k % 5) * 0.012) + k * 0.137) % 1, x = ((k * 0.618 + Math.sin(v.now * 0.6 + k) * 0.03 + v.now * 0.02) % 1) * W;
+      g.globalAlpha = 0.8 * Math.sin(t * 3.1416); g.beginPath(); g.ellipse(x, t * H * 0.92, 3.4 * this.px, 1.9 * this.px, k + v.now * 2, 0, 6.3); g.fill();
+    }
+    g.globalAlpha = 1;
   },
 
   wind(v, hy) {
@@ -349,6 +371,24 @@ function getSprite(key) {
   else if (key.startsWith('bld')) s = mk(220, 520, (g, w, h) => { const r = rng(hashStr(key)), top = r() * 120; g.fillStyle = ['#1b2038', '#20253f', '#171c33'][key.charCodeAt(3) % 3]; g.fillRect(0, top, w, h - top); g.fillStyle = '#12162b'; g.fillRect(0, top, w, 8); for (let y = top + 22; y < h - 40; y += 30) for (let x = 14; x < w - 24; x += 32) { g.fillStyle = r() < 0.42 ? (r() < 0.7 ? '#ffd98a' : '#bfe3ff') : '#2a3052'; g.fillRect(x, y, 18, 16); } g.fillStyle = '#ff5a7a'; g.fillRect(20, h - 34, w - 40, 6); })
   else if (key.startsWith('barrier')) s = mk(240, 100, (g) => { g.fillStyle = { R: '#d9434a', W: '#d7dbe2', B: '#2563d9' }[key[7]]; rr(g, 2, 10, 236, 76, 8); g.fill(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(2, 18, 236, 10); g.fillStyle = '#4b5563'; g.fillRect(14, 86, 14, 14); g.fillRect(212, 86, 14, 14); })
   else if (key === 'treeN') s = tree('#12392a', '#17463a', '#1f5a4a');
+  else if (key === 'treeC') s = tree('#d97fa6', '#f2a8c4', '#fbd3e2');
+  else if (key === 'treeC2') s = tree('#e6b2c8', '#f8d3e0', '#ffffff');
+  else if (key === 'treeF') s = tree('#1d5f36', '#2a7a45', '#3f9858');
+  else if (key === 'treeP') s = mk(220, 420, (g) => {
+    g.strokeStyle = '#8a6a48'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(104, 420); g.quadraticCurveTo(92, 260, 112, 112); g.stroke();
+    g.lineWidth = 13; for (const [a, c] of [[-2.95, '#2f7d3f'], [-2.4, '#3f9a4d'], [-1.85, '#2f7d3f'], [-1.25, '#3f9a4d'], [-0.7, '#2f7d3f'], [-0.15, '#3f9a4d'], [0.35, '#2f7d3f'], [3.5, '#3f9a4d']]) { g.strokeStyle = c; g.beginPath(); g.moveTo(112, 112); g.quadraticCurveTo(112 + Math.cos(a) * 58, 112 + Math.sin(a) * 62 - 26, 112 + Math.cos(a) * 96, 112 + Math.sin(a) * 58 + 44); g.stroke(); }
+  });
+  else if (key === 'wall') s = mk(210, 56, (g) => { const r = rng(9); g.fillStyle = '#2f3136'; rr(g, 0, 8, 210, 48, 6); g.fill(); for (let k = 0; k < 46; k++) { g.fillStyle = mixHex('#2a2c31', '#5c6068', r()); g.beginPath(); g.ellipse(8 + r() * 194, 10 + r() * 40, 9 + r() * 7, 6 + r() * 5, 0, 0, 6.3); g.fill(); } });
+  else if (key === 'rockB') s = mk(200, 130, (g) => { g.fillStyle = '#2f3237'; g.beginPath(); g.moveTo(8, 130); g.lineTo(40, 40); g.lineTo(100, 8); g.lineTo(165, 50); g.lineTo(194, 130); g.fill(); g.fillStyle = '#4a4e56'; g.beginPath(); g.moveTo(40, 40); g.lineTo(100, 8); g.lineTo(110, 70); g.lineTo(60, 90); g.fill(); });
+  else if (key === 'turbine') s = mk(300, 600, (g) => {
+    g.fillStyle = '#eef2f5'; g.beginPath(); g.moveTo(144, 170); g.lineTo(156, 170); g.lineTo(160, 600); g.lineTo(140, 600); g.fill();
+    for (const a of [-1.5708, 0.5236, 2.618]) { g.save(); g.translate(150, 170); g.rotate(a + 0.25); g.beginPath(); g.moveTo(0, -7); g.lineTo(150, -2); g.lineTo(150, 2); g.lineTo(0, 7); g.fill(); g.restore(); }
+    g.fillStyle = '#d5dbe1'; g.beginPath(); g.arc(150, 170, 11, 0, 6.3); g.fill();
+  });
+  else if (key === 'lighthouse') s = mk(140, 380, (g) => {
+    g.fillStyle = '#f4f4f4'; g.beginPath(); g.moveTo(48, 90); g.lineTo(92, 90); g.lineTo(108, 380); g.lineTo(32, 380); g.fill();
+    g.fillStyle = '#e5484d'; g.fillRect(44, 150, 52, 44); g.fillRect(38, 260, 64, 44); g.fillRect(40, 70, 60, 20); g.fillStyle = '#fff3c4'; g.fillRect(52, 36, 36, 34); g.fillStyle = '#e5484d'; g.beginPath(); g.moveTo(44, 36); g.lineTo(70, 6); g.lineTo(96, 36); g.fill();
+  });
   else if (key === 'arch:finish') s = arch('FINISH', '#ffffff', '#111', true);
   else if (key === 'arch:sprint') s = arch('SPRINT', '#22b07d', '#fff');
   else if (key === 'arch:kom') s = arch('KOM', '#e5484d', '#fff');
@@ -397,6 +437,24 @@ function buildScenery(rt) {
         if (r() < 0.06) add(i, 'bushA', side * (1.5 + r() * 3), 0.8 + r() * 0.8);
         if (r() < 0.015) add(i, 'rock', side * (2 + r() * 6), 0.8 + r() * 1.2);
       }
+    } else if (th === 'blossom' || th === 'forest') {
+      const outer = rt.curve[i] >= 0 ? -1 : 1, bl = th === 'blossom';
+      if (i % 2 === 0 && Math.abs(rt.grade[i]) > 0.025) add(i, 'guard', outer * 1.56, 0.85);
+      if (bl && i % 36 === 18) add(i, 'lamp', -1.22, 5.6);
+      for (const side of [-1, 1]) {
+        if (r() < (bl ? 0.17 : 0.24)) add(i, bl ? (r() < 0.7 ? 'treeC' : 'treeC2') : (r() < 0.7 ? 'treeF' : 'pine'), side * (1.7 + r() * 3.6), 4.6 + r() * 3.2);
+        if (r() < (bl ? 0.07 : 0.13)) add(i, r() < 0.6 ? 'treeF' : (bl ? 'treeC' : 'pine'), side * (6 + r() * 12), 6 + r() * 4.5);
+        if (r() < 0.05) add(i, 'bush', side * (1.5 + r() * 2.5), 0.8 + r() * 0.7);
+        if (!bl && r() < 0.02) add(i, 'rock', side * (1.8 + r() * 6), 0.8 + r() * 1.6);
+      }
+    } else if (th === 'coast') {
+      if (i % 2 === 0 && (i % 300) < 190) add(i, 'wall', -1.52, 0.95);
+      if (r() < 0.03) add(i, 'treeP', -(2.0 + r() * 2.2), 6.5 + r() * 2.5);
+      if (r() < 0.06) add(i, 'bushA', -(1.7 + r() * 4), 0.8 + r() * 0.8);
+      if (r() < 0.03) add(i, 'tree', -(6 + r() * 12), 4.5 + r() * 3);
+      if (r() < 0.006) add(i, 'turbine', -(9 + r() * 12), 34 + r() * 12);
+      if (r() < 0.11) add(i, 'rockB', 1.3 + r() * 0.35, 0.7 + r() * 1.3);
+      if (r() < 0.012) add(i, 'rockB', 2.2 + r() * 3, 1.5 + r() * 2.5);
     } else {
       const outer = rt.curve[i] >= 0 ? -1 : 1;
       if (i % 2 === 0 && Math.abs(rt.grade[i]) > 0.02) add(i, 'guard', outer * 1.56, 0.85);
@@ -413,16 +471,17 @@ function buildScenery(rt) {
   add(0, 'arch:finish', 0, AH);
   for (const t of rt.def.timed) { add(at(t.start), 'arch:' + t.type, 0, AH); add(at(t.start + t.len), 'arch:end', 0, AH); }
   for (let km = 1; km * 1000 < rt.len - 100; km++) add(at(km * 1000), 'sign:' + km + ' km', -1.32, 2.6);
+  if (rt.id === 'jeju') add(at(5760), 'lighthouse', 6.5, 24);
   // 길옆 지형의 기울기 (바깥으로 1 m 갈 때 오르내리는 높이). 산악은 굽이 안쪽이 산비탈, 바깥쪽이 낭떠러지.
   const sl = new Float32Array(n), sr = new Float32Array(n), p1 = r() * 6.283, p2 = r() * 6.283, p3 = r() * 6.283, p4 = r() * 6.283;
   for (let i = 0; i < n; i++) {
     const u = i / n * 6.283;
-    if (th === 'alpine') {
-      const k = clamp(Math.abs(rt.grade[i]) / 0.035, 0.12, 1), outer = rt.curve[i] >= 0 ? -1 : 1, wob = 1 + 0.25 * Math.sin(u * 23 + p1);
-      sl[i] = (outer < 0 ? -0.42 : 0.78) * k * wob; sr[i] = (outer > 0 ? -0.42 : 0.78) * k * wob;
+    if (th === 'alpine' || th === 'blossom' || th === 'forest') {
+      const k = clamp(Math.abs(rt.grade[i]) / 0.035, 0.12, 1), outer = rt.curve[i] >= 0 ? -1 : 1, wob = 1 + 0.25 * Math.sin(u * 23 + p1), up = th === 'alpine' ? 0.78 : 0.5, dn = th === 'alpine' ? -0.42 : -0.3;
+      sl[i] = (outer < 0 ? dn : up) * k * wob; sr[i] = (outer > 0 ? dn : up) * k * wob;
     } else if (th === 'hills') {
       sl[i] = 0.07 + 0.17 * Math.sin(u * 3 + p1) + 0.10 * Math.sin(u * 8 + p2); sr[i] = 0.07 + 0.17 * Math.sin(u * 4 + p3) + 0.10 * Math.sin(u * 9 + p4);
-    } else if (th === 'river') { sl[i] = 0.07 + 0.05 * Math.sin(u * 5 + p1); sr[i] = 0; }
+    } else if (th === 'river' || th === 'coast') { sl[i] = 0.07 + 0.05 * Math.sin(u * 5 + p1); sr[i] = 0; }
   }
   const smooth = (a, win) => { for (let p = 0; p < 2; p++) { const b = new Float32Array(n); let sum = 0; for (let k = -win; k <= win; k++) sum += a[(k + n) % n]; for (let k = 0; k < n; k++) { b[k] = sum / (2 * win + 1); sum += a[(k + win + 1) % n] - a[(k - win + n) % n]; } a.set(b); } };
   smooth(sl, 22); smooth(sr, 22);

@@ -31,7 +31,15 @@
       <div id="jerseys" class="jerseys"></div>
     </section>
 
-    <section class="card">
+    <section class="card" id="cardPlan">
+      <h2>이번 주 훈련 계획 <small id="planTxt"></small></h2>
+      <div id="planRow" class="opt-row"><span>목표</span></div>
+      <div id="planDays" class="opt-row"><span>주 횟수</span><button data-days="3">3회</button><button data-days="4">4회</button><button data-days="5">5회</button></div>
+      <p class="hint" id="planDesc"></p>
+      <div id="planList"></div>
+    </section>
+
+    <section class="card" id="cardRide">
       <h2>오늘의 라이드</h2>
       <div id="mission" class="mission"></div>
       <div class="tabs" id="modeTabs">

@@ -1,6 +1,8 @@
 /* ===== 코스 · 워크아웃 · 봇 · 저지 · 업적 정의 ===== */
 const SEG = 2; // 도로 한 칸 길이(m)
 
+const rep = (n, arr) => { const out = []; for (let i = 0; i < n; i++) out.push(...arr); return out; };
+
 // sections: [길이 m, 경사 %, 굽이(×0.001)]
 const ROUTE_DEFS = [
   {
@@ -23,6 +25,30 @@ const ROUTE_DEFS = [
     id: 'crit', name: '도심 야간 크리테', tag: '짧은 순환', theme: 'night', desc: '2.4 km 도심 순환. 여러 바퀴 돌며 매 랩 스프린트.',
     sections: [[300, 0, 0], [150, 0, 4], [200, 0, 0], [150, 0.8, 4], [250, 0, 0], [120, -0.8, 4.5], [300, 0, 0], [150, 0, 4], [280, 0, 0], [100, 0, -3], [100, 0, 3], [300, 0, 0]],
     timed: [{ type: 'sprint', name: '결승 직선 스프린트', start: 2050, len: 250 }]
+  },
+  // --- 한국 지형을 본뜬 코스 (실제 길과 똑같지는 않다. 길이·경사는 분위기를 살린 근삿값) ---
+  {
+    id: 'namsan', name: '남산 벚꽃 업힐', tag: '업힐', theme: 'blossom', desc: '서울 남산 업힐을 본뜬 벚꽃길. 2.1 km를 평균 6%쯤으로 올라요.',
+    sections: [[400, 0, 0], [300, 2, 1], [350, 5.5, -2], [300, 7.5, 2.5], [250, 6, -2.5], [300, 8.5, 2], [250, 5, -2], [200, 7, 1.5], [150, 3, 0], [200, 0, 0],
+      [400, -7, -2.5], [350, -8, 2.5], [400, -6.5, -2], [350, -5, 2], [300, -3, 0], [300, 0, 0]],
+    timed: [{ type: 'kom', name: '남산 업힐 KOM', start: 400, len: 2100 }]
+  },
+  {
+    id: 'bugak', name: '북악 숲길', tag: '오르내림', theme: 'forest', desc: '서울 북악 스카이웨이를 본뜬 숲길. 오르내리며 3.5 km를 올라요.',
+    sections: [[300, 0, 0], [500, 3.5, 2], [400, 5.5, -2.5], [300, -2, 2], [500, 4.5, -2], [400, 6.5, 2.5], [300, 1, -1.5], [400, 5, 2], [300, -3, -2], [400, 4, 1.5], [200, 0, 0],
+      [600, -5, -2.5], [500, -6, 2.5], [500, -4, -2], [500, -3.5, 1.5], [500, -2, 0]],
+    timed: [{ type: 'kom', name: '북악 팔각정 KOM', start: 300, len: 3500 }]
+  },
+  {
+    id: 'jeju', name: '제주 해안도로', tag: '바닷길', theme: 'coast', desc: '제주 해안도로를 본뜬 바닷길. 12 km 잔잔한 오르내림.',
+    sections: [[600, 0, 0], [400, 1.5, 1.5], [500, -1, -1], [700, 0, 2], [300, 2.5, -1.5], [400, -2, 1], [800, 0, -1], [500, 1, 2], [400, 3, -2], [500, -2.5, 1.5], [900, 0, 0],
+      [400, -1, -2], [600, 0.5, 1], [500, 2, -1], [300, -3, 2], [800, 0, -1.5], [400, 1.5, 1], [500, -1.5, -1], [700, 0, 0.5], [600, 0.8, -1], [400, -1.2, 1], [800, 0, 0]],
+    timed: [{ type: 'sprint', name: '해안 스프린트', start: 3100, len: 400 }, { type: 'sprint', name: '등대 스프린트', start: 5400, len: 300 }]
+  },
+  {
+    id: 'hangang', name: '한강 종주', tag: '장거리', theme: 'river', desc: '한강 자전거길을 본뜬 20 km 평지. 다리 진입로만 살짝 올라요.',
+    sections: rep(5, [[1400, 0, 0.6], [300, 0.4, -1.2], [900, 0, 0], [250, 3, 0], [250, -3, 0], [900, 0, 1]]),
+    timed: [{ type: 'sprint', name: '여의도 스프린트', start: 3200, len: 500 }, { type: 'sprint', name: '잠실 스프린트', start: 15200, len: 500 }]
   }
 ];
 
@@ -73,15 +99,42 @@ const COACH_BAND = 7;
 function coachCadence(gradePct) { return gradePct >= 3 ? Math.round(clamp(82 - (gradePct - 3) * 2.6, 62, 82)) : 0; }
 
 /* --- 워크아웃: [초, FTP 비율, 이름] --- */
-const rep = (n, arr) => { const out = []; for (let i = 0; i < n; i++) out.push(...arr); return out; };
 const WORKOUTS = [
   { id: 'tempo', name: '템포 20분', desc: '꾸준한 유산소 강도 · 30분', steps: [[300, .55, '워밍업'], [1200, .80, '템포'], [300, .50, '쿨다운']] },
   { id: '3030', name: '30/30 인터벌', desc: '짧고 강하게 8회 · 19분', steps: [[360, .55, '워밍업'], ...rep(8, [[30, 1.2, '강하게'], [30, .5, '회복']]), [300, .5, '쿨다운']] },
   { id: 'ss', name: '스윗스팟 2×8', desc: 'FTP를 올리는 정석 · 29분', steps: [[360, .6, '워밍업'], [480, .9, '스윗스팟'], [180, .55, '회복'], [480, .9, '스윗스팟'], [240, .5, '쿨다운']] },
   { id: 'z2', name: '지구력 45분', desc: '편하게 오래, 기초 체력 · 45분', steps: [[300, .5, '워밍업'], [2100, .68, '지구력'], [300, .5, '쿨다운']] },
-  { id: 'ou', name: '오버언더 3세트', desc: '역치 바로 아래·위를 오가기 · 44분', steps: [[360, .55, '워밍업'], ...rep(3, [...rep(3, [[120, .95, '언더'], [60, 1.08, '오버']]), [180, .5, '회복']]), [300, .5, '쿨다운']] },
+  { id: 'ou', name: '오버언더 3세트', desc: '역치 바로 아래·위를 오가기 · 47분', steps: [[360, .55, '워밍업'], ...rep(3, [...rep(3, [[120, .95, '언더'], [60, 1.08, '오버']]), [180, .5, '회복']]), [300, .5, '쿨다운']] },
+  { id: 'rec', name: '회복 라이드', desc: '다리 풀기 · 20분', steps: [[1200, .5, '가볍게']] },
+  { id: 'thr', name: '역치 2×12분', desc: 'FTP 근처에서 버티기 · 41분', steps: [[480, .55, '워밍업'], [720, .98, '역치'], [300, .5, '회복'], [720, .98, '역치'], [240, .5, '쿨다운']] },
+  { id: 'vo2', name: 'VO2max 5×3분', desc: '숨이 턱까지 · 42분', steps: [[480, .55, '워밍업'], ...rep(5, [[180, 1.15, 'VO2'], [180, .5, '회복']]), [240, .5, '쿨다운']] },
+  { id: 'pyr', name: '피라미드', desc: '1·2·3·2·1분 강하게 · 29분', steps: [[420, .55, '워밍업'], [60, 1.15, '1분'], [60, .5, '회복'], [120, 1.1, '2분'], [120, .5, '회복'], [180, 1.05, '3분'], [180, .5, '회복'], [120, 1.1, '2분'], [120, .5, '회복'], [60, 1.15, '1분'], [300, .5, '쿨다운']] },
+  { id: 'spr', name: '스프린트 8×15초', desc: '짧게 전력으로 · 24분', steps: [[480, .55, '워밍업'], ...rep(8, [[15, 1.7, '전력!'], [75, .45, '회복']]), [240, .5, '쿨다운']] },
+  { id: 'torq', name: '무거운 기어 4×5분', desc: '낮은 회전수로 힘 기르기 · 44분', steps: [[420, .55, '워밍업'], ...rep(4, [[300, .85, '무거운 기어 60–70 rpm'], [180, .5, '가볍게 90 rpm 이상']]), [300, .5, '쿨다운']] },
   { id: 'ftp', name: 'FTP 테스트', desc: '20분 전력 → FTP 자동 계산 · 35분', ftpTest: true, steps: [[600, .6, '워밍업'], [1200, 1.0, '20분 전력'], [300, .45, '쿨다운']] }
 ];
+
+/* --- 주간 훈련 계획: 목표마다 한 주에 할 훈련 목록. 주 3·4·5회면 앞에서부터 그만큼. 4주째는 회복 주 --- */
+const PW = id => ({ wo: id }), PF = (route, min) => ({ route, min });
+const PLANS = [
+  { id: 'base', name: '기초 체력', desc: '편하게 오래 타는 힘부터', s: [PW('z2'), PF('river', 30), PW('tempo'), PF('hangang', 45), PW('rec')] },
+  { id: 'ftp', name: 'FTP 올리기', desc: '스윗스팟·역치·VO2로 FTP를 끌어올려요', s: [PW('ss'), PW('thr'), PW('z2'), PW('vo2'), PW('rec')] },
+  { id: 'climb', name: '오르막 강해지기', desc: '무거운 기어와 긴 오르막', s: [PW('torq'), PF('namsan', 25), PW('ss'), PF('alpine', 40), PW('rec')] }
+];
+const PLAN_REST = [PW('z2'), PW('rec'), PF('river', 30)];
+function weekStart(d) { d = d || new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); }
+function planLabel(x) { if (x.wo) { const w = WORKOUTS.find(w => w.id === x.wo); return '워크아웃 · ' + (w ? w.name : x.wo); } return '자유 라이드 · ' + ROUTES[x.route].def.name + ' ' + x.min + '분 이상'; }
+// 이번 주 계획과 한 것. 기록 하나는 훈련 하나만 채운다.
+function planStatus(D) {
+  const S = D.settings, plan = PLANS.find(p => p.id === S.plan); if (!plan) return null;
+  const mon = weekStart(), wk = S.planStart ? Math.max(0, Math.round((mon - S.planStart) / 6048e5)) : 0, rest = wk % 4 === 3, n = clamp(S.planDays || 3, 3, 5);
+  const list = (rest ? PLAN_REST : plan.s).slice(0, n), used = new Set(), hist = D.history.filter(h => h.date >= mon);
+  const items = list.map(x => {
+    const k = hist.findIndex((h, i) => !used.has(i) && (x.wo ? h.mode === 'workout' && h.completed && (h.woId === x.wo || (!h.woId && h.woName === (WORKOUTS.find(w => w.id === x.wo) || {}).name)) : h.mode !== 'workout' && h.route === x.route && h.time >= x.min * 60));
+    if (k >= 0) used.add(k); return { x, done: k >= 0, label: planLabel(x) };
+  });
+  return { plan, items, done: items.filter(i => i.done).length, week: wk + 1, rest };
+}
 
 /* --- 봇 --- */
 const BOTS = [

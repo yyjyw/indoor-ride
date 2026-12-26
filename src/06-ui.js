@@ -24,6 +24,13 @@ const UI = {
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
     $('workouts').addEventListener('click', e => { const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome(); });
+    $('planRow').addEventListener('click', e => { const b = e.target.closest('[data-plan]'); if (!b) return; S.plan = b.dataset.plan; S.planStart = S.plan ? weekStart() : 0; Store.save(); this.renderHome(); });
+    $('planDays').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; S.planDays = +b.dataset.days; Store.save(); this.renderHome(); });
+    $('planList').addEventListener('click', e => {      // 계획의 훈련을 누르면 그 훈련으로 맞춰 준다
+      const b = e.target.closest('[data-pi]'), st = planStatus(Store.d); if (!b || !st) return; const x = st.items[+b.dataset.pi].x;
+      if (x.wo) { S.mode = 'workout'; S.workout = x.wo; } else { S.mode = 'free'; S.route = x.route; }
+      Store.save(); this.renderHome(); $('startMsg').textContent = ''; $('btnStart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
     $('jerseys').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (!b || b.disabled) return; S.jersey = +b.dataset.j; Store.save(); this.renderHome(); });
     // 주행 중 버튼
     $('btnMenu').addEventListener('click', () => Game.pause(true));
@@ -102,6 +109,14 @@ const UI = {
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
     const ms = todayMission(), mDone = D.missionDay === dayStr();
     $('mission').innerHTML = '<span>' + (mDone ? '✅' : '🎯') + '</span><div><small>오늘의 미션 · +100 XP</small><b>' + ms.text + '</b></div>' + (mDone ? '<em>완료</em>' : ''); $('mission').classList.toggle('done', mDone);
+    // 주간 훈련 계획
+    const ps = planStatus(D);
+    $('planRow').innerHTML = '<span>목표</span>' + [{ id: '', name: '없음' }].concat(PLANS).map(p => '<button data-plan="' + p.id + '"' + ((S.plan || '') === p.id ? ' class="on"' : '') + '>' + p.name + '</button>').join('');
+    $('planDays').classList.toggle('hidden', !ps); for (const el of $('planDays').querySelectorAll('[data-days]')) el.classList.toggle('on', +el.dataset.days === (S.planDays || 3));
+    $('planTxt').textContent = ps ? ps.done + ' / ' + ps.items.length + ' 완료 · ' + ps.week + '주째' + (ps.rest ? ' (회복 주)' : '') : '';
+    $('planDesc').textContent = ps ? ps.plan.desc + '. 요일은 자유예요. 훈련을 누르면 아래 「오늘의 라이드」가 그 훈련으로 맞춰져요.' + (ps.rest ? ' 4주마다 한 주는 가볍게 쉬어 가요.' : '') : '목표를 고르면 이번 주에 할 훈련을 정해 드려요.';
+    const nx = ps ? ps.items.findIndex(i => !i.done) : -1;
+    $('planList').innerHTML = ps ? ps.items.map((it, i) => '<button class="plan-item' + (it.done ? ' done' : i === nx ? ' next' : '') + '" data-pi="' + i + '"><span class="ck">' + (it.done ? '✓' : '') + '</span><b>' + esc(it.label) + '</b><em>' + (it.done ? '완료' : i === nx ? '다음 훈련' : '') + '</em></button>').join('') : '';
     for (const el of $('modeTabs').children) el.classList.toggle('on', el.dataset.mode === S.mode);
     $('modeDesc').textContent = { race: '봇 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
     $('routes').innerHTML = ROUTE_DEFS.map(d => {
@@ -186,6 +201,8 @@ const UI = {
     if (res.saved) {
       h += '<div class="card xp-card"><div class="xp-top"><b>+' + res.xp + ' XP</b><span>Lv.' + lv + (res.levelUp ? ' <em>레벨 업!</em>' : '') + '</span></div><div class="xpbar big"><i style="width:' + ((D.xp - a) / (b - a) * 100) + '%"></i></div><small class="dim">다음 레벨까지 ' + Math.round(b - D.xp) + ' XP' + (res.levelUp && JERSEYS.some(j => j.lv === res.levelUp) ? ' · 새 저지 「' + JERSEYS.find(j => j.lv === res.levelUp).name + '」 해금!' : '') + '</small></div>';
     }
+    const pst = res.saved ? planStatus(D) : null;
+    if (pst) h += '<div class="card mission' + (pst.done >= pst.items.length ? ' done' : '') + '"><span>📅</span><div><small>이번 주 훈련 계획 · ' + pst.plan.name + '</small><b>' + pst.done + ' / ' + pst.items.length + ' 완료' + (pst.done >= pst.items.length ? ' — 이번 주 목표 달성!' : '') + '</b></div></div>';
     if (res.mission) h += '<div class="card mission done"><span>✅</span><div><small>오늘의 미션 완료 · +100 XP</small><b>' + res.mission + '</b></div></div>';
     if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>20분 평균의 95% → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
     if (res.mode === 'workout' && res.woScore) h += '<div class="card"><h2>워크아웃 정확도</h2><p><b class="hl">' + res.woScore + '%</b> — 목표 파워 ±10% 안에 머문 시간 비율</p></div>';

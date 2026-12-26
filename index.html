@@ -75,6 +75,9 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .route.th-river svg { background:linear-gradient(#3f93df,#bfe4f8); } .route.th-river path { fill:#4c9a55; }
 .route.th-hills svg { background:linear-gradient(#e8743f,#ffdca3); } .route.th-hills path { fill:#6c7a3c; }
 .route.th-alpine svg { background:linear-gradient(#2a66b8,#b3d7f3); } .route.th-alpine path { fill:#e9f1f7; }
+.route.th-blossom svg { background:linear-gradient(#6fb2e8,#fbdbe7); } .route.th-blossom path { fill:#f2a8c4; }
+.route.th-forest svg { background:linear-gradient(#4f9bd9,#cfe8f7); } .route.th-forest path { fill:#2a7a45; }
+.route.th-coast svg { background:linear-gradient(#3aa0e8,#cdeeff); } .route.th-coast path { fill:#1f7fbf; }
 .route.th-night svg { background:linear-gradient(#070b1f,#2a2f63); } .route.th-night path { fill:#ffd98a; }
 .r-num { font-weight:800; font-variant-numeric:tabular-nums; } .r-desc { color:var(--dim); font-size:12.5px; line-height:1.4; } .r-pr { font-size:12.5px; color:var(--acc); min-height:1em; }
 .opt-row { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
@@ -170,6 +173,14 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .zrow .zb { height:12px; border-radius:6px; background:var(--panel2); overflow:hidden; }
 .zrow .zb i { display:block; height:100%; border-radius:6px; }
 .zrow span:last-child { text-align:right; color:var(--dim); font-variant-numeric:tabular-nums; }
+
+/* 주간 훈련 계획 */
+.plan-item { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:var(--panel2); border:2px solid transparent; border-radius:10px; padding:10px 12px; margin-top:8px; font-size:14.5px; }
+.plan-item .ck { width:22px; height:22px; flex:none; border-radius:50%; border:2px solid #3a4a5f; display:grid; place-items:center; font-size:13px; font-weight:800; color:#0a0e13; }
+.plan-item.done { opacity:.62; } .plan-item.done .ck { background:var(--ok); border-color:var(--ok); }
+.plan-item.next { border-color:var(--acc); }
+.plan-item em { margin-left:auto; font-style:normal; font-weight:800; font-size:12.5px; color:var(--acc); white-space:nowrap; }
+.plan-item.done em { color:var(--ok); }
 </style>
 </head>
 <body>
@@ -206,7 +217,15 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <div id="jerseys" class="jerseys"></div>
     </section>
 
-    <section class="card">
+    <section class="card" id="cardPlan">
+      <h2>이번 주 훈련 계획 <small id="planTxt"></small></h2>
+      <div id="planRow" class="opt-row"><span>목표</span></div>
+      <div id="planDays" class="opt-row"><span>주 횟수</span><button data-days="3">3회</button><button data-days="4">4회</button><button data-days="5">5회</button></div>
+      <p class="hint" id="planDesc"></p>
+      <div id="planList"></div>
+    </section>
+
+    <section class="card" id="cardRide">
       <h2>오늘의 라이드</h2>
       <div id="mission" class="mission"></div>
       <div class="tabs" id="modeTabs">
@@ -336,7 +355,7 @@ const Store = {
   defaults() {
     return {
       v: 1,
-      settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true },
+      settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
       history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}
     };
@@ -501,6 +520,8 @@ const Sensors = {
 /* ===== 코스 · 워크아웃 · 봇 · 저지 · 업적 정의 ===== */
 const SEG = 2; // 도로 한 칸 길이(m)
 
+const rep = (n, arr) => { const out = []; for (let i = 0; i < n; i++) out.push(...arr); return out; };
+
 // sections: [길이 m, 경사 %, 굽이(×0.001)]
 const ROUTE_DEFS = [
   {
@@ -523,6 +544,30 @@ const ROUTE_DEFS = [
     id: 'crit', name: '도심 야간 크리테', tag: '짧은 순환', theme: 'night', desc: '2.4 km 도심 순환. 여러 바퀴 돌며 매 랩 스프린트.',
     sections: [[300, 0, 0], [150, 0, 4], [200, 0, 0], [150, 0.8, 4], [250, 0, 0], [120, -0.8, 4.5], [300, 0, 0], [150, 0, 4], [280, 0, 0], [100, 0, -3], [100, 0, 3], [300, 0, 0]],
     timed: [{ type: 'sprint', name: '결승 직선 스프린트', start: 2050, len: 250 }]
+  },
+  // --- 한국 지형을 본뜬 코스 (실제 길과 똑같지는 않다. 길이·경사는 분위기를 살린 근삿값) ---
+  {
+    id: 'namsan', name: '남산 벚꽃 업힐', tag: '업힐', theme: 'blossom', desc: '서울 남산 업힐을 본뜬 벚꽃길. 2.1 km를 평균 6%쯤으로 올라요.',
+    sections: [[400, 0, 0], [300, 2, 1], [350, 5.5, -2], [300, 7.5, 2.5], [250, 6, -2.5], [300, 8.5, 2], [250, 5, -2], [200, 7, 1.5], [150, 3, 0], [200, 0, 0],
+      [400, -7, -2.5], [350, -8, 2.5], [400, -6.5, -2], [350, -5, 2], [300, -3, 0], [300, 0, 0]],
+    timed: [{ type: 'kom', name: '남산 업힐 KOM', start: 400, len: 2100 }]
+  },
+  {
+    id: 'bugak', name: '북악 숲길', tag: '오르내림', theme: 'forest', desc: '서울 북악 스카이웨이를 본뜬 숲길. 오르내리며 3.5 km를 올라요.',
+    sections: [[300, 0, 0], [500, 3.5, 2], [400, 5.5, -2.5], [300, -2, 2], [500, 4.5, -2], [400, 6.5, 2.5], [300, 1, -1.5], [400, 5, 2], [300, -3, -2], [400, 4, 1.5], [200, 0, 0],
+      [600, -5, -2.5], [500, -6, 2.5], [500, -4, -2], [500, -3.5, 1.5], [500, -2, 0]],
+    timed: [{ type: 'kom', name: '북악 팔각정 KOM', start: 300, len: 3500 }]
+  },
+  {
+    id: 'jeju', name: '제주 해안도로', tag: '바닷길', theme: 'coast', desc: '제주 해안도로를 본뜬 바닷길. 12 km 잔잔한 오르내림.',
+    sections: [[600, 0, 0], [400, 1.5, 1.5], [500, -1, -1], [700, 0, 2], [300, 2.5, -1.5], [400, -2, 1], [800, 0, -1], [500, 1, 2], [400, 3, -2], [500, -2.5, 1.5], [900, 0, 0],
+      [400, -1, -2], [600, 0.5, 1], [500, 2, -1], [300, -3, 2], [800, 0, -1.5], [400, 1.5, 1], [500, -1.5, -1], [700, 0, 0.5], [600, 0.8, -1], [400, -1.2, 1], [800, 0, 0]],
+    timed: [{ type: 'sprint', name: '해안 스프린트', start: 3100, len: 400 }, { type: 'sprint', name: '등대 스프린트', start: 5400, len: 300 }]
+  },
+  {
+    id: 'hangang', name: '한강 종주', tag: '장거리', theme: 'river', desc: '한강 자전거길을 본뜬 20 km 평지. 다리 진입로만 살짝 올라요.',
+    sections: rep(5, [[1400, 0, 0.6], [300, 0.4, -1.2], [900, 0, 0], [250, 3, 0], [250, -3, 0], [900, 0, 1]]),
+    timed: [{ type: 'sprint', name: '여의도 스프린트', start: 3200, len: 500 }, { type: 'sprint', name: '잠실 스프린트', start: 15200, len: 500 }]
   }
 ];
 
@@ -573,15 +618,42 @@ const COACH_BAND = 7;
 function coachCadence(gradePct) { return gradePct >= 3 ? Math.round(clamp(82 - (gradePct - 3) * 2.6, 62, 82)) : 0; }
 
 /* --- 워크아웃: [초, FTP 비율, 이름] --- */
-const rep = (n, arr) => { const out = []; for (let i = 0; i < n; i++) out.push(...arr); return out; };
 const WORKOUTS = [
   { id: 'tempo', name: '템포 20분', desc: '꾸준한 유산소 강도 · 30분', steps: [[300, .55, '워밍업'], [1200, .80, '템포'], [300, .50, '쿨다운']] },
   { id: '3030', name: '30/30 인터벌', desc: '짧고 강하게 8회 · 19분', steps: [[360, .55, '워밍업'], ...rep(8, [[30, 1.2, '강하게'], [30, .5, '회복']]), [300, .5, '쿨다운']] },
   { id: 'ss', name: '스윗스팟 2×8', desc: 'FTP를 올리는 정석 · 29분', steps: [[360, .6, '워밍업'], [480, .9, '스윗스팟'], [180, .55, '회복'], [480, .9, '스윗스팟'], [240, .5, '쿨다운']] },
   { id: 'z2', name: '지구력 45분', desc: '편하게 오래, 기초 체력 · 45분', steps: [[300, .5, '워밍업'], [2100, .68, '지구력'], [300, .5, '쿨다운']] },
-  { id: 'ou', name: '오버언더 3세트', desc: '역치 바로 아래·위를 오가기 · 44분', steps: [[360, .55, '워밍업'], ...rep(3, [...rep(3, [[120, .95, '언더'], [60, 1.08, '오버']]), [180, .5, '회복']]), [300, .5, '쿨다운']] },
+  { id: 'ou', name: '오버언더 3세트', desc: '역치 바로 아래·위를 오가기 · 47분', steps: [[360, .55, '워밍업'], ...rep(3, [...rep(3, [[120, .95, '언더'], [60, 1.08, '오버']]), [180, .5, '회복']]), [300, .5, '쿨다운']] },
+  { id: 'rec', name: '회복 라이드', desc: '다리 풀기 · 20분', steps: [[1200, .5, '가볍게']] },
+  { id: 'thr', name: '역치 2×12분', desc: 'FTP 근처에서 버티기 · 41분', steps: [[480, .55, '워밍업'], [720, .98, '역치'], [300, .5, '회복'], [720, .98, '역치'], [240, .5, '쿨다운']] },
+  { id: 'vo2', name: 'VO2max 5×3분', desc: '숨이 턱까지 · 42분', steps: [[480, .55, '워밍업'], ...rep(5, [[180, 1.15, 'VO2'], [180, .5, '회복']]), [240, .5, '쿨다운']] },
+  { id: 'pyr', name: '피라미드', desc: '1·2·3·2·1분 강하게 · 29분', steps: [[420, .55, '워밍업'], [60, 1.15, '1분'], [60, .5, '회복'], [120, 1.1, '2분'], [120, .5, '회복'], [180, 1.05, '3분'], [180, .5, '회복'], [120, 1.1, '2분'], [120, .5, '회복'], [60, 1.15, '1분'], [300, .5, '쿨다운']] },
+  { id: 'spr', name: '스프린트 8×15초', desc: '짧게 전력으로 · 24분', steps: [[480, .55, '워밍업'], ...rep(8, [[15, 1.7, '전력!'], [75, .45, '회복']]), [240, .5, '쿨다운']] },
+  { id: 'torq', name: '무거운 기어 4×5분', desc: '낮은 회전수로 힘 기르기 · 44분', steps: [[420, .55, '워밍업'], ...rep(4, [[300, .85, '무거운 기어 60–70 rpm'], [180, .5, '가볍게 90 rpm 이상']]), [300, .5, '쿨다운']] },
   { id: 'ftp', name: 'FTP 테스트', desc: '20분 전력 → FTP 자동 계산 · 35분', ftpTest: true, steps: [[600, .6, '워밍업'], [1200, 1.0, '20분 전력'], [300, .45, '쿨다운']] }
 ];
+
+/* --- 주간 훈련 계획: 목표마다 한 주에 할 훈련 목록. 주 3·4·5회면 앞에서부터 그만큼. 4주째는 회복 주 --- */
+const PW = id => ({ wo: id }), PF = (route, min) => ({ route, min });
+const PLANS = [
+  { id: 'base', name: '기초 체력', desc: '편하게 오래 타는 힘부터', s: [PW('z2'), PF('river', 30), PW('tempo'), PF('hangang', 45), PW('rec')] },
+  { id: 'ftp', name: 'FTP 올리기', desc: '스윗스팟·역치·VO2로 FTP를 끌어올려요', s: [PW('ss'), PW('thr'), PW('z2'), PW('vo2'), PW('rec')] },
+  { id: 'climb', name: '오르막 강해지기', desc: '무거운 기어와 긴 오르막', s: [PW('torq'), PF('namsan', 25), PW('ss'), PF('alpine', 40), PW('rec')] }
+];
+const PLAN_REST = [PW('z2'), PW('rec'), PF('river', 30)];
+function weekStart(d) { d = d || new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); }
+function planLabel(x) { if (x.wo) { const w = WORKOUTS.find(w => w.id === x.wo); return '워크아웃 · ' + (w ? w.name : x.wo); } return '자유 라이드 · ' + ROUTES[x.route].def.name + ' ' + x.min + '분 이상'; }
+// 이번 주 계획과 한 것. 기록 하나는 훈련 하나만 채운다.
+function planStatus(D) {
+  const S = D.settings, plan = PLANS.find(p => p.id === S.plan); if (!plan) return null;
+  const mon = weekStart(), wk = S.planStart ? Math.max(0, Math.round((mon - S.planStart) / 6048e5)) : 0, rest = wk % 4 === 3, n = clamp(S.planDays || 3, 3, 5);
+  const list = (rest ? PLAN_REST : plan.s).slice(0, n), used = new Set(), hist = D.history.filter(h => h.date >= mon);
+  const items = list.map(x => {
+    const k = hist.findIndex((h, i) => !used.has(i) && (x.wo ? h.mode === 'workout' && h.completed && (h.woId === x.wo || (!h.woId && h.woName === (WORKOUTS.find(w => w.id === x.wo) || {}).name)) : h.mode !== 'workout' && h.route === x.route && h.time >= x.min * 60));
+    if (k >= 0) used.add(k); return { x, done: k >= 0, label: planLabel(x) };
+  });
+  return { plan, items, done: items.filter(i => i.done).length, week: wk + 1, rest };
+}
 
 /* --- 봇 --- */
 const BOTS = [
@@ -646,6 +718,18 @@ const THEMES = {
   alpine: {
     sky: ['#2a66b8', '#b3d7f3'], haze: '#d7e7f3', grass: ['#5c9a58', '#559252'], road: ['#676b72', '#62666d'], shoulder: ['#8d9388', '#878d82'], line: '#f6f6f6', center: '#f2c230',
     far: '#8ea4c2', near: '#476a5a', sun: [0.2, 0.2, '#ffffff'], cloud: '#ffffff', snow: true
+  },
+  blossom: {
+    sky: ['#6fb2e8', '#e6f1fb'], haze: '#e9eef5', grass: ['#7cba5a', '#73b152'], road: ['#5e6168', '#595c63'], shoulder: ['#a9a48e', '#a39e88'], line: '#f4f4f0', center: '#f2c230',
+    far: '#9db7cf', near: '#6a9a6a', sun: [0.7, 0.3, '#fffbe6'], cloud: '#ffffff', city: true, petals: true
+  },
+  forest: {
+    sky: ['#4f9bd9', '#cfe8f7'], haze: '#d6e6ee', grass: ['#4f9a4d', '#489246'], road: ['#5f636a', '#5a5e65'], shoulder: ['#7f8a72', '#79846c'], line: '#f4f4f0', center: '#f2c230',
+    far: '#7fa0b9', near: '#3f7a52', sun: [0.25, 0.3, '#fffbe6'], cloud: '#ffffff', city: true
+  },
+  coast: {
+    sky: ['#3aa0e8', '#cdeeff'], haze: '#d5ecf7', grass: ['#8cae5a', '#84a653'], road: ['#5a5d64', '#55585f'], shoulder: ['#44464c', '#3f4147'], line: '#f4f4f0', center: '#f2c230',
+    water: ['#1f7fbf', '#2688c8'], waterW: 70, far: '#8fb4cf', near: '#5d8f6a', sun: [0.6, 0.25, '#fffbe6'], cloud: '#ffffff'
   },
   night: {
     sky: ['#070b1f', '#2a2f63'], haze: '#23284f', grass: ['#18242c', '#15202a'], road: ['#3b3e47', '#373a43'], shoulder: ['#2a2d36', '#272a33'], line: '#e6e6e6', center: '#f2c230',
@@ -774,7 +858,7 @@ const R = {
     tagged.sort((a, b) => a.rel - b.rel); for (let k = 0; k < Math.min(3, tagged.length); k++) tagged[k].tag = true;
 
     // 먼 곳부터 가까운 곳 순서로 그리기 (지형 → 도로 → 길가 사물 → 라이더)
-    const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN;
+    const lineMax = Math.min(draw, 170), slL = rt.sl, slR = rt.sr, TW = T_OUT - T_IN, wW = th.waterW || 9;
     let fb = draw;                                   // 아직 지형을 그리지 않은 가장 먼 줄
     for (let nb = draw - 1; nb >= 0; nb--) {
       if (nb >= 48 && nb % 4) continue;              // 먼 곳은 4칸씩 묶어 지형을 그린다
@@ -799,7 +883,7 @@ const R = {
         const q = Math.min(15, Math.round(15 * Math.pow(n / draw, 2.4))), band = ((i / 3) | 0) & 1;
         const top = Math.min(y1, y2), ht = Math.abs(y1 - y2);
         if (top < H && ht >= 1) {
-          if (th.water) { g.fillStyle = this.fog(th.water[band], q); quad(g, x1 + w1 * 1.55, y1, x1 + w1 * 9, y1, x2 + w2 * 9, y2, x2 + w2 * 1.55, y2); }
+          if (th.water) { g.fillStyle = this.fog(th.water[band], q); quad(g, x1 + w1 * 1.55, y1, x1 + w1 * wW, y1, x2 + w2 * wW, y2, x2 + w2 * 1.55, y2); }
           if (n < lineMax) { g.fillStyle = this.fog(th.shoulder[band], q); quad(g, x1 - w1 * 1.13, y1, x1 + w1 * 1.13, y1, x2 + w2 * 1.13, y2, x2 - w2 * 1.13, y2); }
           g.fillStyle = this.fog(th.road[band], q); quad(g, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2);
           if (n < lineMax) {
@@ -838,6 +922,16 @@ const R = {
       fb = nb;
     }
     this.wind(v, hy);
+    if (th.petals) this.petals(v);
+  },
+
+  petals(v) {      // 벚꽃잎
+    const g = this.g, W = this.W, H = this.H; g.fillStyle = '#ffdbe8';
+    for (let k = 0; k < 28; k++) {
+      const t = (v.now * (0.05 + (k % 5) * 0.012) + k * 0.137) % 1, x = ((k * 0.618 + Math.sin(v.now * 0.6 + k) * 0.03 + v.now * 0.02) % 1) * W;
+      g.globalAlpha = 0.8 * Math.sin(t * 3.1416); g.beginPath(); g.ellipse(x, t * H * 0.92, 3.4 * this.px, 1.9 * this.px, k + v.now * 2, 0, 6.3); g.fill();
+    }
+    g.globalAlpha = 1;
   },
 
   wind(v, hy) {
@@ -981,6 +1075,24 @@ function getSprite(key) {
   else if (key.startsWith('bld')) s = mk(220, 520, (g, w, h) => { const r = rng(hashStr(key)), top = r() * 120; g.fillStyle = ['#1b2038', '#20253f', '#171c33'][key.charCodeAt(3) % 3]; g.fillRect(0, top, w, h - top); g.fillStyle = '#12162b'; g.fillRect(0, top, w, 8); for (let y = top + 22; y < h - 40; y += 30) for (let x = 14; x < w - 24; x += 32) { g.fillStyle = r() < 0.42 ? (r() < 0.7 ? '#ffd98a' : '#bfe3ff') : '#2a3052'; g.fillRect(x, y, 18, 16); } g.fillStyle = '#ff5a7a'; g.fillRect(20, h - 34, w - 40, 6); })
   else if (key.startsWith('barrier')) s = mk(240, 100, (g) => { g.fillStyle = { R: '#d9434a', W: '#d7dbe2', B: '#2563d9' }[key[7]]; rr(g, 2, 10, 236, 76, 8); g.fill(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(2, 18, 236, 10); g.fillStyle = '#4b5563'; g.fillRect(14, 86, 14, 14); g.fillRect(212, 86, 14, 14); })
   else if (key === 'treeN') s = tree('#12392a', '#17463a', '#1f5a4a');
+  else if (key === 'treeC') s = tree('#d97fa6', '#f2a8c4', '#fbd3e2');
+  else if (key === 'treeC2') s = tree('#e6b2c8', '#f8d3e0', '#ffffff');
+  else if (key === 'treeF') s = tree('#1d5f36', '#2a7a45', '#3f9858');
+  else if (key === 'treeP') s = mk(220, 420, (g) => {
+    g.strokeStyle = '#8a6a48'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(104, 420); g.quadraticCurveTo(92, 260, 112, 112); g.stroke();
+    g.lineWidth = 13; for (const [a, c] of [[-2.95, '#2f7d3f'], [-2.4, '#3f9a4d'], [-1.85, '#2f7d3f'], [-1.25, '#3f9a4d'], [-0.7, '#2f7d3f'], [-0.15, '#3f9a4d'], [0.35, '#2f7d3f'], [3.5, '#3f9a4d']]) { g.strokeStyle = c; g.beginPath(); g.moveTo(112, 112); g.quadraticCurveTo(112 + Math.cos(a) * 58, 112 + Math.sin(a) * 62 - 26, 112 + Math.cos(a) * 96, 112 + Math.sin(a) * 58 + 44); g.stroke(); }
+  });
+  else if (key === 'wall') s = mk(210, 56, (g) => { const r = rng(9); g.fillStyle = '#2f3136'; rr(g, 0, 8, 210, 48, 6); g.fill(); for (let k = 0; k < 46; k++) { g.fillStyle = mixHex('#2a2c31', '#5c6068', r()); g.beginPath(); g.ellipse(8 + r() * 194, 10 + r() * 40, 9 + r() * 7, 6 + r() * 5, 0, 0, 6.3); g.fill(); } });
+  else if (key === 'rockB') s = mk(200, 130, (g) => { g.fillStyle = '#2f3237'; g.beginPath(); g.moveTo(8, 130); g.lineTo(40, 40); g.lineTo(100, 8); g.lineTo(165, 50); g.lineTo(194, 130); g.fill(); g.fillStyle = '#4a4e56'; g.beginPath(); g.moveTo(40, 40); g.lineTo(100, 8); g.lineTo(110, 70); g.lineTo(60, 90); g.fill(); });
+  else if (key === 'turbine') s = mk(300, 600, (g) => {
+    g.fillStyle = '#eef2f5'; g.beginPath(); g.moveTo(144, 170); g.lineTo(156, 170); g.lineTo(160, 600); g.lineTo(140, 600); g.fill();
+    for (const a of [-1.5708, 0.5236, 2.618]) { g.save(); g.translate(150, 170); g.rotate(a + 0.25); g.beginPath(); g.moveTo(0, -7); g.lineTo(150, -2); g.lineTo(150, 2); g.lineTo(0, 7); g.fill(); g.restore(); }
+    g.fillStyle = '#d5dbe1'; g.beginPath(); g.arc(150, 170, 11, 0, 6.3); g.fill();
+  });
+  else if (key === 'lighthouse') s = mk(140, 380, (g) => {
+    g.fillStyle = '#f4f4f4'; g.beginPath(); g.moveTo(48, 90); g.lineTo(92, 90); g.lineTo(108, 380); g.lineTo(32, 380); g.fill();
+    g.fillStyle = '#e5484d'; g.fillRect(44, 150, 52, 44); g.fillRect(38, 260, 64, 44); g.fillRect(40, 70, 60, 20); g.fillStyle = '#fff3c4'; g.fillRect(52, 36, 36, 34); g.fillStyle = '#e5484d'; g.beginPath(); g.moveTo(44, 36); g.lineTo(70, 6); g.lineTo(96, 36); g.fill();
+  });
   else if (key === 'arch:finish') s = arch('FINISH', '#ffffff', '#111', true);
   else if (key === 'arch:sprint') s = arch('SPRINT', '#22b07d', '#fff');
   else if (key === 'arch:kom') s = arch('KOM', '#e5484d', '#fff');
@@ -1029,6 +1141,24 @@ function buildScenery(rt) {
         if (r() < 0.06) add(i, 'bushA', side * (1.5 + r() * 3), 0.8 + r() * 0.8);
         if (r() < 0.015) add(i, 'rock', side * (2 + r() * 6), 0.8 + r() * 1.2);
       }
+    } else if (th === 'blossom' || th === 'forest') {
+      const outer = rt.curve[i] >= 0 ? -1 : 1, bl = th === 'blossom';
+      if (i % 2 === 0 && Math.abs(rt.grade[i]) > 0.025) add(i, 'guard', outer * 1.56, 0.85);
+      if (bl && i % 36 === 18) add(i, 'lamp', -1.22, 5.6);
+      for (const side of [-1, 1]) {
+        if (r() < (bl ? 0.17 : 0.24)) add(i, bl ? (r() < 0.7 ? 'treeC' : 'treeC2') : (r() < 0.7 ? 'treeF' : 'pine'), side * (1.7 + r() * 3.6), 4.6 + r() * 3.2);
+        if (r() < (bl ? 0.07 : 0.13)) add(i, r() < 0.6 ? 'treeF' : (bl ? 'treeC' : 'pine'), side * (6 + r() * 12), 6 + r() * 4.5);
+        if (r() < 0.05) add(i, 'bush', side * (1.5 + r() * 2.5), 0.8 + r() * 0.7);
+        if (!bl && r() < 0.02) add(i, 'rock', side * (1.8 + r() * 6), 0.8 + r() * 1.6);
+      }
+    } else if (th === 'coast') {
+      if (i % 2 === 0 && (i % 300) < 190) add(i, 'wall', -1.52, 0.95);
+      if (r() < 0.03) add(i, 'treeP', -(2.0 + r() * 2.2), 6.5 + r() * 2.5);
+      if (r() < 0.06) add(i, 'bushA', -(1.7 + r() * 4), 0.8 + r() * 0.8);
+      if (r() < 0.03) add(i, 'tree', -(6 + r() * 12), 4.5 + r() * 3);
+      if (r() < 0.006) add(i, 'turbine', -(9 + r() * 12), 34 + r() * 12);
+      if (r() < 0.11) add(i, 'rockB', 1.3 + r() * 0.35, 0.7 + r() * 1.3);
+      if (r() < 0.012) add(i, 'rockB', 2.2 + r() * 3, 1.5 + r() * 2.5);
     } else {
       const outer = rt.curve[i] >= 0 ? -1 : 1;
       if (i % 2 === 0 && Math.abs(rt.grade[i]) > 0.02) add(i, 'guard', outer * 1.56, 0.85);
@@ -1045,16 +1175,17 @@ function buildScenery(rt) {
   add(0, 'arch:finish', 0, AH);
   for (const t of rt.def.timed) { add(at(t.start), 'arch:' + t.type, 0, AH); add(at(t.start + t.len), 'arch:end', 0, AH); }
   for (let km = 1; km * 1000 < rt.len - 100; km++) add(at(km * 1000), 'sign:' + km + ' km', -1.32, 2.6);
+  if (rt.id === 'jeju') add(at(5760), 'lighthouse', 6.5, 24);
   // 길옆 지형의 기울기 (바깥으로 1 m 갈 때 오르내리는 높이). 산악은 굽이 안쪽이 산비탈, 바깥쪽이 낭떠러지.
   const sl = new Float32Array(n), sr = new Float32Array(n), p1 = r() * 6.283, p2 = r() * 6.283, p3 = r() * 6.283, p4 = r() * 6.283;
   for (let i = 0; i < n; i++) {
     const u = i / n * 6.283;
-    if (th === 'alpine') {
-      const k = clamp(Math.abs(rt.grade[i]) / 0.035, 0.12, 1), outer = rt.curve[i] >= 0 ? -1 : 1, wob = 1 + 0.25 * Math.sin(u * 23 + p1);
-      sl[i] = (outer < 0 ? -0.42 : 0.78) * k * wob; sr[i] = (outer > 0 ? -0.42 : 0.78) * k * wob;
+    if (th === 'alpine' || th === 'blossom' || th === 'forest') {
+      const k = clamp(Math.abs(rt.grade[i]) / 0.035, 0.12, 1), outer = rt.curve[i] >= 0 ? -1 : 1, wob = 1 + 0.25 * Math.sin(u * 23 + p1), up = th === 'alpine' ? 0.78 : 0.5, dn = th === 'alpine' ? -0.42 : -0.3;
+      sl[i] = (outer < 0 ? dn : up) * k * wob; sr[i] = (outer > 0 ? dn : up) * k * wob;
     } else if (th === 'hills') {
       sl[i] = 0.07 + 0.17 * Math.sin(u * 3 + p1) + 0.10 * Math.sin(u * 8 + p2); sr[i] = 0.07 + 0.17 * Math.sin(u * 4 + p3) + 0.10 * Math.sin(u * 9 + p4);
-    } else if (th === 'river') { sl[i] = 0.07 + 0.05 * Math.sin(u * 5 + p1); sr[i] = 0; }
+    } else if (th === 'river' || th === 'coast') { sl[i] = 0.07 + 0.05 * Math.sin(u * 5 + p1); sr[i] = 0; }
   }
   const smooth = (a, win) => { for (let p = 0; p < 2; p++) { const b = new Float32Array(n); let sum = 0; for (let k = -win; k <= win; k++) sum += a[(k + n) % n]; for (let k = 0; k < n; k++) { b[k] = sum / (2 * win + 1); sum += a[(k + win + 1) % n] - a[(k - win + n) % n]; } a.set(b); } };
   smooth(sl, 22); smooth(sr, 22);
@@ -1252,7 +1383,7 @@ const Game = {
     let np = 0; if (n >= 60) { let s = 0, q = 0, c = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= 30) s -= r.sp[i - 30]; if (i >= 29) { q += Math.pow(s / 30, 4); c++; } } np = Math.round(Math.pow(q / c, 0.25)); }
     const res = { date: Date.now(), day: dayStr(), route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
       avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
-      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim',
+      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim',
       coachN: r.coachN, coach: r.coachN >= 30 ? Math.round(r.coachOk / r.coachN * 100) : 0 };
     if (r.mode === 'race') {
       const tb = r.bots.map(b => ({ name: b.name, c: b.c, t: b.fin != null ? b.fin : (completed ? r.t + (r.total - b.pos) / Math.max(2, b.v) : null), pos: b.pos }));
@@ -1428,6 +1559,13 @@ const UI = {
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
     $('workouts').addEventListener('click', e => { const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome(); });
+    $('planRow').addEventListener('click', e => { const b = e.target.closest('[data-plan]'); if (!b) return; S.plan = b.dataset.plan; S.planStart = S.plan ? weekStart() : 0; Store.save(); this.renderHome(); });
+    $('planDays').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; S.planDays = +b.dataset.days; Store.save(); this.renderHome(); });
+    $('planList').addEventListener('click', e => {      // 계획의 훈련을 누르면 그 훈련으로 맞춰 준다
+      const b = e.target.closest('[data-pi]'), st = planStatus(Store.d); if (!b || !st) return; const x = st.items[+b.dataset.pi].x;
+      if (x.wo) { S.mode = 'workout'; S.workout = x.wo; } else { S.mode = 'free'; S.route = x.route; }
+      Store.save(); this.renderHome(); $('startMsg').textContent = ''; $('btnStart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
     $('jerseys').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (!b || b.disabled) return; S.jersey = +b.dataset.j; Store.save(); this.renderHome(); });
     // 주행 중 버튼
     $('btnMenu').addEventListener('click', () => Game.pause(true));
@@ -1506,6 +1644,14 @@ const UI = {
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
     const ms = todayMission(), mDone = D.missionDay === dayStr();
     $('mission').innerHTML = '<span>' + (mDone ? '✅' : '🎯') + '</span><div><small>오늘의 미션 · +100 XP</small><b>' + ms.text + '</b></div>' + (mDone ? '<em>완료</em>' : ''); $('mission').classList.toggle('done', mDone);
+    // 주간 훈련 계획
+    const ps = planStatus(D);
+    $('planRow').innerHTML = '<span>목표</span>' + [{ id: '', name: '없음' }].concat(PLANS).map(p => '<button data-plan="' + p.id + '"' + ((S.plan || '') === p.id ? ' class="on"' : '') + '>' + p.name + '</button>').join('');
+    $('planDays').classList.toggle('hidden', !ps); for (const el of $('planDays').querySelectorAll('[data-days]')) el.classList.toggle('on', +el.dataset.days === (S.planDays || 3));
+    $('planTxt').textContent = ps ? ps.done + ' / ' + ps.items.length + ' 완료 · ' + ps.week + '주째' + (ps.rest ? ' (회복 주)' : '') : '';
+    $('planDesc').textContent = ps ? ps.plan.desc + '. 요일은 자유예요. 훈련을 누르면 아래 「오늘의 라이드」가 그 훈련으로 맞춰져요.' + (ps.rest ? ' 4주마다 한 주는 가볍게 쉬어 가요.' : '') : '목표를 고르면 이번 주에 할 훈련을 정해 드려요.';
+    const nx = ps ? ps.items.findIndex(i => !i.done) : -1;
+    $('planList').innerHTML = ps ? ps.items.map((it, i) => '<button class="plan-item' + (it.done ? ' done' : i === nx ? ' next' : '') + '" data-pi="' + i + '"><span class="ck">' + (it.done ? '✓' : '') + '</span><b>' + esc(it.label) + '</b><em>' + (it.done ? '완료' : i === nx ? '다음 훈련' : '') + '</em></button>').join('') : '';
     for (const el of $('modeTabs').children) el.classList.toggle('on', el.dataset.mode === S.mode);
     $('modeDesc').textContent = { race: '봇 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
     $('routes').innerHTML = ROUTE_DEFS.map(d => {
@@ -1590,6 +1736,8 @@ const UI = {
     if (res.saved) {
       h += '<div class="card xp-card"><div class="xp-top"><b>+' + res.xp + ' XP</b><span>Lv.' + lv + (res.levelUp ? ' <em>레벨 업!</em>' : '') + '</span></div><div class="xpbar big"><i style="width:' + ((D.xp - a) / (b - a) * 100) + '%"></i></div><small class="dim">다음 레벨까지 ' + Math.round(b - D.xp) + ' XP' + (res.levelUp && JERSEYS.some(j => j.lv === res.levelUp) ? ' · 새 저지 「' + JERSEYS.find(j => j.lv === res.levelUp).name + '」 해금!' : '') + '</small></div>';
     }
+    const pst = res.saved ? planStatus(D) : null;
+    if (pst) h += '<div class="card mission' + (pst.done >= pst.items.length ? ' done' : '') + '"><span>📅</span><div><small>이번 주 훈련 계획 · ' + pst.plan.name + '</small><b>' + pst.done + ' / ' + pst.items.length + ' 완료' + (pst.done >= pst.items.length ? ' — 이번 주 목표 달성!' : '') + '</b></div></div>';
     if (res.mission) h += '<div class="card mission done"><span>✅</span><div><small>오늘의 미션 완료 · +100 XP</small><b>' + res.mission + '</b></div></div>';
     if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>20분 평균의 95% → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
     if (res.mode === 'workout' && res.woScore) h += '<div class="card"><h2>워크아웃 정확도</h2><p><b class="hl">' + res.woScore + '%</b> — 목표 파워 ±10% 안에 머문 시간 비율</p></div>';
