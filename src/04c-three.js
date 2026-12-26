@@ -83,7 +83,8 @@ const T3_CAMS = [
   { name: '기본', back: CAM_BACK, h: CAM_H, ahead: 16, hide: 3.6 },
   { name: '가까이', back: 3.7, h: 1.75, ahead: 14, ty: 1.0, hide: 1.2 },
   { name: '높이', back: 15, h: 7.5, ahead: 10, ty: 0.6, hide: 11 },
-  { name: '옆에서', back: 5.2, h: 1.45, ahead: 3.2, ty: 0.95, side: -3.4, hide: 12 }
+  { name: '옆에서', back: 5.2, h: 1.45, ahead: 3.2, ty: 0.95, side: -3.4, hide: 12 },
+  { name: '자동', auto: [[0, 40], [3, 10], [0, 30], [2, 10], [0, 30], [1, 12]] }      // 중계처럼 돌아가며: [시점 번호, 초]
 ];
 const T3 = {
   ok: false, rd: null, scene: null, cam: null, rt: null, th: null, P: null, pc: null, q: 0, chunks: new Map(), buckets: new Map(), singles: new Map(), riders: [], tags: [],
@@ -714,7 +715,8 @@ const T3 = {
     this.time += Math.min(0.1, v.dt || 0.016) || 0.016;
     // 카메라: 내 라이더 6.2 m 뒤 2.5 m 위. 앞쪽 길을 바라보며 굽이를 따라 부드럽게 돈다
     // 다른 시점(T3_CAMS: 가까이·높이·옆에서)은 일시정지 메뉴의 「카메라」 버튼이나 C 키로 고른다
-    const CM = T3_CAMS[this.camMode | 0] || T3_CAMS[0], meS = v.camZ + CAM_BACK; if (this.camWas !== CM) { this.camWas = CM; this.yaw = null; }
+    let CM = T3_CAMS[this.camMode | 0] || T3_CAMS[0]; const meS = v.camZ + CAM_BACK;
+    if (CM.auto) { let t = this.time % CM.auto.reduce((a, b) => a + b[1], 0), k = 0; while (t >= CM.auto[k][1]) t -= CM.auto[k++][1]; CM = T3_CAMS[CM.auto[k][0]]; } if (this.camWas !== CM) { this.camWas = CM; this.yaw = null; }
     const camS = meS - CM.back, c0 = this.at(camS, pt), cx0 = c0.x, cy0 = c0.y, cz0 = c0.z, ch = c0.h, camX = CM.side ? clamp(v.playerX * ROAD_W * 0.4 + CM.side, -3.9, 3.9) : v.playerX * ROAD_W * 0.7;
     const a1 = this.at(meS + CM.ahead, pt), tgX = CM.side ? v.playerX * ROAD_W * 0.85 : 0, tx = a1.x + Math.cos(a1.h) * tgX, tz = a1.z + Math.sin(a1.h) * tgX, ty = a1.y;      // 옆 시점은 내 라이더 쪽을 본다
     const camSeg = Math.floor(camS / SEG);
