@@ -94,6 +94,22 @@ const T3_CAMS = [
   { name: '옆에서', back: 5.2, h: 1.45, ahead: 3.2, ty: 0.95, side: -3.4, hide: 12 },
   { name: '자동', auto: [[0, 40], [3, 10], [0, 30], [2, 10], [0, 30], [1, 12]] }      // 중계처럼 돌아가며: [시점 번호, 초]
 ];
+// 맞은편 차로의 차(자유 라이드·워크아웃): [나오는 간격 최소·최대(초), 속도 최소·최대(km/h), 차종 비율(c 승용차 · t 트럭 · b 버스)]. 코스 id 로 먼저 찾고 없으면 풍경으로 찾는다
+const T3_TRAF = { night: [14, 32, 40, 55, 'cccccbt'], river: [20, 48, 50, 70, 'cccctb'], blossom: [22, 50, 45, 60, 'cccccb'], coast: [20, 48, 50, 70, 'cccctb'], hills: [24, 56, 50, 65, 'ccctt'], forest: [30, 64, 40, 55, 'ccccct'], alpine: [40, 80, 40, 55, 'cccctb'],
+  hangang: [16, 36, 40, 55, 'ccccct'], namsan: [28, 60, 40, 50, 'ccccb'], jirisan: [40, 80, 40, 50, 'cccct'], saemangeum: [18, 44, 55, 70, 'cccctt'] };
+// 차의 크기: hw 반폭(거울 포함), len 길이, ly·lx 전조등 높이·가운데에서 옆으로 떨어진 거리, lane 평소 달리는 자리(길 가운데에서 왼쪽으로 m)
+const T3_CARS = { car: { hw: 1.03, len: 4.35, ly: 0.64, lx: 0.64, lane: 1.72 }, truck: { hw: 1.03, len: 5.15, ly: 0.79, lx: 0.63, lane: 1.72 }, bus: { hw: 1.37, len: 11.05, ly: 0.8, lx: 0.88, lane: 2.0 } };
+// 길가를 걷거나 뛰는 사람: [한 번에 나와 있는 수, 뛰는 사람 비율]
+const T3_WALK = { hangang: [6, 0.5], river: [5, 0.45], gyeongju: [5, 0.35], blossom: [4, 0.3], night: [4, 0.3], coast: [3, 0.35], saemangeum: [2, 0.6], bugak: [3, 0.4], forest: [2, 0.4], hills: [2, 0.3], alpine: [1, 0.2] };
+const T3_TOPS = ['#e5383b', '#ff8a1f', '#f2c230', '#22b07d', '#1f6feb', '#8b5cf6', '#ec4899', '#f4f4f4', '#19b8c9', '#84cc16', '#2f3a55', '#d9dde3'], T3_PANTS = ['#27324a', '#3a3f4a', '#5b6472', '#7a5a3c', '#1d2026', '#c9b891', '#3b5b8c'];
+// 걷는 사람의 재질(T3Life 의 walker 모델용): 꼭짓점의 aLimb 에 적힌 대로 팔다리를 엉덩이·어깨에서 앞뒤로 흔들고 무릎·팔꿈치를 꺾는다. 사람마다 aGo = (걸음 박자, 보폭 0 걷기 ~ 1 뛰기, 반바지·반소매 0/1, 머리 색), aCa 윗옷 색, aCb 바지 색
+const T3_WALK_PARS = 'attribute vec4 aLimb; attribute vec4 aGo; attribute vec3 aCa; attribute vec3 aCb;\nvec2 t3r(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }\n';
+const T3_WALK_COL = '#include <color_vertex>\n { float t3m = aLimb.w; vec3 t3c = abs(aLimb.x) > 1.5 ? aCa : aCb;\n  if (t3m > 3.5) vColor.rgb = mix(t3c, color.rgb, aGo.z); else if (t3m > 2.5) vColor.rgb = aGo.w > 0.8 ? aCa * 0.85 : mix(vec3(0.012, 0.009, 0.007), vec3(0.15, 0.09, 0.045), aGo.w * 1.25); else if (t3m > 1.5) vColor.rgb = color.rgb * aCb; else if (t3m > 0.5) vColor.rgb = color.rgb * aCa; }';
+const T3_WALK_NRM = '#include <beginnormal_vertex>\n float t3k = abs(aLimb.x), t3p = aGo.x + (aLimb.x < 0.0 ? 3.14159265 : 0.0);\n float t3A = (t3k > 1.5 ? 0.22 + 0.5 * aGo.y : 0.3 + 0.45 * aGo.y) * sin(t3p);\n' +      // 엉덩이·어깨에서 흔드는 각
+  ' float t3B = t3k > 1.5 ? 0.12 + 1.3 * aGo.y : -(0.25 + 0.95 * aGo.y) * max(0.0, cos(t3p));\n' +      // 팔꿈치는 앞으로 굽힌 채(뛸수록 많이), 무릎은 다리를 앞으로 가져올 때만 뒤로 접는다
+  ' if (t3k > 0.5) { if (aLimb.z > 0.0) objectNormal.yz = t3r(objectNormal.yz, t3B); objectNormal.yz = t3r(objectNormal.yz, t3A); }';
+const T3_WALK_POS = '#include <begin_vertex>\n if (t3k > 0.5) { if (aLimb.z > 0.0) transformed.yz = vec2(aLimb.z, 0.0) + t3r(transformed.yz - vec2(aLimb.z, 0.0), t3B); transformed.yz = vec2(aLimb.y, 0.0) + t3r(transformed.yz - vec2(aLimb.y, 0.0), t3A); }\n' +
+  ' transformed.y -= 0.9 * (1.0 - cos((0.3 + 0.45 * aGo.y) * sin(aGo.x)));';      // 디딘 발이 땅에 닿게 몸을 그만큼 내린다(걸을 때마다 조금씩 오르내린다)
 const T3 = {
   ok: false, rd: null, scene: null, cam: null, rt: null, th: null, P: null, pc: null, q: 0, chunks: new Map(), buckets: new Map(), singles: new Map(), riders: [], tags: [],
   ox: 0, oz: 0, fillAt: -1e9, time: 0, yaw: 0, look: 0, tris: 0, calls: 0, rotors: [],
@@ -268,12 +284,12 @@ const T3 = {
     { const A = P.air, U = this.airU; this.partyEnd = 0; U.uParty.value = 0; this.air.visible = this.airOn = !!A; if (A) { this.air.geometry.setDrawRange(0, A.n); U.uCol.value.set(A.col).multiplyScalar(A.lit || 1.5); U.uSize.value = A.size; U.uFall.value = A.fall; U.uWind.value.set(A.wind[0], A.wind[1]); U.uRain.value = A.rain ? 1 : 0; } }
     if (P.water) { const W = this.waterU; W.uDeep.value.set((th.water || ['#3f7fae'])[0]).multiplyScalar(0.62); W.uSky.value.copy(C(th.sky[1])).lerp(C(th.sky[0]), 0.35); W.uSunC.value.set(th.sun[2]); W.uSun.value.copy(sd); }
     this.roadTex(th); this.groundTex(); this.backdrop(rt, th, P);
-    this.buildProps(rt, P);
+    this.buildProps(rt, P); this.liveReset();
     const p0 = this.at(0, this.pt); this.ox = p0.x; this.oz = p0.z; this.yaw = null; this.fillAt = -1e9; this.time = 0;
   },
   clear() {
     for (const c of this.chunks.values()) { this.world.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } this.chunks.clear();
-    for (const b of this.buckets.values()) { this.propG.remove(b.mesh); b.mesh.dispose(); } this.buckets.clear(); this._bk = null; if (this.anims) this.anims.length = 0;
+    for (const b of this.buckets.values()) { this.propG.remove(b.mesh); b.mesh.dispose(); } this.buckets.clear(); this._bk = null; this.dynB = []; if (this.anims) this.anims.length = 0;
     for (const s of this.singles.values()) this.propG.remove(s); this.singles.clear();
     while (this.backG.children.length) { const m = this.backG.children[0]; this.backG.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
   },
@@ -475,7 +491,7 @@ const T3 = {
         if (bb) om = (om < 0 ? -1 : 1) * Math.max(Math.abs(om), 9.5 + Math.max(bb.max.x, -bb.min.x) * h);
       }
       const y = y0 != null ? y0 : Math.abs(om) <= 4.42 ? rt.elev[i] : this.hAt(i, om); this.xz(i, om, o2);
-      const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: f.rot === true && f.unit === 'm' && !f.len ? r() * 6.283 : f.unit === 'm' || f.rot === false ? null : r() * 6.283, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
+      const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: f.rot === true && f.unit === 'm' && !f.len ? r() * 6.283 : f.unit === 'm' || f.rot === false ? null : r() * 6.283, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, lat: om, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
       (list[i] || (list[i] = [])).push(e); return e;
     };
     const has = k => this.has(k);
@@ -517,6 +533,7 @@ const T3 = {
         }
       }
     }
+    this.walkLanes(rt, P, list, singles); this.shipTracks(rt, P, list, add, r);
     rt.t3.props = list; rt.t3.singles = singles;
   },
   // 풍경에 생기를 더하는 것들: 마을·명소(T3Places), 구경꾼·깃발·탈것·동물·배(T3Life). 모델 묶음이 없으면 아무것도 놓지 않는다.
@@ -589,8 +606,9 @@ const T3 = {
     if (HERD && has(HERD)) for (let i = 40; i < n - 20; i++) { if (!zone(i, 300, 17.3, 0.6) || r() > 0.13) continue; const side = r() < 0.5 ? -1 : 1, om = side * (16 + r() * 55); if (P.water && P.water.to > 1e6 && (side > 0 || P.water.both)) continue;
       const g = ground(i, om, 4, 4); if (g.hi - g.lo > 1.4 || !dry(i, om) || (P.snow && (g.lo - rt.minE) / span > 0.5)) continue; put(i, HERD, om, null, { rot: r() * 6.283, near: 40 }); }
     if (has('haybale') && (theme === 'hills' || id === 'river')) for (let i = 40; i < n - 20; i++) { if (!zone(i, 240, 31.7, 0.63) || r() > 0.1) continue; const om = (r() < 0.5 ? -1 : 1) * (14 + r() * 40), g = ground(i, om, 3, 3); if (g.hi - g.lo < 1 && dry(i, om)) put(i, 'haybale', om, null, { rot: r() * 6.283 }); }
+    const shipC = rt.t3.shipC = []; let nb = 0;
     if (P.water) for (let i = 30; i < n - 20; i += 40 + Math.floor(r() * 70)) { const sea = P.water.to > 1e6, om = sea ? 45 + r() * r() * 380 : 28 + r() * (P.water.to - 44), k = sea ? pick(['boat', 'boat', 'sailboat']) : id === 'hangang' ? pick(['duckboat', 'sailboat', 'duckboat', 'boat']) : pick(['sailboat', 'boat', 'duckboat']);
-      const bo = P.water.both && r() < 0.5 ? -om : om; if (this.hAt(i, bo) < wl - 0.8) put(i, k, bo, wl, { rot: r() * 6.283, anim: 'sway', ph: r() * 6.283 }); }
+      const bo = P.water.both && r() < 0.5 ? -om : om; if (this.hAt(i, bo) < wl - 0.8) { const set = { rot: r() * 6.283, anim: 'sway', ph: r() * 6.283 }; if (has(k) && nb++ % 3 === 1) { const f = this.info(k); r(); if ((f.rot === true && f.unit === 'm' && !f.len) || !(f.unit === 'm' || f.rot === false)) r(); shipC.push({ i, k, om: bo, set }); } else put(i, k, bo, wl, set); } }      // 셋에 하나는 물 위를 오가는 배(shipTracks 가 뱃길을 잡는다). 난수는 add() 가 쓰는 만큼 똑같이 써서, 뒤에 놓이는 사물이 예전과 같게 한다
     if (P.water && has('heron')) for (let i = 30; i < n - 20; i++) { if (r() > 0.02) continue; for (let om = 6; om < 34; om += 1.5) if (this.hAt(i, om) < wl - 0.08) { put(i, 'heron', om, wl - 0.14, { rot: r() * 6.283 }); break; } }
     if (theme === 'hills' && has('hotair')) for (const f of [0.14, 0.45, 0.8]) { const i = Math.floor(n * f), om = (r() < 0.5 ? -1 : 1) * (60 + r() * 110); put(i, 'hotair', om, Math.max(rt.elev[i], this.hAt(i, om)) + 50 + r() * 45, { rot: r() * 6.283, s: 1.5, anim: 'sway', ph: r() * 6.283 }); }      // 열기구: 300 m 쯤 앞에서부터 하늘에 보이게
     if (id === 'hangang' || id === 'river') for (let i = 60; i < n - 40; i += 90 + Math.floor(r() * 160)) { const om = -(9 + r() * 8); if (flatNear(i, om)) { put(i, 'picnic', om, null, { rot: r() * 6.283 }); if (r() < 0.5) put(i + 2, 'kite', om - 6, this.hAt(W(i + 2), om - 6) + 9 + r() * 8, { rot: r() * 6.283 }); } }
@@ -603,7 +621,7 @@ const T3 = {
     return blk;
   },
   // 새 떼를 날린다: 몸통과 두 날개를 따로 그린다(날개는 어깨에서 위아래로)
-  birds(camSeg) {
+  birds(camSeg, meZ, dt) {
     const fl = this.rt.t3.flocks; if (!fl || !fl.length) return; const pc = this.pc, n = pc.n, t = this.time, M = this.m4, Q = this.q4, E = this.e3, P1 = this.v1, S1 = this.v2, M2 = this.m5 || (this.m5 = new THREE.Matrix4()), M3 = this.m6 || (this.m6 = new THREE.Matrix4());
     const bk = this._bk || (this._bk = [0, 1].map(v => ({ b: this.bucket('bird', v, 0), l: this.bucket('bird:wingL', v, 0), r: this.bucket('bird:wingR', v, 0), pl: this.info('bird:wingL').pivot || [-0.06, 0.04, 0], pr: this.info('bird:wingR').pivot || [0.06, 0.04, 0] })));
     for (const k of bk) k.b.n = k.l.n = k.r.n = 0;
@@ -619,21 +637,33 @@ const T3 = {
         M3.makeRotationZ(fa); M3.setPosition(k.pr[0], k.pr[1], k.pr[2]); M2.multiplyMatrices(M, M3).toArray(k.r.a, k.r.n++ * 16);
       }
     }
+    if (this.q < 2 && this.lv && meZ != null && !this.liveOff) {      // 가끔 한두 마리가 길 앞을 낮게 가로질러 날아간다
+      const S = this.lv, X = S.xb;
+      if (!X) { if ((S.xt -= dt) <= 0) { S.xt = 20 + Math.random() * 28; let live = 0; for (const c of S.cars) if (c.on) live++; if (live < 2) S.xb = { z: meZ + 38 + Math.random() * 24, s: -1, dir: Math.random() < 0.5 ? -1 : 1, y: 3.2 + Math.random() * 2.8, n: 1 + Math.floor(Math.random() * 3), ph: Math.random() * 6.283 }; } }      // (차가 두 대 다닐 때는 쉰다: 그리기 호출을 아끼려고)
+      else { X.s += dt * 9 / 55; X.z += dt * 5;      // 옆으로 초속 9 m, 앞으로 초속 5 m
+        if (X.s > 1 || X.z < meZ - 9) S.xb = null;
+        else { const p = this.at(X.z, this.pt), ch = Math.cos(p.h), sh = Math.sin(p.h), k = bk[1].b.n > bk[0].b.n ? bk[1] : bk[0], yaw = Math.atan2(-(9 * X.dir * ch + 5 * sh), -(9 * X.dir * sh - 5 * ch)), sc = 1.5;
+          for (let q = 0; q < X.n && k.b.n < k.b.cap; q++) { const lat = X.dir * (X.s * 55 - q * 2.6), fw = -q * 1.7, fa = 0.6 * Math.sin(t * 9 + X.ph + q * 1.9);
+            E.set(0, yaw, 0, 'YXZ'); Q.setFromEuler(E); M.compose(P1.set(p.x + ch * lat + sh * fw - this.ox, p.y + X.y + Math.sin((X.s + 1) * 1.5708) * 1.6 + q * 0.5, p.z + sh * lat - ch * fw - this.oz), Q, S1.set(sc, sc, sc));
+            M.toArray(k.b.a, k.b.n++ * 16);
+            M3.makeRotationZ(-fa); M3.setPosition(k.pl[0], k.pl[1], k.pl[2]); M2.multiplyMatrices(M, M3).toArray(k.l.a, k.l.n++ * 16);
+            M3.makeRotationZ(fa); M3.setPosition(k.pr[0], k.pr[1], k.pr[2]); M2.multiplyMatrices(M, M3).toArray(k.r.a, k.r.n++ * 16); } } }
+    }
     for (const k of bk) for (const b of [k.b, k.l, k.r]) { b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true; }
   },
-  bucket(kind, v, lod) {
-    const key = kind + '|' + v + '|' + lod; let b = this.buckets.get(key);
+  bucket(kind, v, lod, tag) {      // tag 를 주면 fill() 이 건드리지 않는 따로 된 통(움직이는 배): 프레임마다 채운다
+    const key = kind + '|' + v + '|' + lod + (tag ? '|' + tag : ''); let b = this.buckets.get(key);
     if (!b) {
-      const cap = kind === 'turbine:rotor' ? 24 : lod ? 4096 : 640, m = new THREE.InstancedMesh(this.geo(kind, v, lod), this.mat(kind), cap), sh = !lod && this.info(kind).shadow !== false && !/:/.test(kind) && !/^(fan|flag|banner|bunting|cone|heron|kite|bird|mailbox)/.test(kind);      // 구경꾼·깃발 같은 잔것은 그림자를 드리우지 않는다(그리기 호출을 아낀다)
+      const cap = tag ? 6 : kind === 'turbine:rotor' ? 24 : lod ? 4096 : 640, m = new THREE.InstancedMesh(this.geo(kind, v, lod), this.mat(kind), cap), sh = !tag && !lod && this.info(kind).shadow !== false && !/:/.test(kind) && !/^(fan|flag|banner|bunting|cone|heron|kite|bird|mailbox)/.test(kind);      // 구경꾼·깃발 같은 잔것은 그림자를 드리우지 않는다(그리기 호출을 아낀다)
       m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = sh; m.count = 0; this.propG.add(m);
-      b = { mesh: m, n: 0, cap, a: m.instanceMatrix.array }; this.buckets.set(key, b);
+      b = { mesh: m, n: 0, cap, a: m.instanceMatrix.array, dyn: !!tag }; this.buckets.set(key, b); if (tag) (this.dynB || (this.dynB = [])).push(b);
     }
     return b;
   },
   // 보이는 범위(뒤 100 m ~ 앞 900 m)의 사물을 인스턴스 버퍼에 다시 채운다. 가까운 것은 자세한 모델(그림자), 먼 것은 단순한 모델
   fill(camSeg) {
     const rt = this.rt, pc = this.pc, n = pc.n, props = rt.t3.props, j0 = camSeg - T3_BACK * T3_CH, j1 = camSeg + T3_AHEAD * T3_CH, nearSeg = (T3_NEAR - (this.q + (this.mobile ? 1 : 0)) * 35) / SEG;
-    for (const b of this.buckets.values()) b.n = 0;
+    for (const b of this.buckets.values()) if (!b.dyn) b.n = 0;
     const night = !!this.P.night, rotors = this.rotors, anims = this.anims || (this.anims = []); let ng = 0; rotors.length = 0; anims.length = 0;
     const BM = this.blobM, ba = BM.instanceMatrix.array, shOn = this.rd.shadowMap.enabled, sd = this.sunDir, sl = Math.min(1.6, Math.hypot(sd.x, sd.z) / Math.max(0.25, sd.y)); let bn = 0;      // 땅 그림자는 해 반대쪽으로 조금 밀린다
     for (let j = j0; j < j1; j++) {
@@ -660,7 +690,7 @@ const T3 = {
         }
       }
     }
-    for (const b of this.buckets.values()) { b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true; }
+    for (const b of this.buckets.values()) if (!b.dyn) { b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true; }
     BM.count = bn; BM.instanceMatrix.needsUpdate = true;
     this.glow.visible = this.pool.visible = ng > 0; this.glow.geometry.setDrawRange(0, ng); this.glow.geometry.attributes.position.needsUpdate = true; this.pool.count = ng; this.pool.instanceMatrix.needsUpdate = true;
     // 아치·표지판 (몇 개 안 되므로 따로 둔다)
@@ -741,6 +771,204 @@ const T3 = {
     gm.count = ng; fm.count = nf; gm.instanceMatrix.needsUpdate = fm.instanceMatrix.needsUpdate = gm.instanceColor.needsUpdate = fm.instanceColor.needsUpdate = true;
   },
 
+  /* --- 움직이는 것들: 맞은편 차로의 차, 길가를 걷거나 뛰는 사람, 물 위를 오가는 배 ---
+     차와 사람은 코스에 박아 두지 않고 내 라이더 앞쪽에 그때그때 내보낸다(거리 z 와 옆 거리로만 자리를 정하므로 한 바퀴를 넘거나 원점을 옮겨도 그대로다).
+     상태는 this.lv 에 있다: cars [{ on, k 종류, z, lx 옆(m, 왼쪽이 −), sp 속도 }], walk [{ on, z, om 옆, dir, sp }], t 다음 차까지 남은 초, clash 라이더를 피할 자리가 없어 차를 감춘 횟수(0 이어야 한다) */
+  liveReset() {
+    const S = this.lv || (this.lv = { cars: [], walk: [], t: 0, clash: 0, first: true, xb: null, xt: 0 });
+    for (const c of S.cars) { c.on = false; if (c.mesh) c.mesh.visible = false; }
+    for (const w of S.walk) w.on = false;
+    S.t = 6 + Math.random() * 10; S.first = true; S.clash = 0; S.xb = null; S.xt = 12 + Math.random() * 14;
+    for (const o of this.riders) if (o) { o.sq = 0; o.lx = null; }
+    this.liveInit();
+    this.wkM && (this.wkM.count = 0); this.mvBlob.count = 0; this.carL.visible = false; this.carP.count = 0; this.wakeM.count = 0;
+  },
+  liveInit() {
+    if (this.mvBlob) return; const sc = this.scene, tx = this.glow.material.map, off = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
+    const im = (geo, mat, cap, ro) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.frustumCulled = false; m.count = 0; if (ro) m.renderOrder = ro; sc.add(m); return m; };
+    this.mvBlob = im(this.blobM.geometry, this.blobM.material, 12, 1);      // 차·사람 밑의 땅 그림자(먼 나무 밑에 까는 얼룩과 같은 것)
+    // 밤(과 비·안개)의 전조등: 빛나는 점 둘과 길바닥의 빛. 가로등처럼 더하기 섞기로만 그린다(진짜 광원이 아니다)
+    { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3)); pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(18), 3));
+      this.carL = new THREE.Points(pg, new THREE.PointsMaterial({ map: tx, size: 2.6, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true, fog: false })); this.carL.frustumCulled = false; this.carL.visible = false; sc.add(this.carL);
+      this.carP = im(this.pool.geometry, new THREE.MeshBasicMaterial(Object.assign({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffe6bc, opacity: 0.5, fog: false }, off)), 3); this.carP.setColorAt(0, new THREE.Color(1, 1, 1)); }
+    // 배가 지나간 자리의 물살: 뱃머리 쪽이 좁고 뒤로 갈수록 퍼지며 옅어지는 흰 띠
+    { const c = document.createElement('canvas'), l = document.createElement('canvas'); c.width = l.width = 64; c.height = l.height = 128; const g = c.getContext('2d'), q = l.getContext('2d'), gr = q.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.35, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr;
+      q.beginPath(); q.moveTo(26, 4); q.lineTo(38, 4); q.lineTo(60, 124); q.lineTo(46, 124); q.lineTo(32, 30); q.lineTo(18, 124); q.lineTo(4, 124); q.closePath(); q.fill();
+      q.globalAlpha = 0.7; q.fillRect(26, 4, 12, 96);
+      g.filter = 'blur(2.5px)'; g.drawImage(l, 0, 0); g.filter = 'none';
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      this.wakeM = im(this.pool.geometry, new THREE.MeshBasicMaterial(Object.assign({ map: t, transparent: true, depthWrite: false, opacity: 0.92 }, off)), 6, 2); }
+    if (this.has('walker')) {      // 걷는 사람: 한 번에 그린다(사람마다 걸음 박자·옷 색은 인스턴스 속성으로)
+      const g = this.geo('walker', 0, 0).clone(), cap = 8, at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; };
+      this.wkGo = at(4, 'aGo'); this.wkCa = at(3, 'aCa'); this.wkCb = at(3, 'aCb');
+      const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+      m.onBeforeCompile = sh => { sh.vertexShader = T3_WALK_PARS + sh.vertexShader.replace('#include <color_vertex>', T3_WALK_COL).replace('#include <beginnormal_vertex>', T3_WALK_NRM).replace('#include <begin_vertex>', T3_WALK_POS); };
+      this.wkM = im(g, m, cap); this.wkM.receiveShadow = true; this.wkC = new THREE.Color();
+    }
+    this.pt2 = { x: 0, y: 0, z: 0, h: 0, g: 0 }; this.sA = { x: 0, z: 0 }; this.sB = { x: 0, z: 0 };
+  },
+  // 맞은편 차가 가까우면(k: 0 → 1) 길 가운데·왼쪽을 달리던 라이더를 오른쪽 차로 안으로 모은다. 옆 거리(m) → 옆 거리(m). 서로의 순서와 간격은 남긴다
+  sqz(lx, k) { return k <= 0 || lx >= 0.6 ? lx : lx + (0.6 - lx) * 0.66 * k * k * (3 - 2 * k); },
+  carNear(z) { const S = this.lv; if (S) for (const c of S.cars) if (c.on && c.z - z > -12 && c.z - z < 170) return true; return false; },
+  // 맞은편 차: 자유 라이드·워크아웃에서만 다닌다(레이스는 길을 막고 치르는 것으로 본다). 「옆에서」 시점은 카메라가 맞은편 차로에 서 있어서 그동안은 차를 내지 않는다
+  carStep(v, dt, camS, CM) {
+    const S = this.lv, ride = typeof Game !== 'undefined' ? Game.ride : null, me = v.riders[0];
+    if (this.liveOff || !ride || (ride.mode !== 'free' && ride.mode !== 'workout') || CM.side || !this.has('car')) { for (const c of S.cars) if (c.on) { c.on = false; c.mesh.visible = false; } return; }
+    let live = 0;
+    for (const c of S.cars) { if (!c.on) continue; c.z -= c.sp * dt; if (c.z < camS - 45) { c.on = false; c.mesh.visible = false; } else live++; }
+    for (const a of S.cars) if (a.on) for (const b of S.cars) { const gap = 16 + (a.len + b.len) / 2; if (b.on && b !== a && a.z >= b.z && a.z - b.z < gap) { a.z = b.z + gap; a.sp = Math.min(a.sp, b.sp); } }      // 앞차를 따라잡으면 속도를 맞춘다
+    if ((S.t -= dt) > 0 || ride.done) return;
+    const cfg = T3_TRAF[this.rt.id] || T3_TRAF[this.rt.def.theme] || T3_TRAF.hills, z = me.z + (this.P.night ? 420 : 560);
+    S.t = lerp(cfg[0], cfg[1], Math.random());
+    if (live >= (this.q >= 2 ? 1 : 2)) return; for (const o of S.cars) if (o.on && Math.abs(o.z - z) < 70) { S.t = 5; return; }
+    let c = S.cars.find(x => !x.on); if (!c) { c = { on: false, mesh: null }; S.cars.push(c); }
+    let left = 9; for (const r of v.riders) left = Math.min(left, r.x);
+    let k = { c: 'car', t: 'truck', b: 'bus' }[cfg[4][Math.floor(Math.random() * cfg[4].length)]]; if ((k === 'bus' && left < -0.15) || !this.has(k)) k = 'car';      // 왼쪽 차로까지 나와 달리는 라이더가 있으면 폭이 넓은 버스는 내지 않는다
+    const D = T3_CARS[k], vr = Math.floor(Math.random() * (this.info(k).variants || 1)), geo = this.geo(k, vr, 0);
+    if (!c.mesh) { const m = c.mesh = new THREE.Mesh(geo, this.mat(k)); m.rotation.order = 'YXZ'; m.castShadow = m.receiveShadow = true; this.scene.add(m); } else c.mesh.geometry = geo;
+    c.on = true; c.age = 0; c.k = k; c.v = vr; c.z = z; c.sp = lerp(cfg[2], cfg[3], Math.random()) / 3.6; c.hw = D.hw; c.len = D.len; c.D = D; c.lx = c.base = -(D.lane + Math.random() * 0.14);
+  },
+  // 땅 그림자 얼룩 하나를 n 번째 자리에 적고 다음 자리 번호를 돌려준다 (12개까지)
+  blobPut(BA, n, X, Y, Z, h, g, sx, sz) { if (n >= 12) return n; const u = n * 16, c = Math.cos(-h), s = Math.sin(-h); BA.fill(0, u, u + 16); BA[u] = c * sx; BA[u + 2] = -s * sx; BA[u + 5] = 1; BA[u + 8] = s * sz; BA[u + 9] = -g * sz; BA[u + 10] = c * sz; BA[u + 12] = X; BA[u + 13] = Y; BA[u + 14] = Z; BA[u + 15] = 1; return n + 1; },
+  liveDraw(v, dt, camS, camSeg) {
+    const S = this.lv, pt = this.pt, me = v.riders[0], night = !!this.P.night, lit = night || this.tod === 'rain' || this.tod === 'fog', BA = this.mvBlob.instanceMatrix.array; let nb = 0, nl = 0, np = 0;
+    if (this.liveOff) { this.carL.visible = false; this.carP.count = this.mvBlob.count = this.wakeM.count = 0; if (this.wkM) this.wkM.count = 0; if (this.dynB) for (const b of this.dynB) b.mesh.count = 0; return; }      // (검사용: T3.liveOff = true 로 움직이는 것들을 끄고 그리기 호출·삼각형 수를 견준다)
+    // --- 차: 라이더와 0.85 m(아무리 좁아도 0.55 m) 떨어지도록 왼쪽으로 비켜 지나간다. 길가 시선 유도봉(3.74 m) 안쪽에 머문다 ---
+    const LP = this.carL.geometry.attributes.position.array, LC = this.carL.geometry.attributes.color.array, PA = this.carP.instanceMatrix.array, fog = this.scene.fog;
+    for (const c of S.cars) {
+      if (!c.on) continue; let need = c.base, hard = 9;
+      for (let k = 0; k < v.riders.length; k++) { const o = this.riders[k]; if (!o || o.lx == null) continue; const d = c.z - v.riders[k].z, lim = o.lx - 0.85 - c.hw; if (d > -c.len / 2 - 3 && d < 60 && lim - 0.3 < need) need = lim - 0.3; if (Math.abs(d) < c.len / 2 + 4 && lim < hard) hard = lim; }      // 아직 지나치지 않은 라이더만 본다(지나친 라이더가 제자리로 돌아가는 것에 끌려가지 않게)
+      c.lx += (need - c.lx) * Math.min(1, dt * 2.5); if (c.lx > hard) c.lx = hard;
+      const lo = -3.6 + c.hw, m = c.mesh; let vis = c.z - me.z < 640; if (c.lx < lo) { c.lx = lo; if (hard < lo - 0.01) { vis = false; S.clash++; } }      // 비킬 자리가 없으면 뚫고 지나가느니 그리지 않는다(생기지 않아야 하는 일)
+      m.visible = vis; if (!vis) continue;
+      const p = this.at(c.z, pt), ch = Math.cos(p.h), sh = Math.sin(p.h), X = p.x + ch * c.lx - this.ox, Z = p.z + sh * c.lx - this.oz;
+      m.position.set(X, p.y + 0.02, Z); m.rotation.set(-Math.atan(p.g), Math.PI - p.h, 0);
+      if (!night) nb = this.blobPut(BA, nb, X, p.y + 0.05, Z, p.h, p.g, c.hw * 2 + 0.7, c.len + 0.9);
+      if (lit && nl < 6) {
+        const dist = Math.abs(c.z - me.z), k = (night ? 2.6 : 1.5) * (1 - g3step(fog.far * 0.9, fog.far * 1.5, dist)) * Math.min(1, (c.age += dt) / 1.5), fz = c.len / 2 + 0.12;      // 차는 뒤(+z 쪽)를 보고 있다: 앞 = 길의 뒤쪽
+        for (let sg = -1; sg <= 1; sg += 2) { const lx = c.lx + sg * c.D.lx, w = nl++ * 3; LP[w] = p.x + ch * lx - sh * fz - this.ox; LP[w + 1] = p.y + c.D.ly; LP[w + 2] = p.z + sh * lx + ch * fz - this.oz; LC[w] = k; LC[w + 1] = k * 0.93; LC[w + 2] = k * 0.78; }
+        if (night && this.q < 2 && np < 3 && dist < 420) { const q = this.at(c.z - c.len / 2 - 8, this.pt2), u = np * 16, cs = Math.cos(-q.h), sn = Math.sin(-q.h), sx = 7.5, sz = 19; PA.fill(0, u, u + 16);
+          PA[u] = cs * sx; PA[u + 2] = -sn * sx; PA[u + 5] = 1; PA[u + 8] = sn * sz; PA[u + 9] = -q.g * sz; PA[u + 10] = cs * sz; PA[u + 12] = q.x + Math.cos(q.h) * c.lx - this.ox; PA[u + 13] = q.y + 0.06; PA[u + 14] = q.z + Math.sin(q.h) * c.lx - this.oz; PA[u + 15] = 1;
+          this.carP.setColorAt(np++, this.v2c.setScalar(1 - g3step(fog.far * 0.45, fog.far * 0.7, dist))); }
+      }
+    }
+    this.carL.visible = nl > 0; if (nl) { this.carL.geometry.setDrawRange(0, nl); this.carL.geometry.attributes.position.needsUpdate = this.carL.geometry.attributes.color.needsUpdate = true; }
+    this.carP.count = np; if (np) { this.carP.instanceMatrix.needsUpdate = true; this.carP.instanceColor.needsUpdate = true; }
+    // --- 길가를 걷거나 뛰는 사람 ---
+    if (this.wkM) {
+      const rt = this.rt, n = this.pc.n, WK = rt.t3.walk, cfg = T3_WALK[rt.id] || T3_WALK[rt.def.theme] || [2, 0.3], N = !WK || this.q >= 2 ? 0 : Math.min(8, Math.ceil(cfg[0] * (this.q || this.mobile ? 0.5 : 1)));      // 품질 단계가 낮으면 절반, 더 낮으면 끈다
+      const A = this.wkM.instanceMatrix.array, G = this.wkGo.array, Ca = this.wkCa.array, Cb = this.wkCb.array; let cnt = 0;
+      while (S.walk.length < N) S.walk.push({ on: false, wait: 0 });
+      for (let k = 0; k < S.walk.length; k++) {
+        const w = S.walk[k]; if (k >= N) { w.on = false; continue; }
+        if (w.on && (w.z < camS - 16 || w.z > camS + 470 || (w.lead && !w.lead.on))) w.on = false;
+        if (!w.on) { if ((w.wait -= dt) > 0 || !this.walkSpawn(w, k, camS, cfg, N)) { if (w.wait <= 0) w.wait = 0.4; continue; } }
+        if (w.lead) { w.z = w.lead.z + w.dz; w.dir = w.lead.dir; }      // 둘이 나란히 걷는 사람
+        else { w.z += w.dir * w.sp * dt; const i = ((Math.floor((w.z + w.dir * 3) / SEG) % n) + n) % n;
+          if (i !== w.ci) { w.ci = i; if (!WK.free[w.side][i] || !this.walkOk(i, w.om)) { w.dir = -w.dir; w.z += w.dir * w.sp * dt * 2; w.ci = -1; } } }      // 막힌 곳(사물·비탈·물가) 앞에서는 돌아선다
+        w.ph += w.rate * dt; const tg = w.dir > 0 ? 0 : Math.PI; w.ya += (tg - w.ya) * Math.min(1, dt * 5);
+        const j = Math.floor(w.z / SEG), t = w.z / SEG - j; if (j !== w.jy) { w.y0 = j === w.jy + 1 ? w.y1 : this.hAt(j, w.om); w.y1 = this.hAt(j + 1, w.om); w.jy = j; }
+        const p = this.at(w.z, pt), X = p.x + Math.cos(p.h) * w.om - this.ox, Y = lerp(w.y0, w.y1, t), Z = p.z + Math.sin(p.h) * w.om - this.oz, th = -p.h + w.ya, c = Math.cos(th) * w.sc, s = Math.sin(th) * w.sc, u = cnt * 16, u4 = cnt * 4, u3 = cnt * 3;
+        A[u] = c; A[u + 1] = 0; A[u + 2] = -s; A[u + 3] = 0; A[u + 4] = 0; A[u + 5] = w.sc; A[u + 6] = 0; A[u + 7] = 0; A[u + 8] = s; A[u + 9] = 0; A[u + 10] = c; A[u + 11] = 0; A[u + 12] = X; A[u + 13] = Y; A[u + 14] = Z; A[u + 15] = 1;
+        G[u4] = w.ph % 6.2831853; G[u4 + 1] = w.st; G[u4 + 2] = w.bare; G[u4 + 3] = w.hair; Ca[u3] = w.ca[0]; Ca[u3 + 1] = w.ca[1]; Ca[u3 + 2] = w.ca[2]; Cb[u3] = w.cb[0]; Cb[u3 + 1] = w.cb[1]; Cb[u3 + 2] = w.cb[2];
+        if (!night) nb = this.blobPut(BA, nb, X, Y + 0.04, Z, 0, 0, 0.85, 0.85); cnt++;
+      }
+      S.first = false; this.wkM.count = cnt; if (cnt) { this.wkM.instanceMatrix.needsUpdate = this.wkGo.needsUpdate = this.wkCa.needsUpdate = this.wkCb.needsUpdate = true; }
+    }
+    this.mvBlob.count = nb; if (nb) this.mvBlob.instanceMatrix.needsUpdate = true;
+    this.ships(dt, camSeg);
+  },
+  // 걷는 사람을 앞쪽 멀리(처음에는 가까이에도) 내보낸다. 앞뒤 24 m 가 트인 자리만 고른다. 걷는 사람은 가끔 둘이 나란히
+  walkSpawn(w, k, camS, cfg, N) {
+    const S = this.lv, rt = this.rt, n = this.pc.n, WK = rt.t3.walk, R = Math.random; if (!WK.ok[0] && !WK.ok[1]) return;
+    for (let tr = 0; tr < 2; tr++) {
+      const side = !WK.ok[0] ? 1 : !WK.ok[1] ? 0 : R() < 0.5 ? 0 : 1, sg = side ? 1 : -1, sp = WK.sp[side], om = sg * (WK.L[side] + R() * 0.25), j0 = Math.floor(camS / SEG) + (S.first ? 12 : 120), span = S.first ? 165 : 100, st = Math.floor(R() * span); let z = -1, i = 0;
+      for (let d = 0; d < span && z < 0; d++) { const j = j0 + (st + d) % span; i = ((j % n) + n) % n; if (!sp[i] || !this.walkOk(i, om)) continue; z = (j + R()) * SEG; for (const o of S.walk) if (o.on && o !== w && o.side === side && Math.abs(o.z - z) < 14) z = -1; }      // 앞쪽 240~440 m(처음에는 24~350 m)에서 트인 자리를 찾는다
+      if (z < 0) continue;
+      const jog = R() < cfg[1], col = (a, out) => { const c = this.wkC.set(a[Math.floor(R() * a.length)]); out[0] = c.r; out[1] = c.g; out[2] = c.b; return out; };
+      w.on = true; w.lead = null; w.z = z; w.side = side; w.om = om; w.dir = R() < 0.5 ? 1 : -1; w.ya = w.dir > 0 ? 0 : Math.PI; w.ci = -1; w.jy = -1e9; w.sc = 0.92 + R() * 0.14; w.ph = R() * 6.283;
+      w.st = jog ? 0.62 + R() * 0.2 : 0.16 + R() * 0.16; w.sp = jog ? 2.5 + R() * 0.8 : 1.15 + R() * 0.35; w.rate = 6.2832 * w.sp / (3.6 * w.sc * Math.sin(0.3 + 0.45 * w.st) * (jog ? 1.3 : 1));      // 발이 미끄러지지 않게 걸음 수를 속도에 맞춘다(한 박자에 두 걸음)
+      w.bare = R() < (jog ? 0.8 : 0.3) ? 1 : 0; w.hair = R(); w.ca = col(T3_TOPS, w.ca || [0, 0, 0]); w.cb = col(T3_PANTS, w.cb || [0, 0, 0]);
+      const m = S.walk[k + 1];
+      if (!jog && k + 1 < N && m && !m.on && R() < 0.4 && this.walkOk(i, om + sg * 0.62)) { Object.assign(m, w, { lead: w, dz: (R() - 0.5) * 0.4, om: om + sg * 0.62, sc: 0.9 + R() * 0.14, ph: w.ph + 1 + R() * 3, hair: R(), bare: R() < 0.3 ? 1 : 0, jy: -1e9 }); m.ca = col(T3_TOPS, [0, 0, 0]); m.cb = col(T3_PANTS, [0, 0, 0]); m.rate = 6.2832 * m.sp / (3.6 * m.sc * Math.sin(0.3 + 0.45 * m.st)); }
+      return true;
+    }
+    return false;
+  },
+  // 걸을 만한 땅인가: 길과 높이 차이가 0.9 m 안이고, 옆으로 가파르지 않고(둑 비탈 제외), 물에 잠기지 않은 곳
+  walkOk(i, om) { const rt = this.rt, P = this.P, n = rt.n; i = ((i % n) + n) % n; const y = this.hAt(i, om); return Math.abs(y - rt.elev[i]) < 0.9 && Math.abs(this.hAt(i, om + 0.8) - this.hAt(i, om - 0.8)) < 0.42 && !(P.water && (om > 0 || P.water.both) && y < this.wl + 0.35); },
+  // 걷는 사람이 다닐 줄을 쪽마다 하나 고른다(길에서 5.9~7.7 m). 그 줄에 걸리는 사물(난간·나무·구경꾼·정류장 …)이 있는 칸은 막힌 칸으로 적어 둔다. 사람이 실제로 지나다니는 구간의 줄 위에 놓인 풀포기·작은 돌만 치운다
+  walkLanes(rt, P, list, singles) {
+    const n = rt.n, obs = [[], []], out = rt.t3.walk = { L: [6.5, 6.5], free: [null, null], sp: [null, null], ok: [0, 0] };
+    for (let i = 0; i < n; i++) { const A = list[i]; if (!A) continue;
+      for (const e of A) { if (e.tuft || e.lat == null) continue; const a = Math.abs(e.lat), k = e.k, f = this.info(k); let rl, ra;
+        if (k === 'bridge') { rl = 99; ra = 16; }
+        else if (e.lin) { rl = 0.3; ra = (f.len || 4) / 2 / SEG + 0.5; }
+        else if (f.unit === 'm') { const sz = f.size || [1, 1, 1]; rl = (e.rot != null || e.yaw ? Math.max(sz[0], sz[2]) : sz[0]) / 2; ra = Math.max(sz[0], sz[2]) / 2 / SEG + 0.5; }
+        else { rl = /^(tree|pine)/.test(k) ? 0.12 * e.s : /^(lamp|post|sign)/.test(k) ? 0.2 : 0.5 * e.s; ra = rl / SEG + 0.5; }
+        if (a + rl > 5 && a - rl < 9.3) obs[e.lat < 0 || k === 'bridge' ? 0 : 1].push(i, a - rl, a + rl, Math.ceil(ra)); if (k === 'bridge') obs[1].push(i, a - rl, a + rl, Math.ceil(ra)); } }
+    for (const s of singles) { if (s.arch) { obs[0].push(s.i, 4.5, 5.7, 1); obs[1].push(s.i, 4.5, 5.7, 1); } else if (s.om) obs[s.om < 0 ? 0 : 1].push(s.i, Math.abs(s.om) - 0.7, Math.abs(s.om) + 0.7, 1); }      // 아치 기둥·표지판
+    for (let side = 0; side < 2; side++) { let best = -1;
+      for (const L of [5.9, 6.5, 7.1, 7.7]) { const fr = new Uint8Array(n).fill(1), sp = new Uint8Array(n), O = obs[side]; let cnt = 0, run = 0;
+        for (let q = 0; q < O.length; q += 4) if (O[q + 2] > L - 0.5 && O[q + 1] < L + 1.15) for (let d = -O[q + 3]; d <= O[q + 3]; d++) fr[(O[q] + d + n) % n] = 0;      // 줄의 폭: 안쪽 0.5 m, 바깥쪽 1.15 m(나란히 걷는 사람 자리)
+        for (let i = 0; i < n + 30; i++) { if (fr[i % n]) { if (++run >= 25 && !sp[(i - 12) % n]) { sp[(i - 12) % n] = 1; cnt++; } } else run = 0; }      // 내보낼 수 있는 자리(앞뒤 24 m 가 트인 칸)가 가장 많은 줄
+        if (cnt > best) { best = cnt; out.L[side] = L; out.free[side] = fr; out.sp[side] = sp; out.ok[side] = cnt; } } }
+    // 걸을 만한 땅이 한 칸도 없는 쪽(방조제의 바다 쪽 비탈 같은 곳)은 쓰지 않는다. 사람이 닿는 칸(rc) = 내보낼 자리가 있는 트인 구간
+    const rc = [new Uint8Array(n), new Uint8Array(n)];
+    for (let side = 0; side < 2; side++) { const fr = out.free[side], sp = out.sp[side], om = (side ? 1 : -1) * (out.L[side] + 0.1); let any = false;
+      for (let i = 0; i < n && !any; i++) if (sp[i] && this.walkOk(i, om)) any = true;
+      if (!any) { out.ok[side] = 0; continue; }
+      let i0 = 0; while (i0 < n && fr[i0]) i0++; if (i0 === n) { rc[side].fill(1); continue; }
+      for (let c = 0, i = i0, a = -1, got = false; c <= n; c++, i = (i + 1) % n) { if (fr[i] && c < n) { if (a < 0) { a = i; got = false; } if (sp[i]) got = true; } else if (a >= 0) { if (got) for (let j = a; j !== i; j = (j + 1) % n) rc[side][j] = 1; a = -1; } } }
+    for (let i = 0; i < n; i++) { const A = list[i]; if (!A) continue; let hit = false; for (const e of A) if (e.tuft && e.lat != null) { const sd = e.lat < 0 ? 0 : 1, a = Math.abs(e.lat), L = out.L[sd]; if (rc[sd][i] && a + 0.4 > L - 0.35 && a - 0.4 < L + 0.95) { e.cut = hit = true; } } if (hit) list[i] = A.filter(e => !e.cut); }
+  },
+  // 물 위를 오가는 배: extras 가 골라 둔 배마다 길과 나란한 긴 뱃길(곧은 구간 둘 + 반원 둘)을 잡는다. 물이 얕아지거나 다른 배·다리·바위가 있는 곳 앞에서 끊고, 뱃길이 너무 짧으면 그 자리에 세워 둔다(예전처럼)
+  shipTracks(rt, P, list, add, r) {
+    const C = rt.t3.shipC || [], n = rt.n, wl = this.wl, ships = rt.t3.ships = [], obs = [], vk = {}; rt.t3.shipC = null; if (!C.length) return;      // (vk: 움직이는 배는 종류마다 한 가지 모양만 쓴다 — 그리기 호출을 줄이려고)
+    for (let i = 0; i < n; i++) if (list[i]) for (const e of list[i]) if (e.lat != null && /^(boat|sailboat|duckboat|bridge|lighthouse|rock|turbine|heron)/.test(e.k) && e.y < wl + 3) obs.push(i, e.lat, e.k === 'bridge' ? 1 : 0);
+    const sea = P.water.to > 1e6;
+    for (const c of C) {
+      const sg = c.om < 0 ? -1 : 1, b = c.k === 'duckboat' ? 3.5 : 5, om = sea && Math.abs(c.om) > 140 ? sg * (55 + Math.abs(c.om) % 90) : c.om;      // 먼바다의 배는 움직여도 안 보이므로 가까이 당긴다
+      const ok = i => { if (i < 8 || i > n - 9 || this.hAt(i, om) > wl - 0.8 || this.hAt(i, om - sg * (b + 3)) > wl - 0.6 || this.hAt(i, om + sg * (b + 3)) > wl - 0.6) return false;
+        for (let q = 0; q < obs.length; q += 3) { const d = Math.abs(obs[q] - i); if (obs[q + 2] ? d <= 10 : d <= 5 && Math.abs(obs[q + 1] - om) < b + 6) return false; }
+        for (const s of ships) if (i >= s.iA - 8 && i <= s.iB + 8 && Math.abs(s.om - om) < s.b + b + 8) return false; return true; };
+      let iA = c.i, iB = c.i, good = ok(c.i); if (good) { while (c.i - iA < 110 && ok(iA - 1)) iA--; while (iB - c.i < 110 && ok(iB + 1)) iB++; }
+      const len = (iB - iA) * SEG, a = len / 2 - b - 3;
+      if (!good || a < 14) { const e = add(c.i, c.k, c.om, 1, 0, wl); Object.assign(e, c.set); obs.push(c.i, c.om, 0); continue; }
+      const sp = c.k === 'boat' ? 4.2 + r() * 1.8 : c.k === 'sailboat' ? 2.2 + r() * 0.9 : 1.0 + r() * 0.4, per = 4 * a + 2 * Math.PI * b;
+      ships.push({ k: c.k, v: vk[c.k] != null ? vk[c.k] : (vk[c.k] = Math.floor(r() * (this.info(c.k).variants || 1))), i0: (iA + iB) / 2, iA, iB, om, a, b, per, sp, d: r() * per, ph: c.set.ph, x: 0, z: 0, vis: false });
+    }
+  },
+  // 뱃길 위 d(m) 자리의 세계 좌표. 길 쪽 줄(−b)은 내 진행 방향으로, 바깥 줄(+b)은 반대로 간다
+  shipAt(s, d, lap, out) {
+    const a = s.a, b = s.b, q = Math.PI * b, pc = this.pc, sg = s.om < 0 ? -1 : 1; d = ((d % s.per) + s.per) % s.per; let al, lt;
+    if (d < 2 * a) { al = d - a; lt = -b; } else if (d < 2 * a + q) { const f = (d - 2 * a) / b; al = a + b * Math.sin(f); lt = -b * Math.cos(f); }
+    else if (d < 4 * a + q) { al = a - (d - 2 * a - q); lt = b; } else { const f = (d - 4 * a - q) / b; al = -a - b * Math.sin(f); lt = b * Math.cos(f); }
+    const j = s.i0 + al / SEG, i = Math.floor(j), t = j - i, om = s.om + sg * lt, P0 = this.xz(i, om, this.hq), x0 = P0.x, z0 = P0.z, P1 = this.xz(i + 1, om, this.hq);
+    out.x = lerp(x0, P1.x, t) + lap * pc.dx; out.z = lerp(z0, P1.z, t) + lap * pc.dz; return out;
+  },
+  ships(dt, camSeg) {
+    const L = this.rt.t3.ships, D = this.dynB || (this.dynB = []), WA = this.wakeM.instanceMatrix.array; let nw = 0;
+    for (const b of D) b.n = 0;
+    if (L && L.length) { const pc = this.pc, n = pc.n, M = this.m4, Q = this.q4, E = this.e3, A = this.sA, B = this.sB, t = this.time;
+      for (const s of L) {
+        s.d = (s.d + s.sp * dt) % s.per; s.vis = false;
+        let j = s.i0 + Math.floor(camSeg / n) * n; if (j < camSeg - 260) j += n; if (j - camSeg > 560 || j - camSeg < -260) continue;
+        const lap = Math.round((j - s.i0) / n), bk = this.bucket(s.k, s.v, 0, 'mv'); if (bk.n >= bk.cap) continue;
+        this.shipAt(s, s.d, lap, A); this.shipAt(s, s.d + 0.8, lap, B);
+        const vx = B.x - A.x, vz = B.z - A.z, il = 1 / (Math.hypot(vx, vz) || 1), yaw = Math.atan2(-vx, -vz), sz = this.info(s.k).size || [2, 3, 5];
+        E.set(s.k === 'boat' ? 0.035 : 0, yaw, Math.sin(t * 1.3 + s.ph) * 0.05 + (s.k === 'sailboat' ? 0.09 : 0), 'YXZ'); Q.setFromEuler(E);
+        M.compose(this.v1.set(A.x - this.ox, this.wl + Math.sin(t * 1.7 + s.ph) * 0.05, A.z - this.oz), Q, this.v2.set(1, 1, 1)); M.toArray(bk.a, bk.n++ * 16);
+        s.x = A.x; s.z = A.z; s.vis = true;
+        if (nw < 6 && this.q < 2) { const wl = clamp(s.sp * 3.2, 4, 17), ww = sz[0] * 1.7 + s.sp * 0.6, back = sz[2] * 0.3 + wl / 2;      // 물살
+          E.set(0, yaw, 0, 'YXZ'); Q.setFromEuler(E); M.compose(this.v1.set(A.x - vx * il * back - this.ox, this.wl + 0.05, A.z - vz * il * back - this.oz), Q, this.v2.set(ww, 1, wl)); M.toArray(WA, nw++ * 16); }
+      }
+    }
+    for (const b of D) { b.mesh.count = b.n; b.mesh.instanceMatrix.needsUpdate = true; }
+    this.wakeM.count = nw; if (nw) this.wakeM.instanceMatrix.needsUpdate = true;
+  },
+
   /* --- 라이더 --- */
   rider(k, r) {
     let o = this.riders[k];
@@ -787,12 +1015,14 @@ const T3 = {
   draw(v, hyFrac, f) {
     const rt = this.rt, pc = this.pc, n = pc.n, cam = this.cam, W = this.W, H = this.H, pt = this.pt, me = v.riders[0];
     this.time += Math.min(0.1, v.dt || 0.016) || 0.016;
+    const ride = typeof Game !== 'undefined' ? Game.ride : null, ldt = v.dt > 0 ? Math.min(v.dt, 1.5) : !ride || ride.paused ? 0 : 0.016;      // 움직이는 것들의 시간: 주행 시간을 따르고 일시정지하면 멈춘다
+    const pX = this.sqz(v.playerX * ROAD_W, this.riders[0] ? this.riders[0].sq || 0 : 0) / ROAD_W;      // 맞은편에서 차가 오면 라이더들이 오른쪽으로 붙는다(카메라도 함께)
     // 카메라: 내 라이더 6.2 m 뒤 2.5 m 위. 앞쪽 길을 바라보며 굽이를 따라 부드럽게 돈다
     // 다른 시점(T3_CAMS: 가까이·높이·옆에서)은 일시정지 메뉴의 「카메라」 버튼이나 C 키로 고른다
     let CM = T3_CAMS[this.camMode | 0] || T3_CAMS[0]; const meS = v.camZ + CAM_BACK;
     if (CM.auto) { let t = this.time % CM.auto.reduce((a, b) => a + b[1], 0), k = 0; while (t >= CM.auto[k][1]) t -= CM.auto[k++][1]; CM = T3_CAMS[CM.auto[k][0]]; } if (this.camWas !== CM) { this.camWas = CM; this.yaw = null; }
-    const camS = meS - CM.back, c0 = this.at(camS, pt), cx0 = c0.x, cy0 = c0.y, cz0 = c0.z, ch = c0.h, camX = CM.side ? clamp(v.playerX * ROAD_W * 0.4 + CM.side, -3.9, 3.9) : v.playerX * ROAD_W * 0.7;
-    const a1 = this.at(meS + CM.ahead, pt), tgX = CM.side ? v.playerX * ROAD_W * 0.85 : 0, tx = a1.x + Math.cos(a1.h) * tgX, tz = a1.z + Math.sin(a1.h) * tgX, ty = a1.y;      // 옆 시점은 내 라이더 쪽을 본다
+    const camS = meS - CM.back, c0 = this.at(camS, pt), cx0 = c0.x, cy0 = c0.y, cz0 = c0.z, ch = c0.h, camX = CM.side ? clamp(pX * ROAD_W * 0.4 + CM.side, -3.9, 3.9) : pX * ROAD_W * 0.7;
+    const a1 = this.at(meS + CM.ahead, pt), tgX = CM.side ? pX * ROAD_W * 0.85 : 0, tx = a1.x + Math.cos(a1.h) * tgX, tz = a1.z + Math.sin(a1.h) * tgX, ty = a1.y;      // 옆 시점은 내 라이더 쪽을 본다
     const camSeg = Math.floor(camS / SEG);
     if (Math.abs(cx0 - this.ox) + Math.abs(cz0 - this.oz) > 1500) this.rebase(cx0, cz0);
     const px = cx0 + Math.cos(ch) * camX - this.ox, pz = cz0 + Math.sin(ch) * camX - this.oz, py = cy0 + CM.h;
@@ -810,12 +1040,14 @@ const T3 = {
     for (let c = cc - T3_BACK; c <= cc + T3_AHEAD; c++) if (!this.chunks.has(c)) { if (made >= (this.chunks.size ? 2 : 99)) break; const g = this.chunk(c); this.chunks.set(c, g); this.world.add(g); made++; }
     for (const [c, g] of this.chunks) if (c < cc - T3_BACK - 1 || c > cc + T3_AHEAD + 1) { this.world.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.chunks.delete(c); }
     if (Math.abs(camSeg - this.fillAt) >= 5) this.fill(camSeg);
+    this.carStep(v, ldt, camS, CM);
     // 라이더
     const tags = this.tags; tags.length = 0;
     for (let k = 0; k < v.riders.length; k++) {
       const r = v.riders[k], o = this.rider(k, r), g = o.obj.group, rel = r.z - me.z;
+      { const want = this.carNear(r.z) ? 1 : 0, cur = o.sq || 0; o.sq = clamp(cur + clamp(want - cur, -0.45 * ldt, 0.9 * ldt), 0, 1); o.lx = this.sqz(r.x * ROAD_W, o.sq); }      // 차가 다가오면 1초쯤 걸려 오른쪽으로 붙고, 지나가면 천천히 제자리로
       if (rel < -CM.hide || rel > 450) { g.visible = false; if (o.far) o.far.visible = false; continue; }      // 카메라(6.2 m 뒤) 바로 앞을 가리는 라이더는 그리지 않는다
-      const p = this.at(r.z, pt), lx = r.x * ROAD_W, X = p.x + Math.cos(p.h) * lx - this.ox, Y = p.y + 0.02, Z = p.z + Math.sin(p.h) * lx - this.oz;
+      const p = this.at(r.z, pt), lx = o.lx, X = p.x + Math.cos(p.h) * lx - this.ox, Y = p.y + 0.02, Z = p.z + Math.sin(p.h) * lx - this.oz;
       if (k > 0 && !r.ghost && o.obj.tris && (o.isFar = rel > (o.isFar ? 6 : 7.5))) {      // 7 m 넘게 떨어진 봇: 한 덩이 모델(자세 10장)
         const ps = o.poses || (o.poses = new Array(10)), pi = Math.floor((((r.phase || 0) % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 10) % 10, ge = ps[pi] || (ps[pi] = this.snap(o, pi));
         g.visible = false; o.far.geometry = ge; o.far.visible = true; o.far.position.set(X, Y, Z); o.far.rotation.set(Math.atan(p.g), -p.h, -(r.lean || 0) * 1.2);
@@ -864,7 +1096,8 @@ const T3 = {
           a[w] = c * cr; a[w + 1] = sr * o.s; a[w + 2] = -s * cr; a[w + 4] = -c * sr; a[w + 5] = cr * o.s; a[w + 6] = s * sr; a[w + 8] = s; a[w + 9] = 0; a[w + 10] = c; if (o.t === 'sway') a[w + 13] = o.y + Math.sin(t * 1.7 + o.ph) * 0.05; }
         o.b.mesh.instanceMatrix.needsUpdate = true; }
     }
-    this.birds(camSeg);
+    this.liveDraw(v, ldt, camS, camSeg);
+    this.birds(camSeg, me.z, ldt);
     // 따라다니는 것들: 하늘·먼 산·물·해(그림자)
     this.sky.position.copy(cam.position); this.backG.position.set(px, py - CAM_H, pz); this.skyU.uTime.value = this.time; this.grassU.value = this.time; this.cshO.value.set(this.ox + this.time * 3.2, this.oz + this.time * 1.3);
     if (this.partyEnd) {      // 완주 축하 색종이 (9초). 끝나면 코스의 공기 입자로 되돌린다

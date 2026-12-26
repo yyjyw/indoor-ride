@@ -769,6 +769,38 @@ const T3Life = (() => {
     return b;
   }
 
+  /* --- 걷는 사람(길가를 걷거나 뛰는 사람). 키 1.7 m, 앞 = -Z ---
+     팔다리를 그리는 쪽(T3.walkMat)의 셰이더가 돌릴 수 있게 꼭짓점마다 aLimb 를 단다. 그래서 여러 사람을 한 번에 그리면서도 저마다 걸음이 다르다.
+       aLimb.x 부위: 0 몸, ±1 다리, ±2 팔 (부호가 다르면 반 박자 어긋나게 흔든다. 같은 쪽 팔과 다리는 부호가 반대다)
+       aLimb.y 돌리는 축 높이(엉덩이 0.9, 어깨 1.38),  aLimb.z 꺾이는 축 높이(무릎 0.5, 팔꿈치 1.11. 윗마디는 0)
+       aLimb.w 색: 0 그대로, 1 윗옷 색을 곱함, 2 바지 색을 곱함, 3 머리카락, 4 맨살 또는 옷(반바지·반소매면 맨살)
+     세워 둔 자세(팔다리를 곧게 내림)로 만들고, 색을 입힐 곳은 흰색(밝기만)으로 둔다. 색인은 만들지 않는다(삼각형 약 250개) */
+  function walkerGeo() {
+    const P = [], N = [], C = [], L = [], skin = hx('#e3b692'), shoe = hx('#2a2d33'), HAIR = [2, 2, 2], hy = 1.6;
+    const part = (limb, mask, f) => { const b = new Buf(); f(b); toZ(b);
+      for (let i = 0; i < b.p.length; i += 3) { const hair = b.c[i] === 2; P.push(b.p[i], b.p[i + 1], b.p[i + 2]); N.push(b.n[i], b.n[i + 1], b.n[i + 2]); hair ? C.push(1, 1, 1) : C.push(b.c[i], b.c[i + 1], b.c[i + 2]); L.push(limb[0], limb[1], limb[2], hair ? 3 : mask); } };
+    const W = k => [k, k, k];
+    part([0, 0, 0], 2, b => tube(b, [[0, 0.8, 0], [0, 0.96, 0]], [[0.1, 0.16], [0.106, 0.166]], 6, W(0.92), { rot: PI / 6, cap0: 1 }));      // 엉덩이
+    part([0, 0, 0], 1, b => tube(b, [[0, 0.93, 0], [0.012, 1.28, 0], [0, 1.41, 0], [0.004, 1.455, 0]], [[0.107, 0.168], [0.125, 0.2], [0.1, 0.195], [0.054, 0.06]], 6, W(1), { rot: PI / 6, seg: [W(0.94), W(1), W(1.04)] }));      // 몸통
+    part([0, 0, 0], 0, b => {      // 목·머리(옆면 1~3 이 얼굴), 눈
+      tube(b, [[0.004, 1.44, 0], [0.008, 1.51, 0]], [0.05, 0.046], 6, skin, { rot: PI / 6 });
+      const face = k => k >= 1 && k <= 3;
+      tube(b, [[0.03, hy - 0.125, 0], [0.02, hy - 0.072, 0], [0.008, hy + 0.045, 0], [0.002, hy + 0.1, 0], [0.002, hy + 0.128, 0]], [0, [0.08, 0.074], [0.108, 0.1], [0.088, 0.085], 0], 6, skin, { rot: PI / 6, colf: (i, k) => i >= 2 ? HAIR : i === 1 ? (face(k) ? skin : HAIR) : skin });
+      for (const s of [-1, 1]) b.quad([0.103, hy - 0.016, s * 0.039], [0.103, hy - 0.016, s * 0.017], [0.106, hy + 0.006, s * 0.017], [0.106, hy + 0.006, s * 0.039], hx('#17130f'));
+    });
+    for (const s of [-1, 1]) {
+      part([s, 0.9, 0], 2, b => tube(b, [[0, 0.9, s * 0.088], [0.006, 0.5, s * 0.095]], [[0.085, 0.088], [0.064, 0.066]], 5, W(0.9), { cap: 1 }));                                   // 허벅지
+      part([s, 0.9, 0.5], 4, b => tube(b, [[0.006, 0.53, s * 0.095], [-0.004, 0.075, s * 0.1]], [[0.062, 0.064], [0.044, 0.044]], 5, skin, { cap0: 1 }));                              // 정강이
+      part([s, 0.9, 0.5], 0, b => { const z0 = s * 0.1 - 0.052, z1 = s * 0.1 + 0.052; hexa(b, [[-0.075, 0, z0], [0.17, 0, z0], [0.17, 0.045, z0], [-0.075, 0.09, z0], [-0.075, 0, z1], [0.17, 0, z1], [0.17, 0.045, z1], [-0.075, 0.09, z1]], shoe); });      // 신발
+      part([-2 * s, 1.38, 0], 1, b => tube(b, [[0, 1.39, s * 0.212], [0, 1.11, s * 0.235]], [0.054, 0.046], 4, W(0.96), { cap: 1, cap0: 1 }));                                           // 위팔
+      part([-2 * s, 1.38, 1.11], 4, b => tube(b, [[0, 1.13, s * 0.235], [0.008, 0.87, s * 0.24]], [0.045, 0.036], 4, skin, { cap0: 1 }));                                               // 아래팔
+      part([-2 * s, 1.38, 1.11], 0, b => tube(b, [[0.008, 0.88, s * 0.24], [0.012, 0.79, s * 0.24]], [0.036, 0.03], 4, skin, { cap: 1 }));                                               // 손
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aLimb', new THREE.Float32BufferAttribute(L, 4));
+    g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  }
+
   /* --- 종류 표. size 는 [x, y, z] 겉치수(m). 묻힌 기둥 밑동(y < 0)과 물 아래는 높이에 넣지 않았다 --- */
   const I = (variants, lods, rot, size, o) => Object.assign({ unit: 'm', variants, lods, shadow: true, rot, size }, o);
   const INFO = {
@@ -784,6 +816,7 @@ const T3Life = (() => {
     cow: I(2, 2, true, [2.5, 1.35, 0.8]), horse: I(4, 2, true, [2.35, 1.7, 0.6]), sheep: I(2, 2, true, [1.35, 0.75, 0.55]), dog: I(4, 2, true, [1, 0.7, 0.3]),
     cone: I(1, 1, true, [0.38, 0.72, 0.38]), haybale: I(3, 1, true, [2.62, 2.43, 1.2]), busstop: I(1, 1, false, [1.65, 2.8, 4.1]), mailbox: I(1, 1, false, [0.47, 1.37, 0.56]), vending: I(3, 1, false, [0.77, 1.85, 1]),
     bikerack: I(1, 1, false, [1.65, 1, 2.5]), scarecrow: I(1, 1, false, [0.72, 1.94, 1.75]), signboard: I(4, 1, false, [0.22, 3.35, 6.1]), picnic: I(4, 1, true, [2.6, 2.5, 2.6]), streetclock: I(1, 1, false, [0.72, 3.41, 0.22]),
+    walker: I(1, 1, false, [0.6, 1.73, 0.32], { shadow: false, anim: 'walk' }),
     hotair: I(3, 1, true, [14.8, 20, 14.8], { shadow: false }), kite: I(2, 1, true, [1, 2.8, 0.2], { shadow: false }), paraglider: I(3, 1, true, [8, 7.5, 2.2], { shadow: false })
   };
   function build(kind, vr, lod) {
@@ -807,6 +840,7 @@ const T3Life = (() => {
   function geo(kind, variant, lod) {
     const F = INFO[kind]; if (!F) throw new Error('T3Life: 모르는 종류 ' + kind);
     const v = ((variant | 0) % F.variants + F.variants) % F.variants, l = Math.max(0, Math.min(lod | 0, F.lods - 1)), key = kind + '|' + v + '|' + l;
+    if (kind === 'walker') return GEO[key] || (GEO[key] = walkerGeo());      // 팔다리 정보(aLimb)가 붙은 모델이라 따로 만든다
     return GEO[key] || (GEO[key] = finish(build(kind, v, l)));
   }
   return {
