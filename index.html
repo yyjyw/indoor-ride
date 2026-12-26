@@ -79,6 +79,8 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .t-go { display:flex; gap:10px; flex-wrap:wrap; } .t-go .primary { flex:1; min-width:200px; } .t-sum h3 { margin:0 0 6px; font-size:16px; } .t-sum h3 em { font-style:normal; color:var(--ok); font-size:13px; margin-left:6px; } .t-sum p { margin:0 0 9px; font-size:14px; }
 .diag summary { cursor:pointer; font-weight:800; font-size:15px; } .diag summary small { color:var(--dim); font-weight:600; font-size:12.5px; margin-left:6px; } .diag pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; background:var(--panel2); border-radius:9px; padding:10px 12px; margin:10px 0; max-height:340px; overflow:auto; user-select:text; }
 .mission.done { border-style:solid; border-color:rgba(61,220,132,.45); } .card.mission { margin:0; background:var(--panel); }
+/* 결과 화면 「심박」 카드: 존 이름 옆에 심박 범위를 적어서 이름 칸이 넓다 */
+.hr-z { margin-top:10px; } .zrow.hz { grid-template-columns:128px 1fr 92px; } .zrow.hz small { color:var(--dim); font-weight:600; font-size:12px; margin-left:2px; }
 .route { text-align:left; background:var(--panel2); border:2px solid transparent; border-radius:12px; padding:11px; display:grid; gap:5px; }
 .route.on { border-color:var(--acc); box-shadow:0 0 0 3px rgba(255,178,36,.15); }
 .r-top { display:flex; justify-content:space-between; align-items:center; gap:6px; } .r-top b { font-size:16px; }
@@ -251,6 +253,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
         <label>체중<span><input id="inWeight" type="number" inputmode="decimal" min="30" max="150" step="0.5"><i>kg</i></span></label>
         <label>자전거<span><input id="inBike" type="number" inputmode="decimal" min="5" max="25" step="0.5"><i>kg</i></span></label>
         <label>FTP<span><input id="inFtp" type="number" inputmode="numeric" min="60" max="500" step="5"><i>W</i></span></label>
+        <label title="심박 존을 나누는 기준이에요. 비워 두면 지금까지 기록의 최고 심박을 써요.">최대 심박<span><input id="inHrMax" type="number" inputmode="numeric" min="100" max="230" step="1" placeholder="모름"><i>bpm</i></span></label>
       </div>
       <p class="hint">FTP는 1시간 버틸 수 있는 파워예요. 모르면 워크아웃의 「FTP 테스트」로 잴 수 있어요. 봇의 실력과 파워 존이 FTP에 맞춰져요.</p>
       <div id="jerseys" class="jerseys"></div>
@@ -441,7 +444,7 @@ const Store = {
   defaults() {
     return {
       v: 1,
-      settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
+      settings: { weight: 70, bike: 9, ftp: 200, hrMax: 0, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
       history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }, tour: null, tours: []
     };
@@ -6037,6 +6040,7 @@ const Game = {
 
     if (r.wo && r.wo.log) res.woSteps = r.wo.log.filter(e => e.n >= 5).map(e => { const st = r.wo.def.steps[e.i]; return { name: st[2], f: st[1], rp: woRpm(st[2]), sec: e.n, tg: Math.round(st[1] * r.ftp), avg: Math.round(e.s / e.n), cad: e.cn ? Math.round(e.c / e.cn) : 0 }; });
     Train.score(res, r.sp);      // IF·TSS, 새 최고 파워, FTP 올리기 제안
+    Train.heart(res, r.sp, r.sh);      // 최고 심박, 지구력 지표 (심박계를 쓴 라이드만)
 
     if (r.dist >= 300) {
       res.saved = true; Train.log(res);
@@ -6212,6 +6216,7 @@ const UI = {
     // 입력칸
     const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); this.renderHome(); }); };
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
+    { const el = $('inHrMax'); el.value = S.hrMax || ''; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); S.hrMax = v >= 100 && v <= 230 ? v : 0; el.value = S.hrMax || ''; Store.save(); }); }      // 최대 심박: 비우면 0(모름) → 기록의 최고 심박을 쓴다
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
@@ -6526,6 +6531,7 @@ const UI = {
     g.globalAlpha = 1; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5 * dpr; g.beginPath();                    // 고도 선 (막대 위에 다시)
     for (let i = 0; i < n; i++) { const y = padT + ph - (0.08 + (k.e[i] - e0) / es * 0.5) * ph; i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke();
     if (k.w && k.w.length >= n - 2) { g.strokeStyle = '#5ad1ff'; g.lineWidth = 1.6 * dpr; g.beginPath(); for (let i = 0; i < k.w.length; i++) { const y = padT + ph * (1 - k.w[i] / 100 * 0.98); i ? g.lineTo(X(i), y) : g.moveTo(X(i), y); } g.stroke(); }      // 무산소 배터리 (위가 100%)
+    Train.hrLine(g, res, X, padT, ph, dpr);      // 심박 선 (심박계를 쓴 라이드만)
     g.font = (10.5 * dpr) + 'px system-ui, sans-serif'; g.fillStyle = '#8b9aad'; g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = dpr;
     g.textAlign = 'right'; g.textBaseline = 'middle';
     for (let p = 0; p <= pMax; p += pMax > 400 ? 200 : 100) { g.beginPath(); g.moveTo(padL, Y(p)); g.lineTo(padL + pw, Y(p)); g.stroke(); g.fillText(p, padL - 5 * dpr, Y(p)); }
@@ -6585,6 +6591,7 @@ const UI = {
       '<div class="totals">' + PC_DURS.filter(d => res.best[d] > 0 || d === 5 || d === 60 || d === 300 || d === 1200).map(d => '<div' + (nb.includes(d) ? ' class="nb"' : '') + '><small>' + PC_LBL[d] + (nb.includes(d) ? ' · 새 최고' : '') + '</small><b>' + (res.best[d] ? res.best[d] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
     h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + (res.saved ? '<button class="btn ghost" data-act="card">결과 사진 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
     $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res); Train.drawCurve(res);
+    Train.heartUI(res); Fit.addBtn(res);      // 「심박」 카드(심박계를 쓴 라이드만), FIT 파일 저장 버튼(TCX 와 같은 규칙)
     if (res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();
   }
 };
@@ -6710,6 +6717,100 @@ const Diag = {
   }
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => Diag.init()); else Diag.init();
+
+/* ===== FIT 파일 내보내기 (Fit) =====
+   가민 커넥트·스트라바에 올리는 활동 파일(.fit)을 브라우저에서 직접 만든다. 외부 라이브러리 없음.
+   파일 꼴: 머리 14바이트 → 메시지들(정의 한 번 + 데이터) → CRC 2바이트. 숫자는 모두 작은 자리부터(리틀 엔디언).
+   메시지 순서: file_id → event(타이머 시작) → record × 초 수 → event(타이머 끝) → lap → session → activity.
+   위치(위도·경도)는 넣지 않는다(가상 코스). */
+const Fit = {
+  EPOCH: 631065600,      // FIT 시각의 기준 1989-12-31 00:00:00 UTC (유닉스 초)
+  CRC_T: [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400],
+  // 기본형: [형 번호, 바이트 수, 「값 없음」 표시, 넣을 수 있는 가장 큰 값]
+  T: { e: [0x00, 1, 0xFF, 0xFE], u8: [0x02, 1, 0xFF, 0xFE], u16: [0x84, 2, 0xFFFF, 0xFFFE], u32: [0x86, 4, 0xFFFFFFFF, 0xFFFFFFFE], z32: [0x8C, 4, 0, 0xFFFFFFFF] },
+  // 메시지 틀: g = 메시지 번호, f = [필드 번호, 기본형] (FIT 프로필의 번호 그대로)
+  M: {
+    file_id: { g: 0, f: [[0, 'e'], [1, 'u16'], [2, 'u16'], [3, 'z32'], [4, 'u32']] },      // type, manufacturer, product, serial_number, time_created
+    event: { g: 21, f: [[253, 'u32'], [0, 'e'], [1, 'e'], [3, 'u32'], [4, 'u8']] },      // timestamp, event, event_type, data, event_group
+    record: { g: 20, f: [[253, 'u32'], [5, 'u32'], [2, 'u16'], [6, 'u16'], [7, 'u16'], [3, 'u8'], [4, 'u8']] },      // timestamp, distance, altitude, speed, power, heart_rate, cadence
+    lap: { g: 19, f: [[254, 'u16'], [253, 'u32'], [0, 'e'], [1, 'e'], [2, 'u32'], [7, 'u32'], [8, 'u32'], [9, 'u32'], [11, 'u16'], [13, 'u16'], [14, 'u16'], [15, 'u8'], [16, 'u8'], [17, 'u8'], [18, 'u8'], [19, 'u16'], [20, 'u16'], [21, 'u16'], [24, 'e'], [25, 'e'], [33, 'u16'], [39, 'e'], [41, 'u32']] },
+    session: { g: 18, f: [[254, 'u16'], [253, 'u32'], [0, 'e'], [1, 'e'], [2, 'u32'], [5, 'e'], [6, 'e'], [7, 'u32'], [8, 'u32'], [9, 'u32'], [11, 'u16'], [14, 'u16'], [15, 'u16'], [16, 'u8'], [17, 'u8'], [18, 'u8'], [19, 'u8'], [20, 'u16'], [21, 'u16'], [22, 'u16'], [25, 'u16'], [26, 'u16'], [28, 'e'], [34, 'u16'], [35, 'u16'], [36, 'u16'], [45, 'u16'], [48, 'u32']] },
+    activity: { g: 34, f: [[253, 'u32'], [0, 'u32'], [1, 'u16'], [2, 'e'], [3, 'e'], [4, 'e'], [5, 'u32']] }      // timestamp, total_timer_time, num_sessions, type, event, event_type, local_timestamp
+  },
+  crc(crc, a, from, to) {
+    const T = this.CRC_T;
+    for (let i = from; i < to; i++) { const b = a[i]; let t = T[crc & 15]; crc = (crc >> 4) & 0x0FFF; crc ^= t ^ T[b & 15]; t = T[crc & 15]; crc = (crc >> 4) & 0x0FFF; crc ^= t ^ T[(b >> 4) & 15]; }
+    return crc;
+  },
+  // 값 하나를 적는다. 없는 값(null·NaN·음수)은 그 형의 「값 없음」 표시로
+  put(dv, o, t, v) {
+    const k = this.T[t]; v = v == null || !(v >= 0) ? k[2] : Math.min(k[3], Math.round(v));
+    if (k[1] === 1) dv.setUint8(o, v); else if (k[1] === 2) dv.setUint16(o, v, true); else dv.setUint32(o, v, true);
+    return o + k[1];
+  },
+  def(dv, o, loc, m) {      // 정의 메시지: 이 번호(loc)로 오는 데이터가 어떤 필드들인지
+    dv.setUint8(o, 0x40 | loc); dv.setUint8(o + 1, 0); dv.setUint8(o + 2, 0); dv.setUint16(o + 3, m.g, true); dv.setUint8(o + 5, m.f.length); o += 6;
+    for (const f of m.f) { const k = this.T[f[1]]; dv.setUint8(o, f[0]); dv.setUint8(o + 1, k[1]); dv.setUint8(o + 2, k[0]); o += 3; }
+    return o;
+  },
+  msg(dv, o, loc, m, vals) { dv.setUint8(o, loc); o++; for (let i = 0; i < m.f.length; i++) o = this.put(dv, o, m.f[i][1], vals[i]); return o; },
+  size(m) { let s = 1; for (const f of m.f) s += this.T[f[1]][1]; return s; },
+
+  // 결과(res, res.track 이 있어야 한다) → FIT 파일 바이트(Uint8Array). 만들 수 없으면 null
+  encode(res) {
+    const k = res && res.track; if (!k || !k.p || !k.p.length) return null;
+    const M = this.M, n = k.p.length, H = k.h || [], C = k.c || [], D = k.d || [], E = k.e || [];
+    const t0 = Math.round((k.t0 || (res.date || Date.now()) - n * 1000) / 1000) - this.EPOCH, t1 = t0 + n;      // 시작·끝 (FIT 시각)
+    const sec = res.time > 0 && Math.abs(res.time - n) <= 2 ? res.time : n, dist = D.length ? D[n - 1] : (res.dist || 0);
+    // 합계: 기록에서 다시 센다 (평균 회전수·심박은 0 인 초를 뺀 평균 — 결과 화면과 같다)
+    let pS = 0, pM = 0, cS = 0, cN = 0, cM = 0, hS = 0, hN = 0, hM = 0, vM = 0;
+    for (let i = 0; i < n; i++) {
+      const p = k.p[i] || 0, c = C[i] || 0, h = H[i] || 0, v = this.spd(D, i); pS += p; if (p > pM) pM = p;
+      if (c > 0) { cS += c; cN++; if (c > cM) cM = c; } if (h > 0) { hS += h; hN++; if (h > hM) hM = h; } if (v > vM) vM = v;
+    }
+    const kj = res.kj != null ? res.kj : pS / 1000, ms = sec * 1000, dcm = dist * 100, vAvg = sec > 0 ? dist / sec * 1000 : 0;
+    const sum = { avgP: pS / n, maxP: pM, avgCad: cN ? cS / cN : null, maxCad: cN ? cM : null, avgHr: hN ? hS / hN : null, maxHr: hN ? hM : null, np: res.np || null, climb: res.climb || 0 };
+    const len = 14 + 6 * 6 + 3 * (M.file_id.f.length + M.event.f.length + M.record.f.length + M.lap.f.length + M.session.f.length + M.activity.f.length)
+      + this.size(M.file_id) + 2 * this.size(M.event) + n * this.size(M.record) + this.size(M.lap) + this.size(M.session) + this.size(M.activity) + 2;
+    const buf = new Uint8Array(len), dv = new DataView(buf.buffer); let o = 14;
+    o = this.def(dv, o, 0, M.file_id); o = this.msg(dv, o, 0, M.file_id, [4, 255, 1, 1, t0]);      // 활동 파일, 만든 곳 = development(255)
+    o = this.def(dv, o, 1, M.event); o = this.msg(dv, o, 1, M.event, [t0, 0, 0, 0, 0]);      // 타이머 시작
+    o = this.def(dv, o, 2, M.record);
+    for (let i = 0; i < n; i++)      // 1초에 한 줄. 고도는 (m + 500) × 5, 거리는 cm, 속도는 mm/s
+      o = this.msg(dv, o, 2, M.record, [t0 + i + 1, (D[i] || 0) * 100, ((E[i] || 0) + 100 + 500) * 5, this.spd(D, i) * 1000, k.p[i] || 0, H[i] > 0 ? H[i] : null, C[i] || 0]);
+    o = this.msg(dv, o, 1, M.event, [t1, 0, 4, 0, 0]);      // 타이머 끝(stop_all)
+    o = this.def(dv, o, 3, M.lap);
+    o = this.msg(dv, o, 3, M.lap, [0, t1, 9, 1, t0, ms, ms, dcm, kj, vAvg, vM * 1000, sum.avgHr, sum.maxHr, sum.avgCad, sum.maxCad, sum.avgP, sum.maxP, sum.climb, 7, 2, sum.np, 6, kj * 1000]);
+    o = this.def(dv, o, 4, M.session);      // 종목 = 사이클링(2) · 실내 사이클링(6)
+    o = this.msg(dv, o, 4, M.session, [0, t1, 8, 1, t0, 2, 6, ms, ms, dcm, kj, vAvg, vM * 1000, sum.avgHr, sum.maxHr, sum.avgCad, sum.maxCad, sum.avgP, sum.maxP, sum.climb, 0, 1, 0, sum.np,
+      res.tss != null ? res.tss * 10 : null, res.ifv != null ? res.ifv * 1000 : null, res.ftp || null, kj * 1000]);
+    o = this.def(dv, o, 5, M.activity);
+    o = this.msg(dv, o, 5, M.activity, [t1, ms, 1, 0, 26, 1, t1 - new Date((t1 + this.EPOCH) * 1000).getTimezoneOffset() * 60]);
+    // 머리: 크기 14, 프로토콜 2.0, 프로필 21.94, 데이터 크기, '.FIT', 머리 CRC
+    dv.setUint8(0, 14); dv.setUint8(1, 0x20); dv.setUint16(2, 2194, true); dv.setUint32(4, o - 14, true); buf[8] = 0x2E; buf[9] = 0x46; buf[10] = 0x49; buf[11] = 0x54;
+    dv.setUint16(12, this.crc(0, buf, 0, 12), true);
+    dv.setUint16(o, this.crc(0, buf, 0, o), true);      // 파일 끝 CRC: 머리부터 여기 앞까지 전부
+    return buf;
+  },
+  // i 번째 초의 속도(m/s): 1초 동안 간 거리
+  spd(D, i) { const v = i ? D[i] - D[i - 1] : (D[0] || 0); return v > 0 && v < 40 ? v : 0; },
+  name(res) { const d = new Date((res.track && res.track.t0) || res.date || Date.now()); return 'indoor-ride-' + dayStr(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.fit'; },
+  save(res, btn) {
+    const say = t => { if (btn) btn.textContent = t; };
+    try {
+      const b = this.encode(res); if (!b) return say('FIT 파일을 만들지 못했어요');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' })); a.download = this.name(res); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      say('FIT 저장했어요 ✓');
+    } catch (e) { say('FIT 파일을 만들지 못했어요'); }
+  },
+  // 결과 화면: TCX 버튼 앞에 FIT 버튼을 놓는다 (TCX 와 같은 규칙 — 실제 센서로 타서 저장된 기록에서만)
+  addBtn(res) {
+    const box = $('sumBody'); if (!box || !res || !res.saved || res.sim || !res.track || (window.claude && typeof window.claude.use === 'function')) return;
+    const b = document.createElement('button'); b.className = 'btn ghost'; b.id = 'btnFit'; b.textContent = 'FIT 파일 저장'; b.title = '가민 커넥트·스트라바에 올릴 수 있는 활동 파일'; b.addEventListener('click', () => this.save(res, b));
+    const tcx = box.querySelector('[data-act="tcx"]'), rows = box.querySelectorAll('.row.end'), row = tcx ? tcx.parentNode : rows[rows.length - 1]; if (!row) return;
+    row.insertBefore(b, tcx || row.firstChild);
+  }
+};
 
 /* ===== 앱으로 설치 버튼 =====
    크롬이 「설치할 수 있다」고 알려 주면(beforeinstallprompt) 홈 화면 맨 위에 버튼을 보여 준다. 누르면 크롬의 설치 창이 뜬다.
@@ -7137,6 +7238,7 @@ const Train = {
   log(res) {
     const D = Store.d; if (!D.tssLog || typeof D.tssLog !== 'object') D.tssLog = {};
     D.tssLog[res.day] = (D.tssLog[res.day] || 0) + (res.tss || 0);
+    if (res.hrPk > (+D.hrPeak || 0) && res.hrPk <= 230) D.hrPeak = res.hrPk;      // 지금까지 기록의 최고 심박 (최대 심박을 모를 때 존을 나누는 기준)
     const old = dayStr(new Date(Date.now() - 200 * 864e5)); for (const k of Object.keys(D.tssLog)) if (k < old) delete D.tssLog[k];
   },
   // 날짜 → 그날 TSS. 이 기능이 생기기 전 기록은 평균 파워·시간으로 어림한다
@@ -7229,6 +7331,82 @@ const Train = {
     };
     line(all, 'rgba(255,255,255,.8)', 1.5); line(res.best, '#ffb224', 2.5, 'rgba(255,178,36,.16)');
     for (const d of (res.newBest || [])) { g.fillStyle = '#3ddc84'; g.strokeStyle = '#0a0e13'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(X(d), Y(res.best[d]), 5.5 * dpr, 0, 6.3); g.fill(); g.stroke(); }      // 새 역대 최고
+  },
+
+  /* --- 심박: 존, 최고 심박, 지구력 지표 --- */
+  // 심박 존 5개. 최대 심박의 60·70·80·90% 가 경계다
+  HRZ: [{ name: 'Z1 회복', c: '#9aa7b6' }, { name: 'Z2 지구력', c: '#4aa3ff' }, { name: 'Z3 템포', c: '#3ddc84' }, { name: 'Z4 역치', c: '#ffb224' }, { name: 'Z5 최대', c: '#ff5a5a' }],
+  HR_COL: '#ff5fa2',
+  hrLim(max) { return [60, 70, 80, 90].map(p => Math.ceil(Math.round(max) * p / 100)); },      // Z2~Z5 가 시작하는 심박
+  hrZone(h, max, L) { L = L || this.hrLim(max); return h < L[0] ? 0 : h < L[1] ? 1 : h < L[2] ? 2 : h < L[3] ? 3 : 4; },
+  // 존별 시간(초). 심박이 없는 초(0)는 세지 않는다
+  hrZones(h, max) { const z = [0, 0, 0, 0, 0], L = this.hrLim(max); for (let i = 0; i < h.length; i++) if (h[i] > 0) z[this.hrZone(h[i], max, L)]++; return z; },
+  // 5초 평균의 최고값. 심박계가 한두 번 튄 값을 최대 심박으로 잡지 않으려고 쓴다
+  hrPeak(h) { let s = 0, c = 0, m = 0; for (let i = 0; i < h.length; i++) { if (h[i] > 0) { s += h[i]; c++; } if (i >= 5 && h[i - 5] > 0) { s -= h[i - 5]; c--; } if (c === 5 && s / 5 > m) m = s / 5; } return Math.round(m); },
+  // 존을 나눌 최대 심박: 설정에 넣은 값, 없으면(0) 지금까지 기록의 최고 심박. 그것도 없으면 null
+  hrMax(D, res) {
+    const set = +(D.settings && D.settings.hrMax) || 0; if (set >= 100) return { max: set, set: true };
+    const m = Math.max(+D.hrPeak || 0, (res && res.hrPk) || 0); return m >= 100 ? { max: m, set: false } : null;
+  },
+  /* 지구력 지표(디커플링): 워밍업 5분을 뺀 나머지를 반으로 나눠, (평균 파워 ÷ 평균 심박)이 뒤 절반에서 몇 % 떨어졌는지.
+     20분 미만이면 null. 계산하지 않는 기록은 { why }: 'hr' = 심박이 빠진 곳이 많다, 'var' = 파워가 크게 출렁였다(인터벌)
+     또는 앞뒤 절반의 세기가 20% 넘게 다르다(세기가 다르면 심박 비율을 견줄 수 없다). */
+  decouple(p, h) {
+    const n = Math.min(p.length, h.length), W = 300; if (n < 1200) return null;
+    const mid = W + ((n - W) >> 1), half = (a, b) => { let sp = 0, sh = 0, c = 0; for (let i = a; i < b; i++) if (h[i] > 0) { sp += p[i]; sh += h[i]; c++; } return { p: c ? sp / c : 0, h: c ? sh / c : 0, c, n: b - a }; };
+    const A = half(W, mid), B = half(mid, n);
+    if (A.c < A.n * 0.9 || B.c < B.n * 0.9) return { why: 'hr' };
+    let s = 0, q = 0, c = 0, acc = 0;      // 10초 평균 파워가 얼마나 출렁였는지 (표준편차 ÷ 평균)
+    for (let i = W; i < n; i++) { acc += p[i]; if (i >= W + 10) acc -= p[i - 10]; if (i >= W + 9) { const v = acc / 10; s += v; q += v * v; c++; } }
+    const mean = s / c, cv = mean > 0 ? Math.sqrt(Math.max(0, q / c - mean * mean)) / mean : 9;
+    if (!(A.p >= 20) || !(B.p >= 20) || cv > 0.25 || Math.abs(B.p / A.p - 1) > 0.2) return { why: 'var', cv: +cv.toFixed(2) };
+    const e1 = A.p / A.h, e2 = B.p / B.h;
+    return { pct: +((1 - e2 / e1) * 100).toFixed(1), e1: +e1.toFixed(3), e2: +e2.toFixed(3), cv: +cv.toFixed(2) };
+  },
+  decText(pct) { return pct < 5 ? '유산소 지구력이 좋아요' : pct <= 10 ? '보통이에요' : '뒤로 갈수록 심박이 밀렸어요'; },
+  // 라이드가 끝났을 때: 결과에 최고 심박과 지구력 지표를 붙인다 (심박이 없는 라이드는 아무것도 붙이지 않는다)
+  heart(res, sp, sh) {
+    let m = 0; for (let i = 0; i < sh.length; i++) if (sh[i] > m) m = sh[i]; if (!m) return;
+    res.maxHr = m; res.hrPk = this.hrPeak(sh);
+    const d = this.decouple(sp, sh); if (d && d.pct != null) res.dec = d.pct; else if (d) res.decNo = d.why;
+  },
+  // 결과 화면 「심박」 카드. 심박이 없거나 최대 심박을 알 수 없으면 ''
+  heartCard(res) {
+    const k = res && res.track, h = k && k.h, M = h && res.maxHr ? this.hrMax(Store.d, res) : null; if (!M) return '';
+    const z = this.hrZones(h, M.max), n = z.reduce((a, b) => a + b, 0); if (n < 30) return '';
+    const lim = [0].concat(this.hrLim(M.max)), nums = [['평균 심박', res.avgHr + ' bpm'], ['최고 심박', res.maxHr + ' bpm']];
+    const dec = res.dec, decT = dec != null ? (dec >= 0 ? dec.toFixed(1) + '% 떨어졌어요' : '오히려 ' + (-dec).toFixed(1) + '% 올랐어요') : '';
+    if (dec != null) nums.push(['지구력 지표', (dec < 0 ? '−' : '') + Math.abs(dec).toFixed(1) + '%']);
+    let tip = M.set ? (res.hrPk > M.max ? '설정한 최대 심박(' + M.max + ')보다 높은 심박이 나왔어요. 홈 화면 「라이더」에서 최대 심박을 올려 보세요. ' : '')
+      : '최대 심박을 몰라서 지금까지 기록의 최고 심박(' + M.max + ' bpm)으로 존을 나눴어요. 홈 화면 「라이더」에 실제 최대 심박을 넣으면 더 정확해요. ';
+    if (dec != null) tip += '<b class="' + (dec < 5 ? 'ok' : dec <= 10 ? '' : 'warn') + '">' + this.decText(dec) + '.</b> 같은 심박으로 내는 파워가 뒤 절반에서 ' + decT + '(지구력 지표). 워밍업 5분을 뺀 나머지를 반으로 나눠 견준 값이고, 5% 아래면 그 세기를 오래 버틸 체력이 있다는 뜻이에요. 덥거나 물을 못 마셔도 커져요.';
+    else if (res.decNo === 'var') tip += '파워가 크게 출렁인 라이드라 지구력 지표는 계산하지 않았어요(일정한 세기로 20분 넘게 탄 기록에서 나와요).';
+    else if (res.decNo === 'hr') tip += '심박이 끊긴 곳이 많아 지구력 지표는 계산하지 않았어요.';
+    else tip += '일정한 세기로 20분 넘게 타면 지구력 지표(뒤로 갈수록 심박이 얼마나 밀리는지)도 나와요.';
+    return '<div class="card" id="hrCard"><h2>심박 <small>최대 심박 ' + M.max + ' bpm 기준</small></h2><div class="totals">' + nums.map(x => '<div><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div><div class="hr-z">' +
+      this.HRZ.map((x, i) => '<div class="zrow hz"><b style="color:' + x.c + '">' + x.name + ' <small>' + (!i ? (lim[1] - 1) + ' 이하' : i < 4 ? lim[i] + '–' + (lim[i + 1] - 1) : lim[i] + ' 이상') + '</small></b><div class="zb"><i style="width:' + (z[i] / n * 100).toFixed(1) + '%;background:' + x.c + '"></i></div><span>' + fmtTime(z[i]) + ' · ' + Math.round(z[i] / n * 100) + '%</span></div>').join('') +
+      '</div><p class="hint">' + tip + '</p></div>';
+  },
+  // 결과 화면에 심박 카드를 끼워 넣는다(「라이드 분석」 바로 아래, 없으면 파워 커브 위). 분석 그래프 설명에 심박 선도 적는다
+  heartUI(res) {
+    const html = this.heartCard(res); if (!html) return;
+    const an = $('anChart'), card = an && an.closest('.card'), pc = $('pcCard');
+    if (card) { card.insertAdjacentHTML('afterend', html); const lg = card.querySelector('.an-legend'); if (lg) lg.insertAdjacentHTML('beforeend', '<span id="hrLegend"><i style="background:' + this.HR_COL + ';height:2px;vertical-align:3px"></i>심박</span>'); }
+    else if (pc) pc.insertAdjacentHTML('beforebegin', html);
+  },
+  // 분석 그래프 위에 심박 선을 긋는다(파워 막대 위에서도 보이게 어두운 테두리를 두른다). 세로 눈금은 파워와 따로다: 맨 위가 최대 심박, 맨 아래가 그 45%. 최고점에 숫자를 적는다
+  hrLine(g, res, X, padT, ph, dpr) {
+    const h = res.track && res.track.h, M = h && res.maxHr ? this.hrMax(Store.d, res) : null; if (!M) return;
+    const hi = Math.max(M.max, res.maxHr), lo = hi * 0.45, Y = v => padT + ph * (1 - clamp((v - lo) / (hi - lo), 0, 1) * 0.98), n = h.length, st = Math.max(1, Math.floor(n / 600));
+    g.save(); g.lineJoin = 'round'; g.beginPath(); let pen = false, bi = -1;
+    for (let i = 0; i < n; i += st) { let s = 0, c = 0; for (let j = i; j < i + st && j < n; j++) if (h[j] > 0) { s += h[j]; c++; if (bi < 0 || h[j] > h[bi]) bi = j; } if (!c) { pen = false; continue; } pen ? g.lineTo(X(i), Y(s / c)) : g.moveTo(X(i), Y(s / c)); pen = true; }
+    g.strokeStyle = 'rgba(10,14,19,.75)'; g.lineWidth = 3.6 * dpr; g.stroke(); g.strokeStyle = this.HR_COL; g.lineWidth = 1.8 * dpr; g.stroke();
+    if (bi >= 0) {      // 최고 심박: 점과 숫자(어두운 바탕 위에)
+      const x = X(bi), y = Y(h[bi]), t = h[bi] + ' bpm'; g.font = '700 ' + (10.5 * dpr) + 'px system-ui, sans-serif'; const tw = g.measureText(t).width + 10 * dpr, th = 16 * dpr, bx = clamp(x + 7 * dpr, X(0), X(n - 1) - tw), by = clamp(y - th / 2, padT, padT + ph - th);
+      g.fillStyle = 'rgba(10,14,19,.82)'; g.fillRect(bx, by, tw, th); g.fillStyle = this.HR_COL; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, bx + 5 * dpr, by + th / 2 + 0.5 * dpr);
+      g.strokeStyle = 'rgba(10,14,19,.9)'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(x, y, 3.5 * dpr, 0, 6.3); g.fill(); g.stroke();
+    }
+    g.restore();
   }
 };
 
