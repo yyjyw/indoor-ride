@@ -15,11 +15,12 @@
 <script src="../src/04d-rider.js"></script>
 <script>
 /* 라이더 모델만 따로 보는 화면. 주소 뒤에 ?view=behind&phase=90&stand=1&lean=0.1&effort=1&steer=0&lod=0&n=1&anim=1&debug=back&info=0
-   view: behind(게임 카메라) · side · left · front34 · rear34 · top · close · front
-   콘솔/검사에서는 setScene({view, phase(도), stand, lean, effort, steer, lod, n, debug}) 를 부른다. */
+   view: behind(게임 카메라) · side · left · front34 · rear34 · top · close · front · low · gclose(게임 「가까이」) · gside(게임 「옆에서」)
+   콘솔/검사에서는 setScene({view, phase(도), stand, lean, effort, steer, lod, n, debug, fov, at:[x,y,z], eye:[x,y,z], helmet, jersey}) 를 부른다.
+   fov·at·eye 를 주면 그 시점의 화각·바라보는 곳·카메라 자리를 바꾼다(가까이 당겨 보기). */
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const S = { view: Q.get('view') || 'behind', phase: num('phase', 35), stand: num('stand', 0), lean: num('lean', 0), effort: num('effort', 0.7), steer: num('steer', 0),
-  lod: num('lod', 0), n: num('n', 1), anim: num('anim', 0), debug: Q.get('debug') || '', info: num('info', 1) };
+  lod: num('lod', 0), n: num('n', 1), anim: num('anim', 0), debug: Q.get('debug') || '', info: num('info', 1), fov: 0, at: null, eye: null, helmet: '', jersey: '' };
 const errors = []; window.addEventListener('error', e => errors.push(String(e.message)));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -39,7 +40,8 @@ for (let k = -40; k < 40; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometr
 const VIEWS = {   // [카메라 자리, 바라보는 곳]
   behind: [[0, 2.5, 6.2], [0, 0.95, -6]], side: [[3.6, 1.0, -0.05], [0, 0.85, -0.05]], left: [[-3.6, 1.0, -0.05], [0, 0.85, -0.05]],
   front34: [[-2.0, 1.45, -3.0], [0, 0.85, 0]], rear34: [[2.0, 1.6, 3.1], [0, 0.85, 0]], top: [[0, 5.2, 0.01], [0, 0, 0]],
-  close: [[0.5, 1.75, 2.9], [0, 0.95, -0.4]], front: [[0, 1.2, -3.6], [0, 0.9, 0]], low: [[1.6, 0.5, 2.4], [0, 0.8, 0]]
+  close: [[0.5, 1.75, 2.9], [0, 0.95, -0.4]], front: [[0, 1.2, -3.6], [0, 0.9, 0]], low: [[1.6, 0.5, 2.4], [0, 0.8, 0]],
+  gclose: [[0, 1.75, 3.7], [0, 1.0, -14]], gside: [[-3.4, 1.45, 5.2], [0, 0.95, -3.2]]
 };
 const JERSEYS = ['#ff8a1f', '#2f7bf0', '#e5484d', '#3fb56b', '#f2f2f2', '#8b5cf6', '#f5c518', '#14b8a6', '#ec4899'];
 let riders = [], t0 = performance.now();
@@ -47,7 +49,7 @@ const backMat = new THREE.MeshBasicMaterial({ color: '#ff00ff', side: THREE.Back
 function build() {
   for (const r of riders) r.dispose(); riders = [];
   for (let k = 0; k < S.n; k++) {
-    const r = T3Rider.make({ jersey: JERSEYS[k % JERSEYS.length], shorts: '#16181d', helmet: k % 3 === 1 ? '#22252b' : '#f4f4f4', skin: k % 4 === 2 ? '#a9744f' : '#e2b08e', bike: k % 2 ? '#c9ced6' : '#20242c', lod: S.lod });
+    const r = T3Rider.make({ jersey: S.jersey || JERSEYS[k % JERSEYS.length], shorts: '#16181d', helmet: S.helmet || (k % 3 === 1 ? '#22252b' : '#f4f4f4'), skin: k % 4 === 2 ? '#a9744f' : '#e2b08e', bike: k % 2 ? '#c9ced6' : '#20242c', lod: S.lod });
     r.group.position.set(S.n === 1 ? 0 : (k % 3 - 1) * 1.1, 0, S.n === 1 ? 0 : -Math.floor(k / 3) * 2.6);
     r.k = k; scene.add(r.group); riders.push(r);
     // 뒤집힌 면 찾기: 뒷면만 자홍색으로 한 번 더 그린다. 닫힌 도형이 제대로면 자홍색이 안 보인다
@@ -64,14 +66,17 @@ function pose(now) {
 function frame(now) {
   const v = VIEWS[S.view] || VIEWS.behind, w = innerWidth, h = innerHeight;
   if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false);
-  cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.set(v[0][0], v[0][1], v[0][2]); cam.lookAt(v[1][0], v[1][1], v[1][2]);
+  const e = S.eye || v[0], a = S.at || v[1];
+  cam.aspect = w / h; cam.fov = S.fov || 50; cam.updateProjectionMatrix(); cam.position.set(e[0], e[1], e[2]); cam.lookAt(a[0], a[1], a[2]);
   pose(now || performance.now()); renderer.render(scene, cam);
   document.getElementById('info').style.display = S.info ? '' : 'none';
   document.getElementById('info').textContent = `view ${S.view}  phase ${S.phase}°  stand ${S.stand}  lean ${S.lean}  effort ${S.effort}  lod ${S.lod}  삼각형 ${riders[0] ? riders[0].tris : 0}  그리기 ${renderer.info.render.calls}`;
 }
-window.setScene = (o) => { const re = o && (o.lod !== undefined && o.lod !== S.lod || o.n !== undefined && o.n !== S.n || o.debug !== undefined && o.debug !== S.debug); Object.assign(S, o || {}); if (re || !riders.length) build(); frame(); return true; };
+window.setScene = (o) => { const re = o && ['lod', 'n', 'debug', 'helmet', 'jersey'].some(k => o[k] !== undefined && o[k] !== S[k]); Object.assign(S, o || {}); if (re || !riders.length) build(); frame(); return true; };
 window.setView = (name) => window.setScene({ view: name });
-window.stats = () => ({ tris: [0, 1].map(l => { const r = T3Rider.make({ lod: l }); const n = r.tris; r.dispose(); return n; }), calls: renderer.info.render.calls, sceneTris: renderer.info.render.triangles, errors });
+window.stats = () => ({ tris: [0, 1].map(l => { const r = T3Rider.make({ lod: l }); const n = r.tris; r.dispose(); return n; }),
+  meshes: [0, 1].map(l => { const r = T3Rider.make({ lod: l }); let n = 0; r.group.traverse(o => { if (o.isMesh) n++; }); r.dispose(); return n; }),
+  parts: (l) => { const r = T3Rider.make({ lod: l || 0 }), out = []; r.group.traverse(o => { if (o.isMesh) out.push(o.geometry.index.count / 3); }); r.dispose(); return out; }, calls: renderer.info.render.calls, sceneTris: renderer.info.render.triangles, errors });
 // update 1000번에 걸리는 시간(ms)
 window.bench = (lod) => { const r = T3Rider.make({ lod: lod || 0 }), o = { phase: 0, stand: 0, lean: 0, effort: 1, wheel: 0, steer: 0, dt: 0.016 }; const a = performance.now(); for (let k = 0; k < 1000; k++) { o.phase = k * 0.1; o.stand = (k % 7) / 6; o.lean = Math.sin(k) * 0.1; o.wheel = k * 0.3; r.update(o); } const ms = performance.now() - a; r.dispose(); return +ms.toFixed(2); };
 // 자세를 두루 돌려 보며 팔다리가 얼마나 펴지는지(1 넘으면 닿지 않아 떨어진다), 값이 NaN 이 되는 곳이 없는지
@@ -83,6 +88,17 @@ window.sweep = () => {
     r.group.traverse(o => { if (o.isMesh) for (const e of o.matrix.elements) if (!isFinite(e)) nan++; });
   }
   r.dispose(); return { n, nan, max: mx.map(v => +v.toFixed(3)), min: mn.map(v => +v.toFixed(3)), seatedLegMax: seat.map(v => +v.toFixed(3)) };
+};
+// 페달을 1° 씩 돌리며 부품이 한 걸음에 얼마나 움직이는지(m). 튀는 곳이 있으면 값이 크다(발은 1° 에 약 3 mm)
+window.smooth = () => {
+  const r = T3Rider.make({ lod: 0 }), prev = [], out = { max: 0, at: '' };
+  for (const st of [0, 0.5, 1]) for (const ef of [0.3, 0.9, 1.6]) for (let p = 0; p <= 720; p++) {
+    r.update({ phase: p * Math.PI / 180, stand: st, effort: ef, lean: 0.05, steer: 0.02, wheel: 0 }); r.group.updateMatrixWorld(true); let i = 0;
+    r.group.traverse(o => { if (!o.isMesh) return; const e = o.matrixWorld.elements, q = prev[i] || (prev[i] = [0, 0, 0, 0, 0, 0]);
+      if (p > 0) { const d = Math.hypot(e[12] - q[0], e[13] - q[1], e[14] - q[2]) + 0.3 * Math.hypot(e[4] - q[3], e[5] - q[4], e[6] - q[5]); if (d > out.max) { out.max = +d.toFixed(4); out.at = `mesh ${i} stand ${st} effort ${ef} phase ${p}`; } }
+      q[0] = e[12]; q[1] = e[13]; q[2] = e[14]; q[3] = e[4]; q[4] = e[5]; q[5] = e[6]; i++; });
+  }
+  r.dispose(); return out;
 };
 build();
 if (S.anim) (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now()); else frame();
