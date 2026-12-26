@@ -1,0 +1,102 @@
+/* ===== 주행 중 퀘스트 =====
+   레이스·자유 라이드에서 2~3분마다 하나씩 나오는 짧은 도전. 파워·회전수·속도만으로 판정하므로 구형 로라에서도 된다.
+   r.q = { next: 다음 퀘스트가 나올 주행 시각, cur: 지금 퀘스트, n: 판정한 수, ok: 성공 수, combo: 연속 성공, best: 최고 연속, xp, log, last, last2 }
+   퀘스트 하나(cur): state 'lead'(예고 5초) → 'run' → 'end'(결과를 3.5초 보여 줌). z 가 있으면 고급 3D 화면이 그 자리에 빛나는 문을 세운다 */
+const Quest = {
+  LEAD: 5, force: '',      // force: 검사에서 종류를 정해 줄 때
+  on(r) { return Store.d.settings.quest !== false && r.mode !== 'workout'; },
+  init(r) { r.q = { next: 75, cur: null, n: 0, ok: 0, combo: 0, best: 0, xp: 0, log: [], last: '', last2: '' }; },
+  r5(x) { return Math.max(5, Math.round(x / 5) * 5); },
+  // 지금 속도에서 파워 P 로 len m 를 달리면 걸리는 시간과 끝 속도 (앞길의 경사를 따라 계산한다)
+  sim(r, P, len) { let v = Math.max(r.v, 1), d = 0, t = 0; const h = 0.5; while (d < len && t < 900) { v = stepSpeed(v, P, gradeAt(r.rt, r.dist + d), r.mass, CDA, h); d += v * h; t += h; } return { t, v }; },
+  // 지금 형편: 경사, 무산소 배터리, 결승까지 남은 거리, 오르막이 얼마나 남았나, 따라잡을 만한 앞 라이더
+  ctx(r) {
+    const L = r.rt.len, z = ((r.dist % L) + L) % L, cl = climbsOf(r.rt).find(c => z >= c.s && z < c.e);
+    let bi = -1, gap = 0; if (r.mode === 'race') r.bots.forEach((b, i) => { const g = b.pos - r.dist; if (b.fin == null && g >= 10 && g <= 60 && (bi < 0 || g < gap)) { bi = i; gap = g; } });
+    let di = -1, dg = 99; r.bots.forEach((b, i) => { const g = Math.abs(b.pos - r.dist); if (b.fin == null && g <= 15 && g < dg) { di = i; dg = g; } });      // 바로 곁의 라이더 (자유 라이드의 동행도 된다)
+    return { g: gradeAt(r.rt, r.dist), batt: clamp(r.wbal / r.wcap, 0, 1), room: r.total ? r.total - r.dist : 1e9, climbLeft: cl ? cl.e - z : 0, bi, gap, di };
+  },
+  KINDS: {
+    sprint: { icon: '💥', name: '전력 질주', xp: 25, w: 2, can: (r, c) => c.batt >= 0.6 && c.g > -0.025 && c.g < 0.06,
+      make(r) { const goal = Quest.r5(r.ftp * 1.5); return { dur: 15, goal, text: '15초 동안 평균 ' + goal + ' W 이상', say: '15초 전력 질주. 평균 ' + goal + '와트 이상' }; } },
+    hold: { icon: '🎯', name: '템포 지키기', xp: 22, w: 1.5, can: (r, c) => c.batt >= 0.3,
+      make(r) { const lo = Quest.r5(r.ftp * 0.85), hi = Quest.r5(r.ftp); return { dur: 60, lo, hi, need: 0.8, text: '60초 동안 ' + lo + '–' + hi + ' W 지키기', say: '60초 동안 ' + lo + '에서 ' + hi + '와트 지키기' }; } },
+    smooth: { icon: '🌊', name: '고르게 밟기', xp: 15, w: 1, can: () => true,
+      make(r) { const mid = Quest.r5(r.ftp * 0.7), lo = Math.round(mid * 0.92), hi = Math.round(mid * 1.08); return { dur: 45, lo, hi, need: 0.85, text: '45초 동안 ' + lo + '–' + hi + ' W 로 고르게', say: '45초 동안 ' + mid + '와트 안팎으로 고르게 밟기' }; } },
+    spin: { icon: '🌀', name: '빠른 회전', xp: 18, w: 1.5, can: (r, c) => r.cad > 0 && c.g < 0.04,
+      make(r) { const on = r.sc.filter(x => x > 0), avg = on.length ? on.reduce((a, b) => a + b, 0) / on.length : 85, goal = avg >= 95 ? 110 : 100; return { dur: 40, goal, text: '40초 동안 평균 ' + goal + ' rpm 이상', say: '40초 동안 회전수 ' + goal + ' 이상. 기어를 가볍게' }; } },
+    dash: { icon: '🚩', name: '대시', xp: 25, w: 2, can: (r, c) => c.batt >= 0.4 && c.room > 900,
+      make(r, c) { const len = c.g > 0.04 ? 300 : 500, limit = Math.ceil(Quest.sim(r, r.ftp * 1.08, len).t); return { len, limit, text: len + ' m 앞 깃발까지 ' + limit + '초 안에', say: len + '미터 대시. ' + limit + '초 안에 통과' }; } },
+    gate: { icon: '⚡', name: '스피드 게이트', xp: 18, w: 2, can: (r, c) => c.batt >= 0.35 && c.room > 700 && c.g > -0.03 && c.g < 0.04,
+      make(r) { const len = 300, goal = Math.max(12, Math.floor(Quest.sim(r, r.ftp * 1.3, len).v * 3.6)); return { len, goal, text: '300 m 앞 문을 시속 ' + goal + ' km 이상으로 통과', say: '300미터 앞 스피드 게이트. 시속 ' + goal + '킬로미터 이상으로 통과' }; } },
+    chase: { icon: '🏹', name: '추격', xp: 28, w: 3, can: (r, c) => c.bi >= 0 && c.batt >= 0.45,
+      make(r, c) { if (c.bi < 0) return null; const b = r.bots[c.bi], limit = clamp(Math.round(c.gap / 0.9), 20, 70); return { bi: c.bi, gap0: c.gap, limit, text: limit + '초 안에 ' + b.name + ' 따라잡기', say: limit + '초 안에 ' + b.name + ' 따라잡기' }; } },
+    duel: { icon: '🤼', name: '스프린트 대결', xp: 28, w: 2.5, can: (r, c) => c.di >= 0 && c.batt >= 0.5 && c.room > 800 && c.g > -0.03 && c.g < 0.05,
+      make(r, c) { if (c.di < 0) return null; const b = r.bots[c.di]; return { bi: c.di, len: 400, text: '400 m 대결 — ' + b.name + '보다 먼저 문을 통과', say: b.name + '와 400미터 스프린트 대결. 먼저 문을 통과하세요' }; } },
+    push: { icon: '⛰️', name: '오르막 공략', xp: 25, w: 3, can: (r, c) => c.g >= 0.03 && c.climbLeft >= 380 && c.batt >= 0.4,
+      make(r) { const goal = Quest.r5(r.ftp); return { len: 300, goal, text: '오르막 300 m 를 평균 ' + goal + ' W 이상으로', say: '오르막 300미터를 평균 ' + goal + '와트 이상으로' }; } }
+  },
+  wait(r, s) { r.q.next = r.t + s; return false; },
+  // 지금 낼 만한 퀘스트를 하나 골라 예고한다
+  offer(r) {
+    const Q = r.q, c = this.ctx(r), K = this.KINDS;
+    if (c.room < 600 || (r.zeroT || 0) > 2 || r.v < 2) return this.wait(r, 8);
+    for (const s of r.segs) if ((s.on && s.d.type === 'sprint') || (!s.on && s.next > r.dist && s.next - r.dist < 300)) return this.wait(r, 8);      // 스프린트 구간과 겹치지 않게
+    let k = this.force && K[this.force] ? this.force : '';
+    if (!k) {
+      const list = Object.keys(K).filter(x => x !== Q.last && x !== Q.last2 && K[x].can(r, c)); if (!list.length) return this.wait(r, 15);
+      let tot = 0; for (const x of list) tot += K[x].w; let u = Math.random() * tot; k = list[list.length - 1]; for (const x of list) { u -= K[x].w; if (u <= 0) { k = x; break; } }
+    }
+    const m = K[k].make(r, c); if (!m) return this.wait(r, 15);
+    Q.cur = Object.assign({ k, icon: K[k].icon, name: K[k].name, xp: K[k].xp, state: 'lead', lead: this.LEAD, el: 0, sp: 0, sc: 0, inb: 0, prog: 0, val: '', left: '', good: false, z: null, ok: false, got: 0 }, m);
+    Game.toast(K[k].icon + ' 퀘스트! ' + K[k].name + ' — ' + m.text, 'go'); Sound.go(); Voice.say('퀘스트. ' + m.say, 2);
+    return true;
+  },
+  // 주행 한 걸음(h 초)마다 부른다
+  step(r, h) {
+    const Q = r.q; if (!Q) return; const q = Q.cur;
+    if (!q) { if (r.t >= Q.next && this.on(r)) this.offer(r); return; }
+    if (q.state === 'end') { if (r.t >= q.endT) Q.cur = null; return; }
+    if (q.state === 'lead') {
+      q.lead -= h; if (q.lead > 0) return;
+      q.state = 'run'; q.d0 = r.dist; if (q.len) q.z = r.dist + q.len;
+      if (q.k === 'chase') { const b = r.bots[q.bi]; if (!b || b.fin != null || b.pos <= r.dist) { Q.cur = null; return void this.wait(r, 20); } q.gap0 = b.pos - r.dist; }
+      if (q.k === 'duel') { const b = r.bots[q.bi]; if (!b || b.fin != null || Math.abs(b.pos - r.dist) > 30) { Q.cur = null; return void this.wait(r, 20); } b.duel = b.pos > r.dist + 4 ? 1.02 : 1.12; }      // 상대가 FTP 의 1.12배(앞서 있으면 1.02배)로 달린다
+      Sound.start(); return;
+    }
+    q.el += h; q.sp += r.power * h; q.sc += r.cad * h;
+    const avg = q.sp / Math.max(0.001, q.el), done = r.dist - q.d0, sec = x => Math.max(0, Math.ceil(x)) + '초';
+    switch (q.k) {
+      case 'sprint': q.prog = q.el / q.dur; q.left = sec(q.dur - q.el); q.val = Math.round(avg) + ' W'; q.good = avg >= q.goal;
+        if (q.el >= q.dur) this.end(r, q.good, '평균 ' + Math.round(avg) + ' W'); break;
+      case 'hold': case 'smooth': { const inNow = r.power >= q.lo && r.power <= q.hi; if (inNow) q.inb += h;
+        q.prog = q.el / q.dur; q.left = sec(q.dur - q.el); q.val = Math.round(r.power) + ' W'; q.good = inNow;
+        if (q.el - q.inb > q.dur * (1 - q.need)) this.end(r, false, '범위를 벗어난 시간이 길었어요'); else if (q.el >= q.dur) this.end(r, true); break; }
+      case 'spin': { const ac = q.sc / Math.max(0.001, q.el); q.prog = q.el / q.dur; q.left = sec(q.dur - q.el); q.val = Math.round(ac) + ' rpm'; q.good = ac >= q.goal;
+        if (q.el >= q.dur) this.end(r, q.good && avg >= r.ftp * 0.3, q.good ? '파워가 너무 낮았어요' : '평균 ' + Math.round(ac) + ' rpm'); break; }
+      case 'dash': q.prog = done / q.len; q.left = Math.max(0, Math.round(q.len - done)) + ' m'; q.val = sec(q.limit - q.el); q.good = q.el + (q.len - done) / Math.max(1, r.v) <= q.limit;
+        if (done >= q.len) this.end(r, true); else if (q.el > q.limit) this.end(r, false, Math.round(q.len - done) + ' m 모자랐어요'); break;
+      case 'gate': { const kmh = r.v * 3.6; q.prog = done / q.len; q.left = Math.max(0, Math.round(q.len - done)) + ' m'; q.val = kmh.toFixed(0) + ' km/h'; q.good = kmh >= q.goal;
+        if (done >= q.len) this.end(r, q.good, '시속 ' + kmh.toFixed(0) + ' km 로 통과'); else if (q.el > 150) this.end(r, false, '문에 닿지 못했어요'); break; }
+      case 'chase': { const b = r.bots[q.bi], gap = b ? b.pos - r.dist : 0, left = q.limit - q.el; q.prog = 1 - gap / Math.max(1, q.gap0); q.left = sec(left); q.val = Math.max(0, Math.round(gap)) + ' m'; q.good = gap <= Math.max(0, r.v - (b ? b.v : 0)) * left;
+        if (gap <= 0) this.end(r, true); else if (left <= 0 || !b || b.fin != null) this.end(r, false, Math.round(gap) + ' m 남았어요'); break; }
+      case 'duel': { const b = r.bots[q.bi], lead = b ? r.dist - b.pos : 0; q.prog = done / q.len; q.left = Math.max(0, Math.round(q.len - done)) + ' m'; q.val = (lead >= 0 ? '+' : '−') + Math.abs(lead).toFixed(0) + ' m'; q.good = lead >= 0;
+        if (done >= q.len) this.end(r, !b || b.pos < q.z, '간발의 차이였어요'); else if (b && b.pos >= q.z) this.end(r, false, Math.round(q.len - done) + ' m 뒤졌어요'); else if (q.el > 200) this.end(r, false, '시간이 너무 걸렸어요'); break; }
+      case 'push': q.prog = done / q.len; q.left = Math.max(0, Math.round(q.len - done)) + ' m'; q.val = Math.round(avg) + ' W'; q.good = avg >= q.goal;
+        if (done >= q.len) this.end(r, q.good, '평균 ' + Math.round(avg) + ' W'); else if (q.el > 240) this.end(r, false, '시간이 너무 걸렸어요'); break;
+    }
+  },
+  end(r, ok, why) {
+    const Q = r.q, q = Q.cur; Q.n++; q.state = 'end'; q.ok = ok; q.endT = r.t + 3.5; q.z = null; if (ok) q.prog = 1;
+    if (q.k === 'duel' && r.bots[q.bi]) delete r.bots[q.bi].duel;
+    if (ok) {
+      Q.ok++; Q.combo++; if (Q.combo > Q.best) Q.best = Q.combo;
+      q.got = Math.round(q.xp * (1 + 0.25 * Math.min(Q.combo - 1, 4))); Q.xp += q.got; r.xpBonus += q.got;      // 연속으로 성공하면 보상이 커진다(5연속부터 2배)
+      Game.toast('✅ 퀘스트 성공! +' + q.got + ' XP' + (Q.combo >= 2 ? ' · ' + Q.combo + '연속 🔥' : ''), 'good'); Sound.good(); Voice.say('퀘스트 성공' + (Q.combo >= 2 ? '. ' + Q.combo + '연속' : ''), 2);
+      if (R.t3 && typeof T3 !== 'undefined') { try { T3.party(2.4); } catch (e) { } }
+    } else { Q.combo = 0; Game.toast('퀘스트 실패' + (why ? ' — ' + why : '')); Sound.soft(); Voice.say('아쉬워요. 다음 퀘스트에서 만회해요'); }
+    Q.log.push({ k: q.k, icon: q.icon, name: q.name, ok, xp: q.got }); Q.last2 = Q.last; Q.last = q.k; Q.next = r.t + 3.5 + 100 + Math.random() * 80;
+  },
+  // 결과 화면·기록용
+  result(r) { const Q = r.q; return Q && Q.n ? { n: Q.n, ok: Q.ok, xp: Q.xp, best: Q.best } : null; }
+};

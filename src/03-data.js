@@ -187,6 +187,24 @@ const PLAN_REST = [PW('z2'), PW('rec'), PF('river', 30)];
 function weekStart(d) { d = d || new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); }
 function planLabel(x) { if (x.wo) { const w = WORKOUTS.find(w => w.id === x.wo); return '워크아웃 · ' + (w ? w.name : x.wo); } return '자유 라이드 · ' + ROUTES[x.route].def.name + ' ' + x.min + '분 이상'; }
 // 이번 주 계획과 한 것. 기록 하나는 훈련 하나만 채운다.
+/* --- 이번 주 챌린지: 주마다(월요일 시작) 아래에서 세 개가 뽑힌다. 이번 주 기록을 더해서 채우면 하나에 +150 XP --- */
+const CHALLENGES = [
+  { id: 'rides3', icon: '🚴', text: '이번 주에 3번 타기', goal: 3, unit: '번', val: a => a.length },
+  { id: 'km60', icon: '🛣️', text: '이번 주에 60 km 달리기', goal: 60, unit: 'km', val: a => a.reduce((s, h) => s + h.dist / 1000, 0) },
+  { id: 'climb400', icon: '⛰️', text: '이번 주에 400 m 오르기', goal: 400, unit: 'm', val: a => a.reduce((s, h) => s + (h.climb || 0), 0) },
+  { id: 'time120', icon: '⏱️', text: '이번 주에 2시간 타기', goal: 120, unit: '분', val: a => a.reduce((s, h) => s + (h.time || 0) / 60, 0) },
+  { id: 'quest10', icon: '🎯', text: '주행 중 퀘스트 10개 성공', goal: 10, unit: '개', val: a => a.reduce((s, h) => s + (h.quest ? h.quest.ok : 0), 0) },
+  { id: 'wo2', icon: '📋', text: '워크아웃 2개 끝까지 하기', goal: 2, unit: '개', val: a => a.filter(h => h.mode === 'workout' && h.completed).length },
+  { id: 'kj1200', icon: '🔥', text: '이번 주에 1,200 kJ 쓰기', goal: 1200, unit: 'kJ', val: a => a.reduce((s, h) => s + (h.kj || 0), 0) },
+  { id: 'pr2', icon: '⚡', text: '구간 기록(PR) 2개 세우기', goal: 2, unit: '개', val: a => a.reduce((s, h) => s + (h.newPr || 0), 0) }
+];
+// extra: 아직 기록에 넣지 않은 이번 라이드(결과 계산 중일 때). { week, list: [{ c, v, done, paid }] }
+function chalStatus(D, extra) {
+  const wk = weekStart(), rides = D.history.filter(h => h.date >= wk); if (extra) rides.unshift(extra);
+  const r = rng(Math.floor(wk / 864e5) + 17), pool = CHALLENGES.slice(), pick = []; while (pick.length < 3) pick.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  const paid = D.chal && D.chal.week === wk ? D.chal.done : {};
+  return { week: wk, list: pick.map(c => { const v = c.val(rides); return { c, v: Math.min(v, c.goal), done: v >= c.goal, paid: !!paid[c.id] }; }) };
+}
 function planStatus(D) {
   const S = D.settings, plan = PLANS.find(p => p.id === S.plan); if (!plan) return null;
   const mon = weekStart(), wk = S.planStart ? Math.max(0, Math.round((mon - S.planStart) / 6048e5)) : 0, rest = wk % 4 === 3, n = clamp(S.planDays || 3, 3, 5);
@@ -220,7 +238,8 @@ const MISSIONS = [
   { id: 'cad85', text: '10분 이상, 평균 케이던스 85 rpm 넘기기', test: r => r.time >= 600 && r.avgCad >= 85 },
   { id: 'z2', text: '15분 이상, 평균 파워를 FTP의 65% 위로', test: r => r.time >= 900 && r.avgP >= r.ftp * 0.65 },
   { id: 'wo', text: '워크아웃 하나 끝까지 하기', test: r => r.mode === 'workout' && r.completed },
-  { id: 'form', text: '오르막 폼 70% 이상 (오르막 2분 이상)', test: r => r.coachN >= 120 && r.coach >= 70 }
+  { id: 'form', text: '오르막 폼 70% 이상 (오르막 2분 이상)', test: r => r.coachN >= 120 && r.coach >= 70 },
+  { id: 'quest3', text: '주행 중 퀘스트 3개 성공하기', test: r => !!r.quest && r.quest.ok >= 3 }
 ];
 function todayMission() { return MISSIONS[hashStr(dayStr()) % MISSIONS.length]; }
 
@@ -242,5 +261,9 @@ const ACHS = [
   { id: 'streak7', icon: '🗓️', name: '7일 연속', desc: '7일 연속 라이드', test: s => s.streak >= 7 },
   { id: 'all', icon: '🧭', name: '코스 수집가', desc: '모든 코스 완주', test: s => ROUTE_DEFS.every(d => d.custom || s.routesDone[d.id]) },
   { id: 'wo', icon: '🎯', name: '모범생', desc: '워크아웃 정확도 85% 이상', test: (s, r) => r.mode === 'workout' && r.woScore >= 85 },
+  { id: 'q1', icon: '🎯', name: '첫 퀘스트', desc: '주행 중 퀘스트 1개 성공', test: (s, r) => !!r.quest && r.quest.ok >= 1 },
+  { id: 'q5', icon: '🎪', name: '퀘스트 사냥꾼', desc: '한 번의 라이드에서 퀘스트 5개 성공', test: (s, r) => !!r.quest && r.quest.ok >= 5 },
+  { id: 'qc4', icon: '🔥', name: '불붙었다', desc: '퀘스트 4연속 성공', test: (s, r) => !!r.quest && r.quest.best >= 4 },
+  { id: 'q50', icon: '🏵️', name: '퀘스트 50', desc: '퀘스트 누적 50개 성공', test: s => !!s.quest && s.quest.ok >= 50 },
   { id: 'form', icon: '🦵', name: '오르막 장인', desc: '오르막 3분 이상, 오르막 폼 80% 이상', test: (s, r) => r.coachN >= 180 && r.coach >= 80 }
 ];

@@ -27,9 +27,9 @@ const Store = {
   defaults() {
     return {
       v: 1,
-      settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, plan: '', planDays: 3, planStart: 0 },
+      settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
-      history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: []
+      history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }
     };
   },
   load() {

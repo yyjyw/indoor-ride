@@ -45,6 +45,7 @@
       <h2>오늘의 라이드</h2>
       <div id="todayRec" class="mission rec"></div>
       <div id="mission" class="mission"></div>
+      <div id="chalBox" class="chal"></div>
       <div class="tabs" id="modeTabs">
         <button data-mode="race">레이스</button><button data-mode="free">자유 라이드</button><button data-mode="workout">워크아웃</button>
       </div>
@@ -67,6 +68,7 @@
       <div id="todRow" class="opt-row"><span>시간·날씨</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button><button data-tod="fog">안개</button><button data-tod="rain">비</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
+      <label class="check" id="questRow"><input type="checkbox" id="optQuest"><span>주행 중 퀘스트 <small>레이스·자유 라이드에서 2~3분마다 짧은 도전이 나와요(전력 질주, 스피드 게이트, 추격, 오르막 공략 등). 성공하면 경험치를 받고, 연속으로 성공하면 더 많이 받아요.</small></span></label>
       <label class="check" id="ambRow"><input type="checkbox" id="optAmb"><span>주변 소리 <small>속도에 따라 바람·바퀴 소리가 나고, 아치를 지날 때 박수 소리가 나요. 페달을 멈추면 프리휠 소리가 나요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
     </section>
@@ -135,6 +137,11 @@
         <div class="seg-top"><b id="segName"></b><span id="segLeft"></span></div>
         <div class="seg-mid"><span id="segTime">0:00.0</span><span id="segDelta"></span></div>
         <div class="bar"><i id="segBar"></i></div>
+      </div>
+      <div id="questPanel" class="quest hidden">
+        <div class="seg-top"><b id="qName"></b><span id="qLeft"></span></div>
+        <div class="q-mid"><span id="qText"></span><b id="qVal"></b></div>
+        <div class="bar"><i id="qBar"></i></div>
       </div>
       <div id="woPanel" class="wo hidden">
         <div class="seg-top"><b id="woStep"></b><span id="woLeft"></span></div>

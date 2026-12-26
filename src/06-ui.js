@@ -45,6 +45,7 @@ const UI = {
       const keep = { settings: D.settings, custom: D.custom, myWo: D.myWo }; keep.settings.jersey = 0; keep.settings.planStart = 0;
       Store.d = Object.assign(Store.defaults(), keep); Store.save(); location.reload();
     });
+    $('optQuest').checked = S.quest !== false; $('optQuest').addEventListener('change', e => { S.quest = e.target.checked; Store.save(); });
     $('optAmb').checked = S.amb !== false; $('optAmb').addEventListener('change', e => { S.amb = e.target.checked; Store.save(); });
     $('optVoice').checked = S.voice !== false; $('optVoice').addEventListener('change', e => { S.voice = e.target.checked; Store.save(); if (S.voice) Voice.say('음성 안내를 켰어요', 2); else Voice.stop(); });
     $('gpxFile').addEventListener('change', async e => {      // GPX 파일 → 내 코스
@@ -201,6 +202,8 @@ const UI = {
     const D = Store.d, S = D.settings, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
     $('lvNum').textContent = 'Lv.' + lv; $('xpFill').style.width = ((D.xp - a) / (b - a) * 100) + '%'; $('xpTxt').textContent = Math.round(D.xp - a) + ' / ' + (b - a) + ' XP';
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
+    { const st = chalStatus(D), f = v => v >= 100 ? Math.round(v) : +v.toFixed(1);      // 이번 주 챌린지
+      $('chalBox').innerHTML = '<small>이번 주 챌린지 · 하나에 +150 XP</small>' + st.list.map(x => '<div class="chal-row' + (x.done ? ' done' : '') + '"><span>' + x.c.icon + '</span><span>' + x.c.text + '</span><em>' + (x.done ? '완료 ✓' : f(x.v) + ' / ' + x.c.goal + ' ' + x.c.unit) + '</em><div class="bar"><i style="width:' + Math.round(x.v / x.c.goal * 100) + '%"></i></div></div>').join(''); }
     const ms = todayMission(), mDone = D.missionDay === dayStr();
     $('mission').innerHTML = '<span>' + (mDone ? '✅' : '🎯') + '</span><div><small>오늘의 미션 · +100 XP</small><b>' + ms.text + '</b></div>' + (mDone ? '<em>완료</em>' : ''); $('mission').classList.toggle('done', mDone);
     { const lv = Game.saved(), c = $('cardLive'); c.classList.toggle('hidden', !lv);      // 중단된 라이드
@@ -337,6 +340,9 @@ const UI = {
     }
     const pst = res.saved ? planStatus(D) : null;
     if (pst) h += '<div class="card mission' + (pst.done >= pst.items.length ? ' done' : '') + '"><span>📅</span><div><small>이번 주 훈련 계획 · ' + pst.plan.name + '</small><b>' + pst.done + ' / ' + pst.items.length + ' 완료' + (pst.done >= pst.items.length ? ' — 이번 주 목표 달성!' : '') + '</b></div></div>';
+    if (res.quest) h += '<div class="card mission' + (res.quest.ok ? ' done' : '') + '"><span>🎯</span><div><small>주행 중 퀘스트 · +' + res.quest.xp + ' XP' + (res.quest.best >= 2 ? ' · 최고 ' + res.quest.best + '연속' : '') + '</small><b>' + res.quest.ok + ' / ' + res.quest.n + ' 성공</b>' +
+      '<div class="q-list">' + (res.questLog || []).map(x => '<i class="' + (x.ok ? 'ok' : 'no') + '">' + x.icon + ' ' + x.name + (x.ok ? ' +' + x.xp : '') + '</i>').join('') + '</div></div></div>';
+    for (const t of res.chal || []) h += '<div class="card mission done"><span>🏆</span><div><small>이번 주 챌린지 완료 · +150 XP</small><b>' + t + '</b></div></div>';
     if (res.mission) h += '<div class="card mission done"><span>✅</span><div><small>오늘의 미션 완료 · +100 XP</small><b>' + res.mission + '</b></div></div>';
     if (res.saved && res.tss != null) {      // 훈련 부하
       const F = Train.fitness(D);

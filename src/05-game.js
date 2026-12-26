@@ -10,7 +10,7 @@ const Game = {
       sp: [], sc: [], sh: [], sd: [], se: [], kj: 0, t0wall: Date.now(), res: null, bots: [], ghost: null, rec: [], segs: [], segRes: [], newPr: 0, xpBonus: 0,
       x: 0.4, phase: 0, draft: 0, stand: 0, psum: 0, pShow: 0, coachOn: s.coach !== false && mode !== 'workout', coachT: 0, coachN: 0, coachOk: 0, coachIn: false, coachAnn: -99, wcap: 1, wbal: 1, wlow: 1, wPk: 1, wBurn: false, wTr: 1, matches: 0, sw: [], wo: null, paused: false, done: false, finT: 0, flags: {}, moving: false
     };
-    r.wcap = Train.wcap(Store.d).w; r.wbal = r.wlow = r.wPk = r.wTr = r.wcap;
+    r.wcap = Train.wcap(Store.d).w; r.wbal = r.wlow = r.wPk = r.wTr = r.wcap; Quest.init(r);
     r.segs = rt.def.timed.map((d, i) => ({ d, key: rt.id + ':' + i, on: false, next: d.start, t0: 0, splits: [], ann: false, pr: null }));
     if (mode === 'race') {
       const diff = DIFFS[s.difficulty] || DIFFS[1], lanes = [-0.45, -0.05, 0.3, 0.65];
@@ -54,7 +54,7 @@ const Game = {
     this.start(); const r = this.ride, keep = { rt: r.rt, jersey: r.jersey, ghost: r.ghost, wo: r.wo, res: null };
     const woS = o.woS, wasSim = !!o.sim; delete o.woS; delete o.rtId; delete o.rtName; delete o.at; delete o.sim; Object.assign(r, o, keep);
     if (keep.wo && woS) Object.assign(r.wo, woS, { def: keep.wo.def });
-    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
+    r.power = 0; r.cad = 0; r.acc = 0; r.done = false; r.paused = false; r.battShown = -1; r.topTx = null; r.qShown = false; r.wasSim = wasSim; this.toastQ = []; this.toast('이어서 타요 — ' + fmtTime(r.t) + ' · ' + (r.dist / 1000).toFixed(1) + ' km');
     return true;
   },
   toast(msg, kind) { if (this.toastQ.length < 4) this.toastQ.push({ msg, kind }); },
@@ -83,7 +83,7 @@ const Game = {
     let moto = null;      // 레이스: 선두보다 28 m 앞을 달리는 진행 오토바이 (고급 3D 에서만 그린다)
     if (r.mode === 'race') { let lead = r.dist; for (const b of r.bots) if (b.pos > lead) lead = b.pos; const want = lead + 28; r.motoZ = r.motoZ == null || Math.abs(want - r.motoZ) > 60 ? want : r.motoZ + (want - r.motoZ) * Math.min(1, dt * 4); moto = r.motoZ; }
     const t0 = performance.now();
-    R.frame({ camZ: r.dist - CAM_BACK, playerX: r.x, grade: gradeAt(r.rt, r.dist), curve: curveAt(r.rt, r.dist), speed: r.v, dt, now: ts / 1000, riders, moto });
+    R.frame({ camZ: r.dist - CAM_BACK, playerX: r.x, grade: gradeAt(r.rt, r.dist), curve: curveAt(r.rt, r.dist), speed: r.v, dt, now: ts / 1000, riders, moto, quest: r.q && r.q.cur && r.q.cur.z != null ? { z: r.q.cur.z, ok: r.q.cur.good } : null });
     R.ms = R.ms * 0.95 + (performance.now() - t0) * 0.05;
     if (R.ms > 20 && R.draw > 170) { R.draw -= 2; }           // 느린 기기에서는 시야를 조금 줄임
     if (ts - this.hudT > 160) { this.hudT = ts; HUD.update(r, ts); }
@@ -136,6 +136,7 @@ const Game = {
       if (r.total - b.pos < 300 && b.pos < r.total) P *= 1.18;
       if (b.fin != null) P = b.f * r.ftp * 0.45;
       if (b.buddy) { const gap = b.pos - r.dist; P *= gap > 40 ? 0.7 : gap < -40 ? 1.45 : 1; }
+      if (b.duel) P = Math.max(P, r.ftp * b.duel);      // 스프린트 대결 퀘스트 중인 상대
       for (let k = 0; k < r.segs.length; k++) {      // 봇의 구간 기록 (구간 순위용)
         const sg = b.seg[k], d = r.segs[k].d;
         if (sg.t0 < 0) { if (b.pos >= sg.next) sg.t0 = r.t; }
@@ -170,6 +171,8 @@ const Game = {
         }
       }
     }
+
+    try { Quest.step(r, h); } catch (e) { if (r.q) { r.q.cur = null; r.q.next = r.t + 30; } for (const b of r.bots) delete b.duel; }      // 주행 중 퀘스트 (여기서 난 오류로 주행이 멈추지 않게)
 
     // 오르막 코치: 오르막에 들어설 때 한 번 알려 준다
     if (r.coachT && !r.coachIn) { r.coachIn = true; if (r.t - r.coachAnn > 40) { r.coachAnn = r.t; this.toast('⛰️ 오르막 — 기어를 무겁게, ' + r.coachT + ' rpm 안팎으로'); Sound.soft(); Voice.say('오르막이에요. 기어를 무겁게, 회전수 ' + r.coachT + ' 안팎으로'); } }
@@ -238,7 +241,8 @@ const Game = {
       avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
       kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: Sensors.src === 'sim' || !!r.wasSim,
       coachN: r.coachN, coach: r.coachN >= 30 ? Math.round(r.coachOk / r.coachN * 100) : 0,
-      wcap: Math.round(r.wcap), wmin: Math.round(clamp(r.wlow / r.wcap, 0, 1) * 100), wover: r.wlow < 0 ? Math.round(-r.wlow) : 0, matches: r.matches };
+      wcap: Math.round(r.wcap), wmin: Math.round(clamp(r.wlow / r.wcap, 0, 1) * 100), wover: r.wlow < 0 ? Math.round(-r.wlow) : 0, matches: r.matches, quest: Quest.result(r) };
+    if (res.quest) res.questLog = r.q.log;
     if (r.mode === 'race') {
       const tb = r.bots.map(b => ({ name: b.name, c: b.c, t: b.fin != null ? b.fin : (completed ? r.t + (r.total - b.pos) / Math.max(2, b.v) : null), pos: b.pos }));
       tb.push({ name: '나', me: true, c: r.jersey.c, t: completed ? time : null, pos: r.dist });
@@ -258,8 +262,11 @@ const Game = {
       if (r.wo && r.wo.done) xp += 100;
       const ms = todayMission(); let mOk = false; try { mOk = ms.test(res); } catch (e) { }
       if (S.missionDay !== dayStr() && mOk) { S.missionDay = dayStr(); res.mission = ms.text; xp += 100; }
+      { const st = chalStatus(S, res), cs = S.chal && S.chal.week === st.week ? S.chal : (S.chal = { week: st.week, done: {} }); res.chal = [];      // 이번 주 챌린지: 이번 라이드로 채웠으면 +150 XP
+        for (const x of st.list) if (x.done && !cs.done[x.c.id]) { cs.done[x.c.id] = 1; xp += 150; res.chal.push(x.c.icon + ' ' + x.c.text); } }
       res.xp = Math.round(xp);
       const lv0 = levelFor(S.xp); S.xp += res.xp; const lv1 = levelFor(S.xp); if (lv1 > lv0) res.levelUp = lv1;
+      if (res.quest) { const q = S.quest || (S.quest = { n: 0, ok: 0, best: 0 }); q.n += res.quest.n; q.ok += res.quest.ok; if (res.quest.best > q.best) q.best = res.quest.best; }
       S.totals.dist += r.dist; S.totals.climb += r.climbed; S.totals.time += r.t; S.totals.rides++; S.totals.kj += r.kj;
       const today = dayStr(), y = new Date(); y.setDate(y.getDate() - 1);
       if (S.lastDay !== today) { S.streak = S.lastDay === dayStr(y) ? S.streak + 1 : 1; S.lastDay = today; }
@@ -267,7 +274,7 @@ const Game = {
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
     }
     Store.save();
     res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw };
@@ -312,7 +319,7 @@ const HUD = {
   setup(r) {
     $('riders').classList.toggle('hidden', r.mode !== 'race'); $('riders').innerHTML = '';
     $('woPanel').classList.toggle('hidden', !r.wo);
-    $('segPanel').classList.add('hidden'); $('toast').classList.add('hidden'); $('hDraft').classList.add('hidden'); $('hCoach').classList.add('hidden'); $('hTop').classList.add('hidden');
+    $('segPanel').classList.add('hidden'); $('toast').classList.add('hidden'); $('hDraft').classList.add('hidden'); $('hCoach').classList.add('hidden'); $('hTop').classList.add('hidden'); $('questPanel').classList.add('hidden'); $('questPanel').parentNode.classList.remove('q-on');
     $('simCtl').classList.toggle('hidden', Sensors.src !== 'sim');
     $('hrBox').classList.toggle('hidden', !Sensors.hConn);
     $('simRange').value = Sensors.simTarget; $('simVal').textContent = Math.round(Sensors.simTarget);
@@ -358,6 +365,14 @@ const HUD = {
       if (s.pr && k > 0 && s.pr.splits && s.pr.splits[k - 1] != null) { const d = s.splits[k - 1] - s.pr.splits[k - 1]; dl = 'PR 대비 ' + (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(1) + '초'; $('segDelta').style.color = d <= 0 ? '#3ddc84' : '#ff8a8a'; } else $('segDelta').style.color = '';
       $('segDelta').textContent = dl; $('segLeft').textContent = Math.round((1 - prog) * s.d.len) + ' m';
     }
+    // 퀘스트
+    { const q = r.q && r.q.cur, qp = $('questPanel');
+      if (!q) { if (r.qShown) { r.qShown = false; qp.classList.add('hidden'); qp.parentNode.classList.remove('q-on'); } }
+      else { if (!r.qShown) qp.parentNode.classList.add('q-on'); r.qShown = true; const end = q.state === 'end', lead = q.state === 'lead';
+        qp.className = 'quest ' + (end ? (q.ok ? 'ok' : 'fail') : lead ? 'lead' : q.good ? 'good' : '');
+        $('qName').textContent = end ? (q.ok ? '✅ 퀘스트 성공! +' + q.got + ' XP' : '퀘스트 실패') : q.icon + ' ' + q.name;
+        $('qLeft').textContent = end ? (q.ok && r.q.combo >= 2 ? r.q.combo + '연속 🔥' : '') : lead ? Math.ceil(q.lead) + '초 뒤 시작' : q.left;
+        $('qText').textContent = q.text; $('qVal').textContent = lead || end ? '' : q.val; $('qBar').style.width = (clamp(q.prog, 0, 1) * 100) + '%'; } }
     // 워크아웃
     if (r.wo) {
       const w = r.wo, st = w.def.steps[Math.min(w.i, w.def.steps.length - 1)], tg = Math.round(st[1] * r.ftp), nx = w.def.steps[w.i + 1];
