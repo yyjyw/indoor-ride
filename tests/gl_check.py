@@ -58,6 +58,16 @@ async def main():
         await start(pg, 'alpine'); await pg.wait_for_timeout(600)
         check('설정이 2D 면 3D 를 켜지 않음', await pg.evaluate('!R.g3 && Game.ride.dist > 0'))
         await home(pg); await pg.evaluate("Store.d.settings.gfx = '3d'; Store.save()")
+        # 홈 화면 체크박스와 일시정지 메뉴의 전환 버튼
+        await pg.uncheck('#optGfx'); check('홈 화면 「3D 그래픽」을 끄면 설정이 2D', await pg.evaluate("Store.d.settings.gfx === '2d'"))
+        await start(pg, 'namsan'); await pg.wait_for_timeout(400)
+        g0 = await pg.evaluate('R.g3'); await pg.evaluate('Game.timeScale = 1'); await pg.click('#btnMenu')
+        lab0 = await pg.inner_text('#btnGfx'); await pg.click('#btnGfx'); lab1 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(500)
+        d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
+        check('달리는 중 메뉴에서 2D → 3D 로 바꿔 계속 달림', (not g0) and '2D' in lab0 and '3D' in lab1 and await pg.evaluate("R.g3 && Store.d.settings.gfx === '3d'") and await pg.evaluate('Game.ride.dist') > d1, [lab0, lab1])
+        await pg.click('#btnMenu'); await pg.click('#btnGfx'); lab2 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(300)
+        check('다시 누르면 3D → 2D', '2D' in lab2 and await pg.evaluate("!R.g3 && Store.d.settings.gfx === '2d'"), lab2)
+        await home(pg); await pg.check('#optGfx'); check('홈 화면에서 다시 켜면 설정이 3D', await pg.evaluate("Store.d.settings.gfx === '3d'"))
         # 컨텍스트가 끊겼을 때
         await start(pg, 'hills'); await pg.wait_for_timeout(500)
         ok3 = await pg.evaluate('R.g3')

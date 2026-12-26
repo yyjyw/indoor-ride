@@ -15,6 +15,12 @@ const UI = {
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
+    $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); });
+    $('btnGfx').addEventListener('click', () => {      // 달리는 중에 3D ↔ 2D
+      const want = !R.g3; S.gfx = want ? '3d' : '2d'; Store.save(); $('optGfx').checked = want;
+      if (want && Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } else R.use3d(false);
+      this.gfxLabel();
+    });
     $('optVoice').checked = S.voice !== false; $('optVoice').addEventListener('change', e => { S.voice = e.target.checked; Store.save(); if (S.voice) Voice.say('음성 안내를 켰어요', 2); else Voice.stop(); });
     $('gpxFile').addEventListener('change', async e => {      // GPX 파일 → 내 코스
       const f = e.target.files && e.target.files[0], msg = $('gpxMsg'); if (!f) return;
@@ -45,7 +51,7 @@ const UI = {
     });
     $('jerseys').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (!b || b.disabled) return; S.jersey = +b.dataset.j; Store.save(); this.renderHome(); });
     // 주행 중 버튼
-    $('btnMenu').addEventListener('click', () => Game.pause(true));
+    $('btnMenu').addEventListener('click', () => { this.gfxLabel(); Game.pause(true); });
     $('btnResume').addEventListener('click', () => Game.pause(false));
     $('btnEnd').addEventListener('click', () => { $('pause').classList.add('hidden'); Game.finish(false); });
     $('btnSound').addEventListener('click', () => { S.sound = !S.sound; Store.save(); $('btnSound').textContent = '소리 ' + (S.sound ? '켜짐' : '꺼짐'); if (!S.sound) Voice.stop(); });
@@ -79,6 +85,8 @@ const UI = {
   },
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
+  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.g3 ? '3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D'); },
+
   async keepAwake(on) {
     this.wakeWant = on;
     try {
@@ -91,7 +99,7 @@ const UI = {
   startRide() {
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = '';
-    $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐');
+    $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');
     this.keepAwake(true); Sound.soft();
     Game.start();
