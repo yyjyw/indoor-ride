@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>T3Places 미리 보기</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#111;font:13px system-ui,sans-serif;color:#fff}canvas{display:block}#nav{position:fixed;left:8px;top:6px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px;max-width:96%}#nav a{color:#bfe3ff;margin-right:8px}</style>
+</head>
+<body>
+<div id="nav"></div>
+<script src="../three.min.js"></script>
+<script src="../src/04e-props.js"></script>
+<script src="../src/04f-places.js"></script>
+<script>
+/* 코스별 건물·랜드마크 모델을 눈으로 확인하는 화면.
+   ?mode=lineup&kind=hanok        한 종류를 줄 세워 본다: 첫 줄 앞모습(lod 0), 둘째 줄 뒷모습(lod 0), 셋째 줄 멀리서 쓰는 것(lod 1). 주황 상자 = 키 1.75 m
+   ?mode=ctx&scene=village|alpine|jeju|city|namsan|bugak|misc&cam=0|1   곧은 9 m 길가에 실제로 놓일 만한 거리에 놓아 본다 */
+const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'lineup', kind = Q.get('kind') || T3Places.kinds[0], sceneName = Q.get('scene') || 'village', camNo = +(Q.get('cam') || 0);
+const SCENES = ['village', 'alpine', 'jeju', 'city', 'namsan', 'bugak', 'misc'];
+if (!Q.get('bare')) document.getElementById('nav').innerHTML = T3Places.kinds.map(k => `<a href="?mode=lineup&kind=${k}">${k}</a>`).join('') + '<br>' + SCENES.map(t => `<a href="?mode=ctx&scene=${t}">${t}</a><a href="?mode=ctx&scene=${t}&cam=1">·2</a>`).join('');
+
+const ENV = {
+  village: { sky: '#8cc6f0', fog: '#cfe7f3', grass: '#6fb35a', road: '#5b6068', sun: [0.55, 0.8, 0.35], sunC: '#fff4d6', sunI: 2.6, hemi: ['#cfe6ff', '#5d7a4a', 1.2], fogN: 120, fogF: 900 },
+  alpine:  { sky: '#6ea8e6', fog: '#d7e7f3', grass: '#5c9a58', road: '#676b72', sun: [0.5, 0.85, 0.3], sunC: '#ffffff', sunI: 2.8, hemi: ['#d7e7ff', '#566a5a', 1.2], fogN: 120, fogF: 900 },
+  jeju:    { sky: '#6cbcf0', fog: '#d5ecf7', grass: '#8cae5a', road: '#5a5d64', sun: [0.4, 0.85, 0.35], sunC: '#fffbe6', sunI: 2.8, hemi: ['#cdeeff', '#7a8f5a', 1.25], water: '#1f7fbf', fogN: 150, fogF: 1100 },
+  city:    { sky: '#8cc6f0', fog: '#d3e6f2', grass: '#6aa85a', road: '#5b6068', sun: [-0.5, 0.75, 0.4], sunC: '#fff4d6', sunI: 2.6, hemi: ['#cfe6ff', '#5d7a4a', 1.2], water: '#3f8fc8', fogN: 200, fogF: 1800 },
+  namsan:  { sky: '#9cc8ee', fog: '#e4ecf4', grass: '#7cba5a', road: '#5e6168', sun: [0.5, 0.8, 0.3], sunC: '#fff6e0', sunI: 2.5, hemi: ['#e6f1fb', '#6f9a5a', 1.25], fogN: 200, fogF: 1800 },
+  bugak:   { sky: '#86bbe6', fog: '#d6e6ee', grass: '#4f9a4d', road: '#5f636a', sun: [0.45, 0.8, 0.4], sunC: '#fffbe6', sunI: 2.5, hemi: ['#cfe8f7', '#3f6a42', 1.1], fogN: 120, fogF: 900 },
+  misc:    { sky: '#8cc6f0', fog: '#cfe7f3', grass: '#6fb35a', road: '#5b6068', sun: [0.55, 0.8, 0.35], sunC: '#fff4d6', sunI: 2.6, hemi: ['#cfe6ff', '#5d7a4a', 1.2], fogN: 120, fogF: 900 }
+};
+const E = ENV[mode === 'ctx' ? sceneName : 'village'];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(E.sky);
+const hemi = new THREE.HemisphereLight(E.hemi[0], E.hemi[1], E.hemi[2]); scene.add(hemi);
+const sun = new THREE.DirectionalLight(E.sunC, E.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+function plane(w, d, c, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lam(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
+function label(text, x, y, z, s) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.font = '600 30px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(text, 12, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthTest: false })); sp.scale.set(8 * s, s, 1); sp.center.set(0, 0.5); sp.position.set(x, y, z); sp.renderOrder = 9; scene.add(sp);
+}
+function shadowBox(cx, cz, r) { const c = sun.shadow.camera; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1; c.far = r * 6; c.updateProjectionMatrix(); sun.target.position.set(cx, 0, cz); sun.position.set(cx + E.sun[0] * r * 3, E.sun[1] * r * 3, cz + E.sun[2] * r * 3); }
+// 장소(실제 크기). 길 오른쪽(x > 0)에 놓으면 180° 돌려 길을 보게 한다. ry 를 주면 그 각도.
+function place(k, v, lod, x, y, z, ry) {
+  const I = T3Places.info(k); if (!I) return null;
+  const m = new THREE.Mesh(T3Places.geo(k, v, lod), T3Places.mat(k));
+  m.position.set(x, y, z); m.rotation.y = ry === undefined ? (x > 0 ? Math.PI : 0) : ry; m.castShadow = I.shadow; m.receiveShadow = I.shadow; scene.add(m); return m;
+}
+function prop(k, v, h, x, y, z, ry) {
+  const I = T3Props.info(k), m = new THREE.Mesh(T3Props.geo(k, v, 0), T3Props.mat(k));
+  m.position.set(x, y, z); m.scale.setScalar(I.unit === 'h' ? h : 1); m.rotation.y = ry || 0; m.castShadow = I.shadow; m.receiveShadow = I.shadow; scene.add(m); return m;
+}
+const person = (x, y, z) => { const ref = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.75, 0.3), lam('#ff8a1f')); ref.position.set(x, y + 0.875, z); ref.castShadow = true; scene.add(ref); };
+let camera;
+
+/* ---------- 줄 세워 보기 ---------- */
+function lineup() {
+  const I = T3Places.info(kind), S = I.size, one = Q.get('v') !== null, tall = S[1] > 20, big = Math.hypot(S[0], S[2]), colW = one ? big * 0.9 + 1 : big * 1.08 + 2, tilt = +(Q.get('tilt') || (tall ? 0.16 : 0.42)), rowD = big * 1.05 + S[1] / Math.tan(tilt) * 0.55 + 1;
+  // 한 종류의 변형을 모두: 줄마다 앞(lod 0)·뒤(lod 0)·멀리(lod 1). 키 큰 것은 한 줄에 lod 0 들과 lod 1 들. v 를 주면 그 변형 하나만 크게(앞·뒤)
+  const v0 = +(Q.get('v') || 0), VIEW = [['앞 (lod 0)', 0, -0.95], ['뒤 (lod 0)', 0, 2.2], ['멀리 (lod 1)', Math.min(1, I.lods - 1), -0.95]];
+  const rows = one ? [['v' + v0 + ' 앞 · 뒤']] : tall ? [['lod 0 · lod 1']] : VIEW, nc = one ? 2 : tall ? I.variants * 2 : I.variants, W = nc * colW, D = rows.length * rowD;
+  plane(W * 3 + 600, D * 3 + 600, '#7fae6a', W / 2, 0, -D / 2);
+  rows.forEach((r, ri) => {
+    const z = -ri * rowD;
+    label(kind + ' ' + r[0], -colW * 0.1, 0.1, z + big * 0.6 + 1, Math.max(0.5, colW * 0.075));
+    for (let c = 0; c < nc; c++) { const V = one ? VIEW[c] : tall ? VIEW[c < I.variants ? 0 : 2] : r; place(kind, one ? v0 : c % I.variants, V[1], (c + 0.5) * colW, 0, z, V[2]); person((c + 0.5) * colW + Math.max(S[0], S[2]) * 0.5 + 0.6, 0, z + Math.max(S[0], S[2]) * 0.42); }
+  });
+  const hw = W / 2 + 1, vh = (D * Math.sin(tilt) + S[1] * Math.cos(tilt)) / 2 + 1, asp = innerWidth / innerHeight, half = Math.max(hw, vh * asp);
+  camera = new THREE.OrthographicCamera(-half, half, half / asp, -half / asp, 1, 6000);
+  const cx = W / 2, cz = -D / 2 + rowD / 2, cy = S[1] * 0.38 * Math.cos(tilt);
+  camera.position.set(cx, cy + 900 * Math.sin(tilt), cz + 900 * Math.cos(tilt)); camera.lookAt(cx, cy, cz);
+  shadowBox(cx, cz, Math.max(W, D) * 0.62 + S[1] * 0.5 + 6);
+}
+
+/* ---------- 길가에 놓아 보기: 곧은 9 m 길, 카메라는 라이더 뒤 ---------- */
+function ctx() {
+  const L = 700, r = rng(hash(sceneName) + 5), has = k => !!T3Places.info(k);
+  const P = (k, v, x, z, y, ry, lod) => has(k) && place(k, v, lod || 0, x, y || 0, z, ry);
+  const trees = (kinds, n, x0, x1, z0, z1, h0, h1, skip) => { for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), k = kinds[Math.floor(r() * kinds.length)]; if (skip && skip(x, z)) continue; prop(k, Math.floor(r() * 3), h0 + r() * (h1 - h0), x, 0, z, r() * 6.28); } };
+  const hill = (x, z, rad, h, c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, 6.2832, 0, 1.5708), lam(c || E.grass)); m.scale.set(rad, h, rad); m.position.set(x, -0.05, z); m.receiveShadow = true; scene.add(m); };
+  plane(4000, L + 2400, E.grass, 0, -0.03, -L / 2);
+  plane(10.2, L + 40, '#8f9a7a', 0, 0, -L / 2); plane(9, L + 40, E.road, 0, 0.01, -L / 2);
+  for (const o of [-4.2, 4.2]) plane(0.17, L + 40, '#f3f3ee', o, 0.02, -L / 2);
+  for (let z = 0; z > -L; z -= 12) plane(0.15, 6, '#f2c230', 0, 0.02, z);
+  let cam = [0, 2.2, 8, 0, 1.8, -40], fov = 54, sb = [0, -50, 80];
+  if (sceneName === 'village') {
+    P('hanok', 0, -30, -30); P('hanok', 1, -42, -62); P('hanok', 2, -26, -98); P('farmhouse', 0, -55, -20); P('farmhouse', 1, 28, -44); P('farmhouse', 2, 46, -80); P('hanok', 0, 36, -112);
+    for (let i = 0; i < 4; i++) P('greenhouse', i % 2, 26 + i * 7.5, -150); P('greenhouse', 0, -60, -140); P('greenhouse', 1, -68, -140);
+    P('barn', 0, -70, -90); P('barn', 1, 62, -30); P('church', 0, -85, -170); P('gate', 0, -12, -50); P('pylon', 0, 90, -120); P('pylon', 0, 90, -420); P('pylon', 0, -150, -300);
+    trees(['tree', 'tree2', 'tree'], 70, -110, 110, -260, 0, 5, 9, (x, z) => Math.abs(x) < 9 || (Math.abs(x) > 18 && Math.abs(x) < 75 && z > -160 && r() < 0.8));
+    if (camNo) { cam = [10, 6, -10, -32, 2, -60]; sb = [-20, -60, 70]; }
+  } else if (sceneName === 'alpine') {
+    P('chalet', 0, -28, -32); P('chalet', 1, 30, -55); P('chalet', 1, -45, -85); P('chalet', 0, 52, -110); P('church', 0, -70, -140); P('cablecar', 0, 60, -160);
+    trees(['pine', 'pine', 'pineS'], 80, -120, 120, -300, 0, 7, 12, (x, z) => Math.abs(x) < 9 || (Math.abs(x) > 18 && Math.abs(x) < 62 && r() < 0.75));
+    hill(-260, -520, 320, 150, '#5a8f5a'); hill(300, -700, 380, 200, '#6d9a78');
+    if (camNo) { cam = [8, 5, -8, -30, 3, -36]; sb = [-10, -40, 60]; }
+  } else if (sceneName === 'jeju') {
+    plane(3000, L + 2400, E.water, 1525, -0.02, -L / 2);
+    P('jejuhouse', 0, -24, -26); P('jejuhouse', 1, -38, -58); P('jejuhouse', 0, -22, -90); P('jejuhouse', 1, -50, -110);
+    P('dolhareubang', 0, -7, -12); P('dolhareubang', 0, -7, -18); P('lighthouse2', 0, 34, -70); P('lighthouse2', 0, 60, -190);
+    for (let i = 0; i < 40; i++) prop('wall', i % 3, 1, -5.6, 0, -i * 4 - 30, 0);
+    trees(['treeP'], 10, -16, -8, -200, -20, 7, 9); trees(['tree', 'bushA', 'rockB'], 40, -90, -10, -260, 0, 1.5, 5, (x, z) => x > -60 && r() < 0.6);
+    if (camNo) { cam = [-2, 1.7, -4, -9, 1.3, -15]; fov = 45; sb = [-6, -14, 25]; }
+  } else if (sceneName === 'city') {
+    plane(900, L + 2400, E.water, 30 + 450, -0.02, -L / 2); plane(1500, L + 2400, '#7aa870', 930 + 750, 0.0, -L / 2);
+    for (let i = 0; i < 9; i++) P('apt', i % 3, 940 - 0 + (i % 2) * 60 - 440 + (i % 3) * 30, -80 - i * 62);          // 강 건너 아파트 단지 (약 500 m)
+    for (let i = 0; i < 6; i++) P('office', i % 3, 560 + (i % 2) * 50, -500 - i * 45);
+    for (let i = 0; i < 5; i++) P('apt', (i + 1) % 3, 300 + (i % 2) * 45, -120 - i * 55);                             // 가까운 쪽(270~350 m) 단지
+    for (let i = 0; i < 8; i++) P('bridge', 0, 60 + i * 60, -330, 0, Math.PI / 2);                                    // 강을 가로지르는 다리
+    for (let i = 0; i < 8; i++) P('bridge', 1, 60 + i * 60, -620, 0, Math.PI / 2);
+    P('apt', 0, -48, -60); P('apt', 1, -60, -130); P('office', 0, -52, -210); P('office', 2, -110, -160); P('apt', 2, -120, -40);
+    trees(['tree', 'tree2'], 30, -30, -6, -300, 0, 5, 8);
+    if (camNo === 1) { cam = [20, 14, -250, 300, 12, -332]; fov = 40; }
+    if (camNo === 2) { cam = [-3, 2.2, 8, -40, 22, -70]; }
+  } else if (sceneName === 'namsan') {
+    hill(-300, -520, 300, 90, '#5f9f55'); P('ntower', 0, -300, -520, 88.5);
+    hill(260, -300, 200, 70, '#6aa85a'); P('pylon', 0, 240, -290, 66);
+    trees(['treeC', 'treeC2', 'tree'], 60, -70, 70, -300, 0, 5, 8, x => Math.abs(x) < 7);
+    if (camNo) { cam = [0, 2.2, 8, -300, 140, -520]; fov = 16; }
+  } else if (sceneName === 'bugak') {
+    hill(-52, -70, 46, 9, '#57a052'); P('pavilion', 0, -52, -70, 8.8);
+    P('gate', 0, 16, -40); trees(['treeF', 'pine', 'treeF'], 90, -130, 130, -300, 0, 6, 11, (x, z) => Math.abs(x) < 8 || Math.hypot(x + 52, z + 70) < 26);
+    if (camNo) { cam = [-14, 6, -34, -52, 14, -70]; fov = 40; sb = [-45, -65, 45]; }
+  } else {
+    P('church', 0, -34, -60); P('gate', 0, 13, -22); P('pylon', 0, 50, -70); P('lighthouse2', 0, 30, -34); P('dolhareubang', 0, -6.5, -6); P('barn', 0, 34, -100); P('barn', 1, -45, -95);
+    trees(['tree', 'tree2'], 40, -100, 100, -220, 0, 5, 9, (x, z) => Math.abs(x) < 9 || r() < 0.5);
+    if (camNo) { cam = [0, 2.0, 8, -20, 3, -30]; }
+  }
+  camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.5, 12000);
+  camera.position.set(cam[0], cam[1], cam[2]); camera.lookAt(cam[3], cam[4], cam[5]);
+  scene.fog = new THREE.Fog(E.fog, E.fogN, E.fogF);
+  shadowBox(sb[0], sb[1], sb[2]);
+}
+
+if (mode === 'ctx') ctx(); else lineup();
+let frames = 0;
+function loop() { renderer.render(scene, camera); if (++frames === 3) window.__ready = true; requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+// 삼각형 수·크기 표 (tests/places_check.py 가 읽는다)
+window.__tris = () => T3Places.kinds.map(k => { const I = T3Places.info(k), o = { kind: k, size: I.size, v: [], bb: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Places.tris(T3Places.geo(k, v, l))); o.v.push(a); const bb = T3Places.geo(k, v, 0).boundingBox; o.bb.push([bb.min.x, bb.max.x, bb.min.y, bb.max.y, bb.min.z, bb.max.z].map(x => Math.round(x * 100) / 100)); } return o; });
+// 규칙 검사: NaN 없음, 법선·색 있음, 삼각형 한도, lod 1 이 충분히 가벼운지, 바닥 가운데가 원점인지, info.size 가 실제 크기와 맞는지, 같은 인자면 같은 객체
+const LIMIT = { hanok: 500, farmhouse: 300, greenhouse: 200, barn: 250, chalet: 450, jejuhouse: 400, apt: 150, office: 120, ntower: 1500, pavilion: 1500, dolhareubang: 500, bridge: 500, pylon: 300, church: 300, gate: 300, lighthouse2: 600 };
+window.__audit = () => {
+  const bad = [];
+  for (const k of T3Places.kinds) { const I = T3Places.info(k); if (I.unit !== 'm' || I.rot !== false || !I.size) bad.push(k + ': info 꼴'); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {
+    const g = T3Places.geo(k, v, l), a = g.attributes.position.array, bb = g.boundingBox, n = T3Places.tris(g), id = k + ' v' + v + ' lod' + l;
+    for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
+    for (const at of ['normal', 'color']) { const A = g.attributes[at]; if (!A || A.count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음'); else for (const x of A.array) if (!isFinite(x)) { bad.push(id + ': ' + at + ' NaN'); break; } }
+    if (LIMIT[k] && l === 0 && n > LIMIT[k]) bad.push(id + ': 삼각형 ' + n + ' > ' + LIMIT[k]);
+    if (l === 1 && n > Math.max(40, T3Places.tris(T3Places.geo(k, v, 0)) * 0.3)) bad.push(id + ': lod 1 삼각형 ' + n + ' (lod 0 의 30% 와 40 개를 다 넘음)');
+    if (l === 0) { const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, tol = Math.max(0.6, Math.max(I.size[0], I.size[2]) * 0.05);
+      if (Math.abs(cx) > tol || Math.abs(cz) > tol) bad.push(id + ': 가운데가 원점에서 벗어남 ' + cx.toFixed(2) + ', ' + cz.toFixed(2));
+      if (bb.max.x - bb.min.x > I.size[0] + 0.15 || bb.max.y > I.size[1] + 0.15 || bb.max.z - bb.min.z > I.size[2] + 0.15) bad.push(id + ': info.size 보다 큼 ' + [bb.max.x - bb.min.x, bb.max.y, bb.max.z - bb.min.z].map(x => x.toFixed(2)));
+      if (bb.min.y > -0.5 && !/dolhareubang/.test(k)) bad.push(id + ': 바닥 아래로 안 내려감 ' + bb.min.y.toFixed(2)); }
+    if (g !== T3Places.geo(k, v, l) || !T3Places.mat(k)) bad.push(id + ': 캐시 안 됨');
+  } }
+  return bad;
+};
+</script>
+</body>
+</html>
