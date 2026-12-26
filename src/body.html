@@ -51,6 +51,15 @@
       <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
       <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
       <div id="workouts" class="workouts"></div>
+      <div id="myWoRow" class="opt-row"><span>내 워크아웃</span><button id="btnMyWo" class="gpx-btn" type="button">직접 만들기</button><small id="myWoMsg" class="gpx-msg">원하는 인터벌을 글로 적어 워크아웃으로 만들어요. (5개까지)</small></div>
+      <div id="myWoEdit" class="mywo hidden">
+        <input id="myWoName" type="text" maxlength="20" placeholder="이름 (예: 내 인터벌)">
+        <textarea id="myWoText" rows="3" placeholder="10분 55%, 5x(3분 110%, 2분 50%), 10분 50%"></textarea>
+        <small class="gpx-msg">쉼표나 줄바꿈으로 단계를 나누고, 「5x( … )」로 되풀이해요. 시간은 분·초, 세기는 FTP의 %나 와트(250W)로 적어요.</small>
+        <div class="wo-bars" id="myWoBars"></div>
+        <small id="myWoInfo" class="gpx-msg"></small>
+        <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
+      </div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>산·물·숲을 입체로 그려요. 기기가 느리면 저절로 가벼운 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴에서 바꿀 수 있어요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
@@ -84,6 +93,7 @@
       <h2>최근 라이드</h2>
       <div id="history"></div>
     </section>
+    <div class="row end" style="margin-top:6px"><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
     <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
   </div>
 </div>

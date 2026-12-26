@@ -4,7 +4,7 @@ const UI = {
   show(id) { for (const s of ['home', 'ride', 'summary']) $(s).classList.toggle('hidden', s !== id); window.scrollTo(0, 0); },
 
   init() {
-    Store.load(); Gpx.loadAll();      // 저장해 둔 GPX 내 코스를 코스 목록에 올린다
+    Store.load(); Gpx.loadAll(); MyWo.loadAll();      // 저장해 둔 GPX 내 코스를 코스 목록에 올린다
     try { if (localStorage.getItem('ride.double') === '1') { Store.d.settings.double = true; localStorage.removeItem('ride.double'); } } catch (e) { }
     R.init($('view'));
     Sensors.onChange = () => this.renderSensors();
@@ -20,6 +20,13 @@ const UI = {
       const want = !R.g3; S.gfx = want ? '3d' : '2d'; Store.save(); $('optGfx').checked = want;
       if (want && Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } else R.use3d(false);
       this.gfxLabel();
+    });
+    // 기록 모두 지우기: 시뮬레이션으로 시험해 본 기록을 비우고 실제 기록을 새로 쌓을 때 쓴다. 설정(체중·FTP 등)과 내 코스는 남긴다
+    $('btnWipe').addEventListener('click', () => {
+      const D = Store.d;
+      if (!confirm('라이드 기록 ' + D.history.length + '개, 레벨·업적, 구간 기록, 최고 파워, 체력 추이를 모두 지울까요?\n체중·FTP 같은 설정과 GPX 내 코스, 내 워크아웃은 남아요. 되돌릴 수 없어요.')) return;
+      const keep = { settings: D.settings, custom: D.custom, myWo: D.myWo }; keep.settings.jersey = 0; keep.settings.planStart = 0;
+      Store.d = Object.assign(Store.defaults(), keep); Store.save(); location.reload();
     });
     $('optVoice').checked = S.voice !== false; $('optVoice').addEventListener('change', e => { S.voice = e.target.checked; Store.save(); if (S.voice) Voice.say('음성 안내를 켰어요', 2); else Voice.stop(); });
     $('gpxFile').addEventListener('change', async e => {      // GPX 파일 → 내 코스
@@ -41,7 +48,22 @@ const UI = {
       const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
-    $('workouts').addEventListener('click', e => { const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome(); });
+    $('workouts').addEventListener('click', e => {
+      const del = e.target.closest('[data-wdel]');      // 내 워크아웃 지우기
+      if (del) { e.stopPropagation(); const w = WORKOUTS.find(x => x.id === del.dataset.wdel); if (w && confirm('「' + w.name + '」 워크아웃을 지울까요?')) { MyWo.remove(w.id); this.renderHome(); } return; }
+      const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome();
+    });
+    // 내 워크아웃 만들기: 적는 대로 아래에 막대와 전체 시간을 보여 준다
+    const woBars = st => st.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
+    const woPreview = () => { const r = MyWo.parse($('myWoText').value, S.ftp), info = $('myWoInfo'); $('myWoBars').innerHTML = r.err ? '' : woBars(r.steps); info.textContent = r.err ? ($('myWoText').value.trim() ? r.err : '') : r.steps.length + '단계 · ' + fmtTime(r.total); info.className = 'gpx-msg' + (r.err ? ' bad' : ' ok'); return r; };
+    $('btnMyWo').addEventListener('click', () => { $('myWoEdit').classList.toggle('hidden'); if (!$('myWoEdit').classList.contains('hidden')) { woPreview(); $('myWoText').focus(); } });
+    $('myWoText').addEventListener('input', woPreview);
+    $('myWoCancel').addEventListener('click', () => $('myWoEdit').classList.add('hidden'));
+    $('myWoSave').addEventListener('click', () => {
+      const r = MyWo.add($('myWoName').value, $('myWoText').value), msg = $('myWoMsg');
+      if (r.err) { const info = $('myWoInfo'); info.textContent = r.err; info.className = 'gpx-msg bad'; return; }
+      $('myWoName').value = ''; $('myWoText').value = ''; $('myWoEdit').classList.add('hidden'); msg.textContent = '「' + r.def.name + '」 워크아웃을 만들었어요 (' + fmtTime(r.total) + ').'; msg.className = 'gpx-msg ok'; this.renderHome();
+    });
     $('planRow').addEventListener('click', e => { const b = e.target.closest('[data-plan]'); if (!b) return; S.plan = b.dataset.plan; S.planStart = S.plan ? weekStart() : 0; Store.save(); this.renderHome(); });
     $('planDays').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; S.planDays = +b.dataset.days; Store.save(); this.renderHome(); });
     $('planList').addEventListener('click', e => {      // 계획의 훈련을 누르면 그 훈련으로 맞춰 준다
@@ -152,13 +174,13 @@ const UI = {
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
     }).join('');
-    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
+    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('myWoRow').classList.toggle('hidden', S.mode !== 'workout'); if (S.mode !== 'workout') $('myWoEdit').classList.add('hidden'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
     $('workouts').innerHTML = WORKOUTS.map(w => {
       const tot = w.steps.reduce((x, y) => x + y[0], 0);
       const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
-      return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + w.name + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small></button>';
+      return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + esc(w.name) + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small>' + (w.custom ? '<span class="r-del" data-wdel="' + w.id + '">지우기</span>' : '') + '</button>';
     }).join('');
     $('jerseys').innerHTML = JERSEYS.map((j, i) => '<button data-j="' + i + '" class="jersey' + (S.jersey === i ? ' on' : '') + '"' + (lv < j.lv ? ' disabled' : '') + ' title="' + j.name + '"><i style="background:' + j.c + '"></i><small>' + (lv < j.lv ? 'Lv.' + j.lv : j.name) + '</small></button>').join('');
     const rt = ROUTES[S.route], est = S.mode === 'race' ? ' · ' + (rt.len * S.laps / 1000).toFixed(1) + ' km' : S.mode === 'workout' ? ' · ' + (WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]).name : '';
@@ -222,7 +244,7 @@ const UI = {
     const D = Store.d, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
     const stat = (k, v, u) => '<div class="s-stat"><small>' + k + '</small><b>' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</div>';
     let h = '<div class="sum-head"><div class="sum-title">' + (res.mode === 'race' ? (res.completed ? (res.place === 1 ? '🥇 우승!' : res.place <= 3 ? '🏅 ' + res.place + '위 포디움!' : res.place + '위로 완주') : '레이스 중단') : res.mode === 'workout' ? (res.completed ? '🎯 워크아웃 완료' : '워크아웃 중단') : '라이드 완료') + '</div>' +
-      '<div class="sum-sub">' + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + res.woName : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
+      '<div class="sum-sub">' + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + esc(res.woName) : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
     if (!res.saved) h += '<div class="card dim">300 m 미만이라 기록에 남기지 않았어요.</div>';
     h += '<div class="s-grid">' + stat('시간', fmtTime(res.time)) + stat('거리', (res.dist / 1000).toFixed(2), 'km') + stat('평균 속도', res.time > 0 ? (res.dist / res.time * 3.6).toFixed(1) : '0', 'km/h') + stat('상승', Math.round(res.climb), 'm') +
       stat('평균 파워', res.avgP, 'W') + stat(res.np ? '표준화 파워(NP)' : '최대 파워', res.np || res.maxP, 'W') + stat('평균 케이던스', res.avgCad || '–', 'rpm') + stat(res.avgHr ? '평균 심박' : '에너지', res.avgHr || res.kj, res.avgHr ? 'bpm' : 'kJ') + '</div>';

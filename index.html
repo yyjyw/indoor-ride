@@ -149,7 +149,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
   #profile { height:3em; } .h-top { gap:.4em; width:min(30em,44vw); } #segTime { font-size:1.5em; } .seg, .wo { padding:.4em .8em; gap:.2em; } .pline { font-size:3.6em; } .wo-mid b { font-size:1.5em; }
 }
 @media (max-width:760px) {
-  .routes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .route { grid-template-columns:minmax(0,1fr); padding:9px; align-content:start; } .workouts { grid-template-columns:1fr; }
+  .routes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .route { grid-template-columns:minmax(0,1fr); padding:9px; align-content:start; } .workouts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .wo-card { padding:9px; align-content:start; } .wo-card b { font-size:14.5px; } .wo-bars { height:30px; } .wo-card small { font-size:12px; line-height:1.35; }
   .r-top { flex-wrap:wrap; } .r-top b { font-size:14.5px; } .route svg { height:38px; } .r-num { font-size:13.5px; } .route:not(.on) .r-desc { display:none; }
   .s-grid { grid-template-columns:repeat(2,1fr); } .xpbar { width:70px; } #xpTxt { display:none; }
 }
@@ -187,6 +187,10 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .plan-item em { margin-left:auto; font-style:normal; font-weight:800; font-size:12.5px; color:var(--acc); white-space:nowrap; }
 .plan-item.done em { color:var(--ok); }
 
+/* 내 워크아웃 만들기 */
+.mywo { display:grid; gap:8px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
+.mywo input, .mywo textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:9px; padding:10px 12px; font:inherit; font-size:15px; resize:vertical; }
+.mywo .wo-bars { height:44px; }
 /* GPX 내 코스 · 체력 추이 · 파워 커브 */
 .gpx-btn { display:inline-flex; align-items:center; background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:9px 15px; font-weight:700; cursor:pointer; min-height:42px; }
 .gpx-msg { color:var(--dim); font-size:12.5px; line-height:1.45; flex:1 1 200px; min-width:0; } .gpx-msg.bad { color:var(--bad); } .gpx-msg.ok { color:var(--ok); }
@@ -250,6 +254,15 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
       <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
       <div id="workouts" class="workouts"></div>
+      <div id="myWoRow" class="opt-row"><span>내 워크아웃</span><button id="btnMyWo" class="gpx-btn" type="button">직접 만들기</button><small id="myWoMsg" class="gpx-msg">원하는 인터벌을 글로 적어 워크아웃으로 만들어요. (5개까지)</small></div>
+      <div id="myWoEdit" class="mywo hidden">
+        <input id="myWoName" type="text" maxlength="20" placeholder="이름 (예: 내 인터벌)">
+        <textarea id="myWoText" rows="3" placeholder="10분 55%, 5x(3분 110%, 2분 50%), 10분 50%"></textarea>
+        <small class="gpx-msg">쉼표나 줄바꿈으로 단계를 나누고, 「5x( … )」로 되풀이해요. 시간은 분·초, 세기는 FTP의 %나 와트(250W)로 적어요.</small>
+        <div class="wo-bars" id="myWoBars"></div>
+        <small id="myWoInfo" class="gpx-msg"></small>
+        <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
+      </div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>산·물·숲을 입체로 그려요. 기기가 느리면 저절로 가벼운 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴에서 바꿀 수 있어요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
@@ -283,6 +296,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <h2>최근 라이드</h2>
       <div id="history"></div>
     </section>
+    <div class="row end" style="margin-top:6px"><button id="btnWipe" class="btn ghost danger" style="min-height:40px;padding:8px 12px;font-size:13.5px">기록 모두 지우기</button></div>
     <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
   </div>
 </div>
@@ -383,7 +397,7 @@ const Store = {
       v: 1,
       settings: { weight: 70, bike: 9, ftp: 200, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
-      history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}
+      history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: []
     };
   },
   load() {
@@ -1918,7 +1932,7 @@ const UI = {
   show(id) { for (const s of ['home', 'ride', 'summary']) $(s).classList.toggle('hidden', s !== id); window.scrollTo(0, 0); },
 
   init() {
-    Store.load(); Gpx.loadAll();      // 저장해 둔 GPX 내 코스를 코스 목록에 올린다
+    Store.load(); Gpx.loadAll(); MyWo.loadAll();      // 저장해 둔 GPX 내 코스를 코스 목록에 올린다
     try { if (localStorage.getItem('ride.double') === '1') { Store.d.settings.double = true; localStorage.removeItem('ride.double'); } } catch (e) { }
     R.init($('view'));
     Sensors.onChange = () => this.renderSensors();
@@ -1934,6 +1948,13 @@ const UI = {
       const want = !R.g3; S.gfx = want ? '3d' : '2d'; Store.save(); $('optGfx').checked = want;
       if (want && Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } else R.use3d(false);
       this.gfxLabel();
+    });
+    // 기록 모두 지우기: 시뮬레이션으로 시험해 본 기록을 비우고 실제 기록을 새로 쌓을 때 쓴다. 설정(체중·FTP 등)과 내 코스는 남긴다
+    $('btnWipe').addEventListener('click', () => {
+      const D = Store.d;
+      if (!confirm('라이드 기록 ' + D.history.length + '개, 레벨·업적, 구간 기록, 최고 파워, 체력 추이를 모두 지울까요?\n체중·FTP 같은 설정과 GPX 내 코스, 내 워크아웃은 남아요. 되돌릴 수 없어요.')) return;
+      const keep = { settings: D.settings, custom: D.custom, myWo: D.myWo }; keep.settings.jersey = 0; keep.settings.planStart = 0;
+      Store.d = Object.assign(Store.defaults(), keep); Store.save(); location.reload();
     });
     $('optVoice').checked = S.voice !== false; $('optVoice').addEventListener('change', e => { S.voice = e.target.checked; Store.save(); if (S.voice) Voice.say('음성 안내를 켰어요', 2); else Voice.stop(); });
     $('gpxFile').addEventListener('change', async e => {      // GPX 파일 → 내 코스
@@ -1955,7 +1976,22 @@ const UI = {
       const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
-    $('workouts').addEventListener('click', e => { const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome(); });
+    $('workouts').addEventListener('click', e => {
+      const del = e.target.closest('[data-wdel]');      // 내 워크아웃 지우기
+      if (del) { e.stopPropagation(); const w = WORKOUTS.find(x => x.id === del.dataset.wdel); if (w && confirm('「' + w.name + '」 워크아웃을 지울까요?')) { MyWo.remove(w.id); this.renderHome(); } return; }
+      const b = e.target.closest('[data-wo]'); if (!b) return; S.workout = b.dataset.wo; Store.save(); this.renderHome();
+    });
+    // 내 워크아웃 만들기: 적는 대로 아래에 막대와 전체 시간을 보여 준다
+    const woBars = st => st.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
+    const woPreview = () => { const r = MyWo.parse($('myWoText').value, S.ftp), info = $('myWoInfo'); $('myWoBars').innerHTML = r.err ? '' : woBars(r.steps); info.textContent = r.err ? ($('myWoText').value.trim() ? r.err : '') : r.steps.length + '단계 · ' + fmtTime(r.total); info.className = 'gpx-msg' + (r.err ? ' bad' : ' ok'); return r; };
+    $('btnMyWo').addEventListener('click', () => { $('myWoEdit').classList.toggle('hidden'); if (!$('myWoEdit').classList.contains('hidden')) { woPreview(); $('myWoText').focus(); } });
+    $('myWoText').addEventListener('input', woPreview);
+    $('myWoCancel').addEventListener('click', () => $('myWoEdit').classList.add('hidden'));
+    $('myWoSave').addEventListener('click', () => {
+      const r = MyWo.add($('myWoName').value, $('myWoText').value), msg = $('myWoMsg');
+      if (r.err) { const info = $('myWoInfo'); info.textContent = r.err; info.className = 'gpx-msg bad'; return; }
+      $('myWoName').value = ''; $('myWoText').value = ''; $('myWoEdit').classList.add('hidden'); msg.textContent = '「' + r.def.name + '」 워크아웃을 만들었어요 (' + fmtTime(r.total) + ').'; msg.className = 'gpx-msg ok'; this.renderHome();
+    });
     $('planRow').addEventListener('click', e => { const b = e.target.closest('[data-plan]'); if (!b) return; S.plan = b.dataset.plan; S.planStart = S.plan ? weekStart() : 0; Store.save(); this.renderHome(); });
     $('planDays').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; S.planDays = +b.dataset.days; Store.save(); this.renderHome(); });
     $('planList').addEventListener('click', e => {      // 계획의 훈련을 누르면 그 훈련으로 맞춰 준다
@@ -2066,13 +2102,13 @@ const UI = {
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
     }).join('');
-    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
+    $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('myWoRow').classList.toggle('hidden', S.mode !== 'workout'); if (S.mode !== 'workout') $('myWoEdit').classList.add('hidden'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
     $('workouts').innerHTML = WORKOUTS.map(w => {
       const tot = w.steps.reduce((x, y) => x + y[0], 0);
       const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
-      return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + w.name + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small></button>';
+      return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + esc(w.name) + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small>' + (w.custom ? '<span class="r-del" data-wdel="' + w.id + '">지우기</span>' : '') + '</button>';
     }).join('');
     $('jerseys').innerHTML = JERSEYS.map((j, i) => '<button data-j="' + i + '" class="jersey' + (S.jersey === i ? ' on' : '') + '"' + (lv < j.lv ? ' disabled' : '') + ' title="' + j.name + '"><i style="background:' + j.c + '"></i><small>' + (lv < j.lv ? 'Lv.' + j.lv : j.name) + '</small></button>').join('');
     const rt = ROUTES[S.route], est = S.mode === 'race' ? ' · ' + (rt.len * S.laps / 1000).toFixed(1) + ' km' : S.mode === 'workout' ? ' · ' + (WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]).name : '';
@@ -2136,7 +2172,7 @@ const UI = {
     const D = Store.d, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
     const stat = (k, v, u) => '<div class="s-stat"><small>' + k + '</small><b>' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</div>';
     let h = '<div class="sum-head"><div class="sum-title">' + (res.mode === 'race' ? (res.completed ? (res.place === 1 ? '🥇 우승!' : res.place <= 3 ? '🏅 ' + res.place + '위 포디움!' : res.place + '위로 완주') : '레이스 중단') : res.mode === 'workout' ? (res.completed ? '🎯 워크아웃 완료' : '워크아웃 중단') : '라이드 완료') + '</div>' +
-      '<div class="sum-sub">' + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + res.woName : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
+      '<div class="sum-sub">' + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + esc(res.woName) : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
     if (!res.saved) h += '<div class="card dim">300 m 미만이라 기록에 남기지 않았어요.</div>';
     h += '<div class="s-grid">' + stat('시간', fmtTime(res.time)) + stat('거리', (res.dist / 1000).toFixed(2), 'km') + stat('평균 속도', res.time > 0 ? (res.dist / res.time * 3.6).toFixed(1) : '0', 'km/h') + stat('상승', Math.round(res.climb), 'm') +
       stat('평균 파워', res.avgP, 'W') + stat(res.np ? '표준화 파워(NP)' : '최대 파워', res.np || res.maxP, 'W') + stat('평균 케이던스', res.avgCad || '–', 'rpm') + stat(res.avgHr ? '평균 심박' : '에너지', res.avgHr || res.kj, res.avgHr ? 'bpm' : 'kJ') + '</div>';
@@ -2443,6 +2479,60 @@ const Train = {
     };
     line(all, 'rgba(255,255,255,.8)', 1.5); line(res.best, '#ffb224', 2.5, 'rgba(255,178,36,.16)');
     for (const d of (res.newBest || [])) { g.fillStyle = '#3ddc84'; g.strokeStyle = '#0a0e13'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(X(d), Y(res.best[d]), 5.5 * dpr, 0, 6.3); g.fill(); g.stroke(); }      // 새 역대 최고
+  }
+};
+
+/* ===== 내 워크아웃: 인터벌을 글로 적어 워크아웃으로 만든다 =====
+   적는 법: 「10분 55%, 5x(3분 110%, 2분 50%), 10분 50%」 — 쉼표나 줄바꿈으로 단계를 나누고, 「횟수x( … )」로 되풀이한다.
+   시간은 분·초(「1분 30초」, 「90초」), 세기는 FTP 의 % 또는 와트(「250W」, 그때의 FTP 로 바꿔 넣는다). */
+const MyWo = {
+  MAX: 5,
+  label(f, i, n) { return i === 0 && f <= 0.65 ? '워밍업' : i === n - 1 && f <= 0.65 ? '쿨다운' : f <= 0.6 ? '쉬기' : f <= 0.75 ? '지구력' : f <= 0.9 ? '템포' : f <= 1.05 ? '역치' : f <= 1.2 ? 'VO2max' : '전력'; },
+  // 글 → { steps, total } 또는 { err }
+  parse(text, ftp) {
+    try {
+      let s = String(text || '').replace(/[（]/g, '(').replace(/[）]/g, ')').replace(/[×✕*]/g, 'x').replace(/，/g, ',').trim();
+      if (!s) return { err: '단계를 적어 주세요. 예: 10분 55%, 5x(3분 110%, 2분 50%), 10분 50%' };
+      const one = t => {      // 한 단계
+        t = t.trim(); if (!t) return [];
+        const mm = /(\d+(?:\.\d+)?)\s*(?:분|min|m(?![a-z]))/i.exec(t), ss = /(\d+(?:\.\d+)?)\s*(?:초|sec|s(?![a-z]))/i.exec(t), pc = /(\d+(?:\.\d+)?)\s*%/.exec(t), w = /(\d+(?:\.\d+)?)\s*(?:w|와트)/i.exec(t);
+        const sec = Math.round((mm ? +mm[1] * 60 : 0) + (ss ? +ss[1] : 0)), f = pc ? +pc[1] / 100 : w ? +w[1] / Math.max(1, ftp || 200) : 0;
+        if (!sec) throw '「' + t + '」에 시간이 없어요. 예: 3분, 90초, 1분 30초';
+        if (!f) throw '「' + t + '」에 세기가 없어요. 예: 110% 또는 250W';
+        if (sec < 5 || sec > 7200) throw '「' + t + '」: 한 단계는 5초에서 2시간까지예요.';
+        if (f < 0.3 || f > 2.5) throw '「' + t + '」: 세기는 FTP 의 30%에서 250%까지예요.';
+        return [[sec, +f.toFixed(2)]];
+      };
+      const list = t => {      // 쉼표·줄바꿈으로 나눈 단계들 (괄호 안은 건드리지 않는다)
+        const out = []; let depth = 0, cur = '';
+        const flush = () => { const c = cur.trim(); cur = ''; if (!c) return; const m = /^(\d+)\s*(?:x|회|번)\s*\(([\s\S]*)\)$/i.exec(c); if (m) { const n = +m[1]; if (n < 1 || n > 40) throw '되풀이는 1번에서 40번까지예요.'; const inner = list(m[2]); for (let k = 0; k < n; k++) out.push(...inner.map(x => x.slice())); } else if (/[()]/.test(c)) throw '「' + c + '」: 되풀이는 5x(3분 110%, 2분 50%) 처럼 적어 주세요.'; else out.push(...one(c)); };
+        for (const ch of t) { if (ch === '(') depth++; if (ch === ')') depth--; if (depth < 0) throw '괄호가 맞지 않아요.'; if ((ch === ',' || ch === '\n' || ch === ';') && depth === 0) flush(); else cur += ch; }
+        if (depth !== 0) throw '괄호가 맞지 않아요.'; flush(); return out;
+      };
+      const raw = list(s); if (!raw.length) return { err: '단계를 적어 주세요.' };
+      if (raw.length > 120) return { err: '단계가 너무 많아요(' + raw.length + '개). 120개까지예요.' };
+      const total = raw.reduce((a, x) => a + x[0], 0); if (total < 120) return { err: '전체 시간이 2분은 넘어야 해요.' }; if (total > 4 * 3600) return { err: '전체 시간은 4시간까지예요.' };
+      return { steps: raw.map((x, i) => [x[0], x[1], this.label(x[1], i, raw.length)]), total };
+    } catch (e) { return { err: typeof e === 'string' ? e : '읽지 못했어요. 예: 10분 55%, 5x(3분 110%, 2분 50%), 10분 50%' }; }
+  },
+  valid(d) { return !!(d && typeof d.id === 'string' && /^my/.test(d.id) && typeof d.name === 'string' && Array.isArray(d.steps) && d.steps.length >= 1 && d.steps.length <= 120 && d.steps.every(s => Array.isArray(s) && s[0] >= 5 && s[1] >= 0.3 && s[1] <= 2.5 && typeof s[2] === 'string')); },
+  def(d) { const tot = d.steps.reduce((a, x) => a + x[0], 0); return { id: d.id, name: d.name, desc: '내가 만든 워크아웃 · ' + Math.round(tot / 60) + '분', steps: d.steps, custom: true }; },
+  register(d) { const w = this.def(d), i = WORKOUTS.findIndex(x => x.id === d.id); if (i >= 0) WORKOUTS[i] = w; else { const at = WORKOUTS.findIndex(x => x.ramp || x.ftpTest); WORKOUTS.splice(at < 0 ? WORKOUTS.length : at, 0, w); } },      // 테스트 2종 앞에 끼워 넣는다
+  loadAll() {
+    const D = Store.d; if (!Array.isArray(D.myWo)) D.myWo = [];
+    D.myWo = D.myWo.filter(d => { try { if (!this.valid(d)) return false; this.register(d); return true; } catch (e) { return false; } }).slice(0, this.MAX);
+    if (!WORKOUTS.some(w => w.id === D.settings.workout)) D.settings.workout = 'tempo';
+  },
+  add(name, text) {
+    const D = Store.d; if (D.myWo.length >= this.MAX) return { err: '내 워크아웃은 ' + this.MAX + '개까지예요. 하나를 지우고 다시 해 주세요.' };
+    const r = this.parse(text, D.settings.ftp); if (r.err) return r;
+    const d = { id: 'my' + Date.now().toString(36), name: String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20) || '내 워크아웃 ' + (D.myWo.length + 1), src: String(text).slice(0, 600), steps: r.steps };
+    D.myWo.push(d); this.register(d); D.settings.workout = d.id; Store.save(); return { def: d, total: r.total };
+  },
+  remove(id) {
+    const D = Store.d, i = D.myWo.findIndex(d => d.id === id); if (i < 0) return false;
+    D.myWo.splice(i, 1); const k = WORKOUTS.findIndex(w => w.id === id); if (k >= 0) WORKOUTS.splice(k, 1);
+    if (D.settings.workout === id) D.settings.workout = 'tempo'; Store.save(); return true;
   }
 };
 </script>
