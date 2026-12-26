@@ -91,7 +91,7 @@ const R = {
     }
   },
   // 고급 3D 를 더 쓸 수 없을 때(느림·오류·GPU 끊김) 가벼운 화면으로 내려간다
-  fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
+  fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
 
   setRoute(rt) {
     this.route = rt; this.theme = THEMES[rt.def.theme]; this.mix.clear(); this.sky = 0; this.pitch = 0; this.bgY = null; this.draw = DRAW_MAX;

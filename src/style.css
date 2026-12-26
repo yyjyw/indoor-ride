@@ -116,7 +116,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .toast { background:rgba(10,14,19,.86); border-radius:99px; padding:.55em 1.2em; font-weight:800; font-size:1.15em; text-align:center; border:1px solid rgba(255,255,255,.15); }
 .toast.go { background:var(--acc); color:#151515; border-color:transparent; } .toast.good { background:#12804a; border-color:transparent; }
 .h-right { position:absolute; right:1em; top:1em; display:grid; gap:.6em; justify-items:end; }
-.btns { display:flex; gap:.5em; } .btns button { width:2.9em; height:2.9em; min-width:40px; min-height:40px; border-radius:.8em; border:0; background:var(--glass); color:#fff; font-size:1.05em; font-weight:800; }
+.btns { display:flex; gap:.5em; justify-content:flex-end; } .btns button svg { display:block; margin:auto; } .btns button { width:2.9em; height:2.9em; min-width:40px; min-height:40px; border-radius:.8em; border:0; background:var(--glass); color:#fff; font-size:1.05em; font-weight:800; }
 .riders { background:var(--glass); border-radius:1em; padding:.5em .6em; min-width:13.5em; display:grid; gap:.15em; }
 .rk-h { font-weight:900; font-size:1.5em; padding:0 .3em .15em; } .rk-h small { font-size:.6em; color:var(--dim); font-weight:700; }
 .rk { display:flex; align-items:center; gap:.5em; padding:.28em .4em; border-radius:.5em; font-weight:600; } .rk i { width:.7em; height:.7em; border-radius:50%; flex:none; } .rk .n { flex:1; white-space:nowrap; } .rk .g { color:#c9d3df; }

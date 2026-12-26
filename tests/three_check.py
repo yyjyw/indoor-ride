@@ -89,6 +89,14 @@ async def main():
         await pg.evaluate("Store.d.settings.cam = 0; T3.camMode = 0; Store.save(); 0"); await pg.click('#btnResume'); await pg.wait_for_timeout(300)
         check('메뉴의 카메라 버튼: 이름이 바뀌고 저장되며, 고급 3D 가 아니면 숨는다', '기본' in camLab and '가까이' in camLab2 and saved == 1 and hid and back, [camLab, camLab2, saved, hid, back])
         await home(pg)
+        # 시간대: 홈 화면에서 고르면 빛·하늘만 바뀐다. 밤 코스는 그대로
+        await pg.click('[data-tod="sunset"]'); await start(pg, 'jeju'); await pg.wait_for_timeout(700)
+        sun = await pg.evaluate("({tod: T3.tod, el: T3.P.sun[1], top: '#' + T3.skyU.uTop.value.getHexString(), ok: R.t3 && T3.tris > 20000, base: T3_TH.coast.sun[1]})")
+        check('시간대 「노을」: 해가 낮아지고 하늘색이 바뀜(코스 설정 원본은 그대로)', sun['tod'] == 'sunset' and sun['el'] == 12 and sun['ok'] and sun['base'] == 40, sun)
+        await home(pg); await start(pg, 'crit'); await pg.wait_for_timeout(500)
+        check('밤 코스는 시간대를 따르지 않음', await pg.evaluate("T3.tod === '' && T3.P.night === true && R.t3"))
+        await home(pg); await pg.click('[data-tod=""]')
+        check('시간대를 「코스 기본」으로 되돌림', await pg.evaluate("(Store.d.settings.tod || '') === ''"))
         check('여기까지 콘솔 오류 없음', not real(errs), real(errs)[:4])
         await pg.close()
         # GPU 연결이 끊겼을 때

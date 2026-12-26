@@ -60,6 +60,7 @@
         <small id="myWoInfo" class="gpx-msg"></small>
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
+      <div id="todRow" class="opt-row"><span>시간대</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
@@ -139,7 +140,7 @@
     </div>
 
     <div class="h-right">
-      <div class="btns"><button id="btnFull" aria-label="전체 화면">⛶</button><button id="btnMenu" aria-label="일시정지">Ⅱ</button></div>
+      <div class="btns"><button id="btnCamQ" class="hidden" aria-label="카메라 시점"><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="btnFull" aria-label="전체 화면">⛶</button><button id="btnMenu" aria-label="일시정지">Ⅱ</button></div>
       <div id="riders" class="riders"></div>
     </div>
 

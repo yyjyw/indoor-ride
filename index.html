@@ -129,7 +129,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .toast { background:rgba(10,14,19,.86); border-radius:99px; padding:.55em 1.2em; font-weight:800; font-size:1.15em; text-align:center; border:1px solid rgba(255,255,255,.15); }
 .toast.go { background:var(--acc); color:#151515; border-color:transparent; } .toast.good { background:#12804a; border-color:transparent; }
 .h-right { position:absolute; right:1em; top:1em; display:grid; gap:.6em; justify-items:end; }
-.btns { display:flex; gap:.5em; } .btns button { width:2.9em; height:2.9em; min-width:40px; min-height:40px; border-radius:.8em; border:0; background:var(--glass); color:#fff; font-size:1.05em; font-weight:800; }
+.btns { display:flex; gap:.5em; justify-content:flex-end; } .btns button svg { display:block; margin:auto; } .btns button { width:2.9em; height:2.9em; min-width:40px; min-height:40px; border-radius:.8em; border:0; background:var(--glass); color:#fff; font-size:1.05em; font-weight:800; }
 .riders { background:var(--glass); border-radius:1em; padding:.5em .6em; min-width:13.5em; display:grid; gap:.15em; }
 .rk-h { font-weight:900; font-size:1.5em; padding:0 .3em .15em; } .rk-h small { font-size:.6em; color:var(--dim); font-weight:700; }
 .rk { display:flex; align-items:center; gap:.5em; padding:.28em .4em; border-radius:.5em; font-weight:600; } .rk i { width:.7em; height:.7em; border-radius:50%; flex:none; } .rk .n { flex:1; white-space:nowrap; } .rk .g { color:#c9d3df; }
@@ -261,6 +261,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
         <small id="myWoInfo" class="gpx-msg"></small>
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
+      <div id="todRow" class="opt-row"><span>시간대</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
@@ -340,7 +341,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
     </div>
 
     <div class="h-right">
-      <div class="btns"><button id="btnFull" aria-label="전체 화면">⛶</button><button id="btnMenu" aria-label="일시정지">Ⅱ</button></div>
+      <div class="btns"><button id="btnCamQ" class="hidden" aria-label="카메라 시점"><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="btnFull" aria-label="전체 화면">⛶</button><button id="btnMenu" aria-label="일시정지">Ⅱ</button></div>
       <div id="riders" class="riders"></div>
     </div>
 
@@ -836,7 +837,7 @@ const R = {
     }
   },
   // 고급 3D 를 더 쓸 수 없을 때(느림·오류·GPU 끊김) 가벼운 화면으로 내려간다
-  fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
+  fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
 
   setRoute(rt) {
     this.route = rt; this.theme = THEMES[rt.def.theme]; this.mix.clear(); this.sky = 0; this.pitch = 0; this.bgY = null; this.draw = DRAW_MAX;
@@ -1692,6 +1693,12 @@ const T3_AIR_FS = 'uniform vec3 uCol; uniform float uTime, uAmt; varying float v
   ' if (dot(q, q) > 0.25) discard; gl_FragColor = vec4(uCol * (0.85 + 0.3 * fract(vPh * 5.1)), vA * uAmt);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
 // 카메라 시점: back = 내 라이더 뒤로 몇 m, h = 길 위 높이, ahead·ty = 바라보는 점(라이더 앞 몇 m, 길 위 높이), side = 옆으로 비킨 거리, hide = 이보다 뒤에 있는 라이더는 안 그림(카메라를 가리므로)
+// 시간대(settings.tod): 코스의 빛과 하늘만 바꾼다. 밤 코스에는 쓰지 않는다. el = 해 높이(도)
+const T3_TOD = {
+  morning: { name: '아침', sky: ['#7fb0e8', '#ffe6d6'], haze: '#f4e2da', cloud: '#fff3ec', sun3: '#ffe9c8', el: 19, sunC: '#ffe0b8', sunI: 2.8, hemi: ['#e0e6ff', '#7f8a70', 1.7], fog: [0.62, 0.86] },
+  noon:    { name: '한낮', sky: ['#3f8fe0', '#bfe2f8'], haze: '#cfe6f3', cloud: '#ffffff', sun3: '#fff7d6', el: 54, sunC: '#fff6e4', sunI: 3.0, hemi: ['#cfe6ff', '#74926a', 1.75], fog: [1, 1] },
+  sunset:  { name: '노을', sky: ['#e8743f', '#ffdca3'], haze: '#ffdcb0', cloud: '#ffd9c2', sun3: '#fff1c4', el: 12, sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [0.85, 0.96] }
+};
 const T3_CAMS = [
   { name: '기본', back: CAM_BACK, h: CAM_H, ahead: 16, hide: 3.6 },
   { name: '가까이', back: 3.7, h: 1.75, ahead: 14, ty: 1.0, hide: 1.2 },
@@ -1775,6 +1782,7 @@ const T3 = {
     this.q = q; if (!this.ok) return;
     this.rd.shadowMap.enabled = q < 2; this.sun.castShadow = q < 2;
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
+    { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; oc.updateProjectionMatrix(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
     const want = q < 2 ? 1 : undefined, sm = this.sky.material; if (sm.defines.T3_CLOUDS !== want) { if (want) sm.defines.T3_CLOUDS = 1; else delete sm.defines.T3_CLOUDS; sm.needsUpdate = true; }
     this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; this.fillAt = -1e9;
   },
@@ -1825,7 +1833,12 @@ const T3 = {
   /* --- 코스가 정해지면 --- */
   setRoute(rt, th) {
     if (!this.ok) return;
-    const P = this.P = T3_TH[rt.def.theme] || T3_TH.hills, C = c => new THREE.Color(c);
+    let P = T3_TH[rt.def.theme] || T3_TH.hills; const C = c => new THREE.Color(c), tod = !P.night && typeof Store !== 'undefined' && T3_TOD[Store.d.settings.tod];
+    if (tod) {      // 시간대를 골랐으면 빛·하늘·안개만 바꾼 사본을 쓴다 (땅·나무 색은 코스 그대로)
+      P = Object.assign({}, P, { sun: [P.sun[0], tod.el], sunC: tod.sunC, sunI: tod.sunI, hemi: [tod.hemi[0], '#' + C(P.hemi[1]).lerp(C(tod.hemi[1]), 0.5).getHexString(), tod.hemi[2]], fog: [P.fog[0] * tod.fog[0], P.fog[1] * tod.fog[1]] });
+      th = Object.assign({}, th, { sky: tod.sky, haze: tod.haze, cloud: tod.cloud, sun: [th.sun[0], th.sun[1], tod.sun3] });
+    }
+    this.P = P; this.tod = tod ? Store.d.settings.tod : '';
     this.rt = rt; this.th = th; this.pc = this.path(rt); this.seed = hashStr(rt.id) % 977; this.wl = rt.minE - (P.water ? P.water.wl : 1);
     this.clear();
     { const hsl = {}, gr = C(th.grass[0]); gr.getHSL(hsl); gr.setHSL(hsl.h, hsl.s * 0.82, hsl.l);      // 풀색은 채도를 조금 낮춘다 (형광빛이 돌지 않게)
@@ -2379,7 +2392,7 @@ const T3 = {
     this.sky.position.copy(cam.position); this.backG.position.set(px, py - CAM_H, pz); this.skyU.uTime.value = this.time; this.grassU.value = this.time;
     if (this.airOn) { const U = this.airU, A = this.P.air; U.uCam.value.copy(cam.position); U.uTime.value = this.time; U.uScale.value = f * ([1, 0.75, 0.6][this.q] || 1); U.uAmt.value = A.high ? g3step(A.high, A.high + 0.22, (cy0 - rt.minE) / this.tc.span) : 1; this.air.visible = this.q < 2 && U.uAmt.value > 0.01; }
     if (this.water.visible) { this.water.position.set(Math.round(px / 64) * 64, this.wl, Math.round(pz / 64) * 64); this.waterU.uTime.value = this.time; this.waterU.uOff.value.set(this.ox % 1024, this.oz % 1024); }
-    const mp = this.at(me.z, pt), sx = mp.x - this.ox, sz = mp.z - this.oz, sd = this.sunDir, fx = Math.sin(this.yaw) * 22, fz = -Math.cos(this.yaw) * 22;
+    const mp = this.at(me.z, pt), sx = mp.x - this.ox, sz = mp.z - this.oz, sd = this.sunDir, fd = (this.shR || 46) - 24, fx = Math.sin(this.yaw) * fd, fz = -Math.cos(this.yaw) * fd;
     this.sun.target.position.set(sx + fx, mp.y, sz + fz); this.sun.position.set(sx + fx + sd.x * 200, mp.y + sd.y * 200, sz + fz + sd.z * 200); this.sun.target.updateMatrixWorld();
     const rd = this.rd;
     if (this.fb) {      // 장면 → 밝은 곳만 1/4 크기로 → 가로·세로 흐림 두 번 → 합쳐서 화면에
@@ -5274,8 +5287,8 @@ const UI = {
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
-    $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); });
-    $('btnCam').addEventListener('click', () => this.nextCam());
+    $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
+    $('btnCam').addEventListener('click', () => this.nextCam()); $('btnCamQ').addEventListener('click', () => this.nextCam());
     document.addEventListener('keydown', e => { if ((e.key === 'c' || e.key === 'C') && Game.ride && !Game.ride.done && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) this.nextCam(); });      // C 키: 카메라 시점
     $('btnGfx').addEventListener('click', () => {      // 달리는 중에 화면 바꾸기: 고급 3D → 가벼운 3D → 2D → 고급 3D
       const next = R.t3 ? 'lite' : R.g3 ? '2d' : '3d'; S.gfx = next; Store.save(); $('optGfx').checked = next !== '2d';
@@ -5310,6 +5323,7 @@ const UI = {
       if (del) { const rt = ROUTES[del.dataset.del]; if (rt && confirm('「' + rt.def.name + '」 코스를 지울까요? 이 코스의 구간 기록과 최고 기록도 함께 지워져요.')) { Gpx.remove(del.dataset.del); this.renderHome(); $('gpxMsg').className = 'gpx-msg'; $('gpxMsg').textContent = '코스를 지웠어요.'; } return; }
       const b = e.target.closest('[data-route]'); if (!b) return; S.route = b.dataset.route; Store.save(); this.renderHome(); });
     $('lapRow').addEventListener('click', e => { const b = e.target.closest('[data-laps]'); if (!b) return; S.laps = +b.dataset.laps; Store.save(); this.renderHome(); });
+    $('todRow').addEventListener('click', e => { const b = e.target.closest('[data-tod]'); if (!b) return; S.tod = b.dataset.tod; Store.save(); this.renderHome(); });      // 시간대: 고급 3D 화면의 빛과 하늘
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
     $('workouts').addEventListener('click', e => {
       const del = e.target.closest('[data-wdel]');      // 내 워크아웃 지우기
@@ -5371,7 +5385,7 @@ const UI = {
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
   gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
-    $('btnCam').classList.toggle('hidden', !R.t3); if (R.t3) $('btnCam').textContent = '카메라: ' + (T3_CAMS[Store.d.settings.cam | 0] || T3_CAMS[0]).name; },      // 시점 바꾸기는 고급 3D 에서만
+    $('btnCam').classList.toggle('hidden', !R.t3); $('btnCamQ').classList.toggle('hidden', !R.t3); if (R.t3) $('btnCam').textContent = '카메라: ' + (T3_CAMS[Store.d.settings.cam | 0] || T3_CAMS[0]).name; },      // 시점 바꾸기는 고급 3D 에서만
   nextCam() { if (!R.t3) return; const S = Store.d.settings; S.cam = ((S.cam | 0) + 1) % T3_CAMS.length; T3.camMode = S.cam; Store.save(); this.gfxLabel(); if (Game.ride && !Game.ride.paused) { Game.toastQ.length = 0; Game.toast('카메라: ' + T3_CAMS[S.cam].name); } },
 
   async keepAwake(on) {
@@ -5389,7 +5403,7 @@ const UI = {
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');
     this.keepAwake(true); Sound.soft();
-    Game.start();
+    Game.start(); this.gfxLabel();      // (어떤 화면으로 켜졌는지는 시작한 뒤에야 안다 → 카메라 버튼 보이기)
   },
 
   renderSensors() {
@@ -5442,6 +5456,7 @@ const UI = {
     $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('myWoRow').classList.toggle('hidden', S.mode !== 'workout'); if (S.mode !== 'workout') $('myWoEdit').classList.add('hidden'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
+    for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     $('workouts').innerHTML = WORKOUTS.map(w => {
       const tot = w.steps.reduce((x, y) => x + y[0], 0);
       const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
