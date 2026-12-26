@@ -14,6 +14,7 @@ html=f'''<!DOCTYPE html>
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <link rel="manifest" href="manifest.webmanifest">
+<script defer src="three.min.js"></script>
 <title>인도어 라이드</title>
 <meta name="claude:search" content="인도어 라이드는 파워미터로 달리는 실내 자전거 게임이다. 블루투스 파워미터나 시뮬레이션 파워로 가상 코스 네 곳을 달리며 봇과 레이스하고, 구간 기록·워크아웃·FTP 테스트·레벨과 업적을 쌓는다. 뒤에서 본 3D 도로 화면에 파워·속도·경사 계기판이 겹쳐 보인다. 즈위프트 같은 인도어 사이클링 트레이너 앱, 로라 훈련 게임.">
 <style>
