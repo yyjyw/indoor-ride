@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>T3Life 미리 보기</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#111;font:13px system-ui,sans-serif;color:#fff}canvas{display:block}#nav{position:fixed;left:8px;top:6px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px}#nav a{color:#bfe3ff;margin-right:8px}</style>
+</head>
+<body>
+<div id="nav"></div>
+<script src="../three.min.js"></script>
+<script src="../src/04e-props.js"></script>
+<script src="../src/04g-life.js"></script>
+<script>
+/* 살아 있는 것들(T3Life) 모델을 눈으로 확인하는 화면.
+   ?mode=lineup&page=people|flags|vehicles|water|animals|small|sky[&row=N]   종류·변형을 줄 세워 본다 (주황 상자 = 키 1.75 m)
+   ?mode=scene&scene=finish|country|water|city&cam=0|1|2             너비 9 m 곧은 길 옆에 놓아 본다
+   &anim=1 이면 게임에서 쓸 움직임을 건다(사람 6 cm 2 Hz 들썩, 깃발 ±15°, 날개 ±35°, 배 ±3°). &t=초 를 주면 그 시각에 멈춘 화면. A 키로 켜고 끈다. */
+const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'lineup', page = Q.get('page') || 'people', sceneName = Q.get('scene') || 'finish', camNo = +(Q.get('cam') || 0);
+let animOn = Q.get('anim') === '1'; const fixedT = Q.get('t') === null ? null : +Q.get('t');
+const PAGES = ['people', 'flags', 'vehicles', 'water', 'animals', 'small', 'sky'], SCENES = ['finish', 'country', 'water', 'city'];
+if (!Q.get('bare')) document.getElementById('nav').innerHTML = PAGES.map(p => `<a href="?mode=lineup&page=${p}&anim=1">${p}</a>`).join('') + '<br>' + SCENES.map(s => `<a href="?mode=scene&scene=${s}&anim=1">${s}</a><a href="?mode=scene&scene=${s}&cam=1&anim=1">·2</a><a href="?mode=scene&scene=${s}&cam=2&anim=1">·3</a>`).join('') + ' (A: 움직임)';
+
+const E = { sky: '#8cc6f0', fog: '#cfe7f3', grass: '#63b356', road: '#5b6068', sh: '#8f9a7a', sun: [0.55, 0.8, 0.35], sunC: '#fff4d6', sunI: 2.6, hemi: ['#cfe6ff', '#5d7a4a', 1.2], water: '#3f8fc8' };
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(E.sky);
+scene.add(new THREE.HemisphereLight(E.hemi[0], E.hemi[1], E.hemi[2]));
+const sun = new THREE.DirectionalLight(E.sunC, E.sunI); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+function plane(w, d, c, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lam(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
+function label(text, x, y, z, s) {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 768, 64); g.fillStyle = '#fff'; g.font = '600 34px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(text, 12, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, depthTest: false })); sp.scale.set(12 * s, s, 1); sp.center.set(0, 0.5); sp.position.set(x, y, z); sp.renderOrder = 9; scene.add(sp);
+}
+function shadowBox(cx, cz, r) { const c = sun.shadow.camera; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1; c.far = r * 6; c.updateProjectionMatrix(); sun.target.position.set(cx, 0, cz); sun.position.set(cx + E.sun[0] * r * 3, E.sun[1] * r * 3, cz + E.sun[2] * r * 3); }
+function prop(kind, v, lod, h, x, y, z, ry) {       // T3Props 의 것 (배경용)
+  const I = T3Props.info(kind), m = new THREE.Mesh(T3Props.geo(kind, v, lod), T3Props.mat(kind));
+  m.position.set(x, y, z); m.scale.setScalar(I.unit === 'h' ? h : 1); m.rotation.y = ry || 0; m.castShadow = I.shadow; m.receiveShadow = I.shadow; scene.add(m); return m;
+}
+/* T3Life 의 것 하나를 놓는다. 따로 움직이는 부분(깃발 천·날개)은 info.pivot 자리에 붙이고, info.anim 에 맞는 움직임을 anims 에 넣는다 */
+const anims = [], ar = rng(5); let nTris = 0, nInst = 0;
+function life(kind, v, lod, x, y, z, ry) {
+  const I = T3Life.info(kind), g = new THREE.Group(), geo = T3Life.geo(kind, v, lod), m = new THREE.Mesh(geo, T3Life.mat(kind)), ph = ar() * 6.283;
+  m.castShadow = I.shadow; m.receiveShadow = I.shadow; g.add(m); g.position.set(x, y, z); g.rotation.y = ry || 0; scene.add(g);
+  nTris += T3Life.tris(geo); nInst++;
+  const parts = (I.parts || []).map(pk => { const J = T3Life.info(pk), pg = T3Life.geo(pk, v, 0), pm = new THREE.Mesh(pg, T3Life.mat(pk)); pm.position.fromArray(J.pivot); pm.castShadow = J.shadow; g.add(pm); nTris += T3Life.tris(pg); return pm; });
+  if (I.anim === 'bob') anims.push(t => { g.position.y = y + 0.06 * Math.max(0, Math.sin(t * 12.57 + ph)); });
+  if (I.anim === 'sway') anims.push(t => { g.rotation.z = 0.052 * Math.sin(t * 1.3 + ph); g.rotation.x = 0.03 * Math.sin(t * 0.9 + ph * 2); g.position.y = y + 0.05 * Math.sin(t * 1.1 + ph); });
+  if (kind === 'flag') anims.push(t => { parts[0].rotation.y = 0.26 * Math.sin(t * 2.2 + ph); });
+  if (kind === 'bird') anims.push(t => { const a = 0.61 * Math.sin(t * 9 + ph); parts[0].rotation.z = -a; parts[1].rotation.z = a; });
+  return g;
+}
+let camera;
+
+/* ---------- 줄 세워 보기 ---------- */
+function lineup() {
+  const all = (k, ry, lods) => { const I = T3Life.info(k), c = []; for (let l = 0; l < (lods || I.lods); l++) for (let v = 0; v < I.variants; v++) c.push([k, v, l, ry]); return c; };
+  const row = (labelText, colW, ...cells) => ({ label: labelText, colW, cells: cells.flat() });
+  let rows, rowD = 6, tilt = 0.45, ground = '#7fae6a', F = -1.1, V = -2.0, A = -0.5;
+  if (page === 'people') { rowD = 3.4; rows = [row('fan 0~7 (lod0): 내림·흔들기·만세·박수·전화·종·아이·깃발', 1.5, all('fan', F, 1).slice(0, 8)), row('fan 8~15 (lod0)', 1.5, all('fan', F, 1).slice(8)), row('fan lod1 0~15', 0.75, all('fan', F).slice(16)), row('fan 옆·뒤 (lod0)', 1.5, [0, 2, 4, 5, 7, 9, 11, 14].map((v, i) => ['fan', v, 0, i % 2 ? 2.2 : 0.3]))]; }
+  else if (page === 'flags') { rowD = 9; tilt = 0.4; rows = [row('flag + flag:cloth 0~5', 4, all('flag', -0.9).concat(all('flag', -0.9), all('flag', -0.9), all('flag', -0.9), all('flag', -0.9), all('flag', -0.9)).map((c, i) => [c[0], i, 0, c[3]])), row('banner 0~3 / tent 0~2', 4, all('banner', -0.1), all('tent', F)), row('bunting 0~1 / stage 0~1', 12, all('bunting', -1.2), all('stage', F))]; }
+  else if (page === 'vehicles') { rowD = 9; rows = [row('car 0~4', 6.5, all('car', V)), row('car 뒤 / truck 0~2', 6.5, [['car', 0, 0, 1.1], ['car', 1, 0, 1.1]], all('truck', V)), row('bus 0~1', 11, all('bus', V), [['bus', 0, 0, 1.1]]), row('motorbike 0~1', 3, all('motorbike', V), all('motorbike', 1.0), all('motorbike', -0.4))]; }
+  else if (page === 'water') { rowD = 9; ground = E.water; rows = [row('boat 0~1 / sailboat 0~1', 8, all('boat', V), all('sailboat', V)), row('duckboat 0~1 / heron', 4.5, all('duckboat', V), [['duckboat', 0, 0, 0.9], ['duckboat', 1, 0, 0.9]], all('heron', A), all('heron', -1.4)), row('bird 0~1 (+ wingL, wingR) / heron', 1.6, all('bird', V).map(c => [c[0], c[1], 0, c[3], 1.2]), all('bird', 1.0).map(c => [c[0], c[1], 0, c[3], 1.2]), all('bird', 0).map(c => [c[0], c[1], 0, c[3], 1.2]), all('heron', A))]; }
+  else if (page === 'animals') { rowD = 4; rows = ['cow', 'horse', 'sheep', 'dog'].map(k => row(k + ' (lod0 · lod1)', 3.2, all(k, A))); rows.push(row('앞에서: cow horse sheep dog', 3.2, ['cow', 'horse', 'sheep', 'dog'].map(k => [k, 0, 0, -1.4]), ['cow', 'horse', 'sheep', 'dog'].map(k => [k, 1, 0, 0.6]))); }
+  else if (page === 'small') { rowD = 6.5; rows = [row('cone / haybale 0~2 / mailbox / vending 0~2 / scarecrow', 3, all('cone', 0), all('haybale', -0.6), all('mailbox', F), all('vending', F), all('scarecrow', F)), row('busstop / bikerack / picnic 0~3 / streetclock', 5, all('busstop', F), all('bikerack', F), all('picnic', 0.3), all('streetclock', -0.4)), row('signboard 0~3', 8, all('signboard', F))]; }
+  else { rowD = 30; tilt = 0.3; rows = [row('hotair 0~2 / paraglider 0~2 / kite 0~1', 17, all('hotair', 0.3), all('paraglider', V), all('kite', 0.4))]; }
+  if (Q.get('row') !== null) { rows = [rows[+Q.get('row')]]; if (Q.get('from') !== null) rows[0].cells = rows[0].cells.slice(+Q.get('from'), +Q.get('from') + +(Q.get('n') || 3)); }        // &row=N: 그 줄만 크게, &from=i&n=k: 그 줄의 i 번째부터 k 개만
+  const W = Math.max(...rows.map(r => r.cells.length * r.colW)), D = rows.length * rowD;
+  plane(W * 3 + 400, D * 3 + 400, ground, W / 2, 0, -D / 2);
+  let maxH = 2;
+  rows.forEach((r, ri) => {
+    const z = -ri * rowD;
+    const ref = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.75, 0.3), lam('#ff8a1f')); ref.position.set(-1.2, 0.875, z); ref.castShadow = true; scene.add(ref);
+    label(r.label, -2, 0.1, z + rowD * 0.4, Math.max(0.35, W * 0.016));
+    r.cells.forEach((c, ci) => { const I = T3Life.info(c[0]); maxH = Math.max(maxH, I.size[1] + (c[4] || 0)); life(c[0], c[1], c[2], (ci + 0.5) * r.colW, c[4] || 0, z, c[3]); });
+  });
+  const hw = W / 2 + 2, vh = (D * Math.sin(tilt) + maxH * Math.cos(tilt)) / 2 + 1, asp = innerWidth / innerHeight, half = Math.max(hw, vh * asp);
+  camera = new THREE.OrthographicCamera(-half, half, half / asp, -half / asp, 1, 2000);
+  const cx = W / 2 - 1, cz = -D / 2 + rowD / 2, cy = maxH * 0.3;
+  camera.position.set(cx, cy + 300 * Math.sin(tilt), cz + 300 * Math.cos(tilt)); camera.lookAt(cx, cy, cz);
+  shadowBox(cx, cz, Math.max(W, D) * 0.62 + 10);
+}
+
+/* ---------- 길가에 놓아 보기: 너비 9 m 곧은 평지 길 ---------- */
+function road9(L, water) {
+  plane(1200, L + 600, E.grass, 0, -0.02, -L / 2);
+  if (water) plane(600, L + 600, E.water, 6.5 + 300, -0.005, -L / 2);
+  plane(10.2, L + 40, E.sh, 0, 0, -L / 2); plane(9, L + 40, E.road, 0, 0.01, -L / 2);
+  for (const x of [-4.2, 4.2]) plane(0.15, L + 40, '#f3f3ee', x, 0.02, -L / 2);
+  for (let z = 0; z > -L; z -= 12) plane(0.15, 6, '#f2c230', 0, 0.02, z);
+}
+const side = (x, ry) => x > 0 ? Math.PI + (ry || 0) : (ry || 0);     // 방향 있는 것: 오른쪽에 놓으면 180° 돌린다
+function finishScene() {
+  const r = rng(11); road9(300);
+  const arch = T3Props.arch('finish'); arch.position.set(0, 0, -46); scene.add(arch);
+  for (let i = 0; i < 26; i++) { const z = 6 - i * 4, k = 'barrier' + 'RWB'[i % 3]; prop(k, 0, 0, 1, -4.95, 0, z, 0); prop(k, 0, 0, 1, 4.95, 0, z, Math.PI); }
+  for (let i = 0; i < 64; i++) {                // 방호벽 뒤 응원하는 사람들: 달려오는 쪽(+Z)을 살짝 본다
+    const s = r() < 0.5 ? -1 : 1, z = -2 - r() * 62, x = s * (5.55 + r() * r() * 2.4), v = Math.floor(r() * 16), d = Math.hypot(x, z - 8);
+    life('fan', v, d > 38 ? 1 : 0, x, 0, z, side(x, -s * (0.15 + r() * 0.5)) + (s > 0 ? 0 : 0));
+  }
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { life('flag', i + (s > 0 ? 3 : 0), 0, s * 8.6, 0, -6 - i * 11, 0); }
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) life('banner', i + (s > 0 ? 2 : 0), 0, s * 5.35, 0, -3 - i * 9, side(s));
+  for (const s of [-1, 1]) for (const z of [-22, -34, -58]) life('bunting', z === -34 ? 1 : 0, 0, s * 9.6, 0, z, side(s));
+  life('tent', 1, 0, -11.5, 0, -14, 0); life('tent', 0, 0, -11.5, 0, -18.5, 0); life('tent', 2, 0, 11.6, 0, -20, Math.PI);
+  life('stage', 0, 0, 11.2, 0, -37, Math.PI); life('stage', 1, 0, -11.5, 0, -40, 0);
+  [3, 5, 2].forEach((v, i) => life('fan', v, 0, 10.6, 1.05 - [0, 0.2, 0.35][i], -37 + [0, -1, 1][i], Math.PI));      // 시상대 위 세 사람
+  for (let i = 0; i < 7; i++) life(i === 4 ? 'truck' : 'car', i, 0, -16.5, 0, -8 - i * 5.6, i % 3 ? 0 : Math.PI);
+  for (let i = 0; i < 4; i++) life('car', i + 2, 0, 16.5, 0, -8 - i * 5.4, Math.PI);
+  life('motorbike', 0, 0, 2.6, 0, -24, 0); life('motorbike', 1, 0, -2.2, 0, -60, 0);
+  for (const z of [-40, -43, -49, -52]) for (const s of [-1, 1]) life('cone', 0, 0, s * 4.4, 0, z, 0);
+  life('signboard', 0, 0, -11, 0, -52, 0); life('signboard', 2, 0, 11, 0, -56, Math.PI);
+  life('hotair', 0, 0, -70, 30, -260, 0); life('hotair', 1, 0, 50, 45, -330, 0);
+  for (let i = 0; i < 14; i++) { const s = i % 2 ? -1 : 1; prop(i % 3 ? 'tree' : 'tree2', i, 0, 7 + r() * 3, s * (22 + r() * 14), 0, -5 - i * 9, r() * 6); }
+  cam([[0, 2.2, 8], [0, 2.2, -32]], [[1.5, 1.7, -6], [-8, 1.3, -17]], [[-2.5, 1.7, -30], [14, 1.6, -38]]);
+}
+function countryScene() {
+  const r = rng(23); road9(300);
+  for (let i = 0; i < 30; i++) prop('fence', i % 2, 0, 1, -7.6, 0, 6 - i * 4, 0);
+  for (let i = 0; i < 16; i++) life('haybale', i % 5 === 4 ? 2 : 0, 0, -12 - r() * 26, 0, -10 - i * 5.5 - r() * 3, r() * 3.1);
+  for (let i = 0; i < 7; i++) life('haybale', 1, 0, 9 + r() * 16, 0, -6 - i * 9 - r() * 4, r() * 3.1);
+  for (let i = 0; i < 9; i++) life('cow', i, i > 5 ? 1 : 0, -10 - r() * 22, 0, -6 - i * 7 - r() * 4, r() * 6.28);
+  for (let i = 0; i < 6; i++) life('horse', i, i > 3 ? 1 : 0, 9 + r() * 20, 0, -12 - i * 9 - r() * 4, r() * 6.28);
+  for (let i = 0; i < 7; i++) life('sheep', i, i > 4 ? 1 : 0, 10 + r() * 8, 0, -4 - r() * 12, r() * 6.28);
+  life('scarecrow', 0, 0, -9.5, 0, -15, 0); life('scarecrow', 0, 0, 12, 0, -40, Math.PI);
+  life('truck', 2, 0, -6.0, 0, -11, 0); life('truck', 0, 0, 6.0, 0, -44, Math.PI);
+  life('dog', 0, 0, -5.4, 0, -4, 0.3); life('dog', 3, 0, 5.6, 0, -9, 2.6); life('fan', 0, 0, -5.6, 0, -6.5, -0.3); life('fan', 6, 0, 6.3, 0, -9.5, Math.PI + 0.3);
+  life('kite', 0, 0, 14, 16, -50, 0.5); life('paraglider', 0, 0, -30, 40, -160, 0.6); life('paraglider', 1, 0, 40, 60, -260, -0.4); life('hotair', 2, 0, 10, 50, -380, 0);
+  for (let i = 0; i < 12; i++) { const s = i % 2 ? -1 : 1; prop(i % 2 ? 'treeA' : 'tree', i, 0, 6 + r() * 3, s * (38 + r() * 20), 0, -10 - i * 12, r() * 6); }
+  for (let i = 0; i < 6; i++) life('bird', i, 0, -20 + r() * 40, 9 + r() * 8, -30 - r() * 60, r() * 6.28);
+  cam([[0, 2.2, 8], [-3, 1.5, -30]], [[0, 1.7, -2], [-14, 1.0, -22]], [[0, 1.7, -2], [14, 1.0, -18]]);
+}
+function waterScene() {
+  const r = rng(37); road9(400, true);
+  for (let i = 0; i < 40; i++) prop('reed', i, 0, 1.2 + r() * 0.7, 6 + r() * 1.6, 0, 4 - i * 2.4 - r(), r() * 6);
+  [[42, -60, 0], [95, -150, 0], [64, -105, 1], [150, -220, 1], [28, -34, 1]].forEach((p, i) => life('boat', p[2], 0, p[0], 0, p[1], 0.4 + i * 1.3));
+  [[36, -44], [120, -190], [75, -80], [190, -120]].forEach((p, i) => life('sailboat', i, 0, p[0], 0, p[1], 2.2 + i * 0.9));
+  [[13, -16, 0.9], [19, -29, -2.4], [11.5, -41, 0.3], [25, -22, 2.0]].forEach((p, i) => life('duckboat', i, 0, p[0], 0, p[1], p[2]));
+  [[7.4, -8, 2.6], [8.6, -25, -0.5], [7.0, -43, 1.2]].forEach(p => life('heron', 0, 0, p[0], 0, p[1], p[2]));
+  for (let i = 0; i < 10; i++) life('bird', i, 0, 4 + r() * 26, 5 + r() * 9, -14 - r() * 50, 0.4 + r() * 0.8);
+  life('picnic', 0, 0, -7.5, 0, -8, 0.2); life('picnic', 1, 0, -9, 0, -20, 0.9); life('picnic', 2, 0, -7.8, 0, -33, 0);
+  life('streetclock', 0, 0, -5.6, 0, -14, 0); life('fan', 4, 0, -5.5, 0, -5, 0); life('fan', 8, 0, -6.2, 0, -19, -0.4); life('dog', 1, 0, -5.6, 0, -18, 0.5);
+  prop('bench', 0, 0, 1, -5.6, 0, -26, 0);
+  for (let i = 0; i < 10; i++) prop(i % 2 ? 'tree2' : 'tree', i, 0, 7 + r() * 3, -(11 + r() * 14), 0, -3 - i * 11, r() * 6);
+  cam([[0, 2.2, 8], [7, 1.5, -40]], [[2, 1.7, -4], [16, 0.8, -24]], [[0, 12, 0], [60, 0, -90]]);
+}
+function cityScene() {
+  const r = rng(41); road9(300);
+  plane(5, 340, '#b9bcc2', -7.2, 0.012, -150); plane(5, 340, '#b9bcc2', 7.2, 0.012, -150);     // 보도
+  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) prop('lamp', 0, 0, 5.6, s * 5.1, 0, -4 - i * 18, side(s));
+  life('busstop', 0, 0, 6.6, 0, -13, Math.PI); life('bus', 0, 0, 2.6, 0, -33, 0); life('bus', 1, 0, -2.4, 0, -78, Math.PI);
+  for (let i = 0; i < 6; i++) life(i === 3 ? 'truck' : 'car', i + 1, 0, -3.5, 0, -6 - i * 5.6, Math.PI);
+  life('car', 3, 0, 3.4, 0, -52, 0); life('car', 4, 0, 3.4, 0, -8, 0);
+  life('vending', 0, 0, -8.2, 0, -5, 0); life('vending', 1, 0, -8.2, 0, -6.1, 0); life('mailbox', 0, 0, -5.4, 0, -3.5, 0);
+  life('bikerack', 0, 0, 8.3, 0, -5.5, Math.PI); life('streetclock', 0, 0, 5.6, 0, -22, 0); life('bikerack', 0, 0, -8.0, 0, -12, 0);
+  life('signboard', 1, 0, -10.5, 0, -24, 0); life('signboard', 3, 0, 10.5, 0, -40, Math.PI);
+  for (const z of [-26, -28, -30]) life('cone', 0, 0, 0.9, 0, z, 0);
+  [[6.3, -12.2, 4], [6.9, -13.4, 0], [6.1, -14.6, 9], [-6.4, -8, 12], [-6.8, -16, 1], [7.4, -24, 7], [-6.1, -27, 14]].forEach(p => life('fan', p[2], 0, p[0], 0.012, p[1], side(p[0], 0.3)));
+  life('motorbike', 0, 0, -0.6, 0, -18, 0); life('dog', 2, 0, -6.0, 0.012, -9, 0.2);
+  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) prop('tree2', i, 0, 7 + r() * 2, s * 9.2, 0, -8 - i * 14, r() * 6);
+  cam([[0, 2.2, 8], [0, 1.6, -30]], [[1, 1.7, -4], [9, 1.2, -14]], [[0.5, 1.7, 2], [-9, 1.2, -8]]);
+}
+function cam(...c) {
+  const C = c[Math.min(camNo, c.length - 1)];
+  camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 2500); camera.position.fromArray(C[0]); camera.lookAt(C[1][0], C[1][1], C[1][2]);
+  scene.fog = new THREE.Fog(E.fog, 120, 900); shadowBox(C[0][0] * 0.5 + C[1][0] * 0.5, C[0][2] - 38, 62);
+}
+
+if (mode === 'scene') ({ finish: finishScene, country: countryScene, water: waterScene, city: cityScene })[sceneName](); else lineup();
+window.__stats = { tris: nTris, inst: nInst };
+addEventListener('keydown', e => { if (e.key === 'a' || e.key === 'A') animOn = !animOn; });
+let frames = 0;
+function loop(ms) { const t = fixedT === null ? ms / 1000 : fixedT; if (animOn) for (const f of anims) f(t); renderer.render(scene, camera); if (++frames === 3) window.__ready = true; requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+/* 검사용 (tests/life_check.py 가 읽는다) */
+window.__tris = () => T3Life.kinds.map(k => { const I = T3Life.info(k), o = { kind: k, v: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Life.tris(T3Life.geo(k, v, l))); o.v.push(a); } return o; });
+window.__sizes = () => T3Life.kinds.map(k => { const I = T3Life.info(k), b = new THREE.Box3(); for (let v = 0; v < I.variants; v++) b.union(T3Life.geo(k, v, 0).boundingBox); return { kind: k, size: [b.max.x - b.min.x, b.max.y, b.max.z - b.min.z].map(x => +x.toFixed(2)), min: [b.min.x, b.min.y, b.min.z].map(x => +x.toFixed(2)), info: I.size }; });
+// 삼각형 한도 [lod0, lod1]
+const BUDGET = { fan: [180, 50], 'flag:cloth': [80], tent: [80], car: [260], truck: [260], bus: [220], motorbike: [300], heron: [60], cow: [160, 50], horse: [160, 50], sheep: [160, 50], dog: [160, 50] };
+window.__audit = () => {
+  const bad = [];
+  for (const k of T3Life.kinds) { const I = T3Life.info(k); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {
+    const g = T3Life.geo(k, v, l), a = g.attributes.position.array, bb = g.boundingBox, n = T3Life.tris(g), id = k + ' v' + v + ' lod' + l;
+    for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
+    for (const at of ['normal', 'color']) { const A = g.attributes[at]; if (!A || A.count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음'); else for (const x of A.array) if (!isFinite(x)) { bad.push(id + ': ' + at + ' NaN'); break; } }
+    if (BUDGET[k] && n > BUDGET[k][l]) bad.push(id + ': 삼각형 ' + n + ' > ' + BUDGET[k][l]);
+    if (n < 2) bad.push(id + ': 삼각형이 거의 없음');
+    if (g !== T3Life.geo(k, v, l) || T3Life.mat(k) !== T3Life.mat('fan')) bad.push(id + ': 캐시 안 됨');
+    const sz = [bb.max.x - bb.min.x, bb.max.y, bb.max.z - bb.min.z];
+    if (l === 0) for (let i = 0; i < 3; i++) if (sz[i] > I.size[i] * 1.08 + 0.05) bad.push(id + ': 크기 ' + 'xyz'[i] + ' ' + sz[i].toFixed(2) + ' > info ' + I.size[i]);
+    if (!I.part && bb.min.y < -(I.draft || 0.3) - 0.11) bad.push(id + ': 바닥 아래로 ' + bb.min.y.toFixed(2));
+  } }
+  const B = T3Life.info('bird'), bt = v => B.parts.reduce((s, p) => s + T3Life.tris(T3Life.geo(p, v)), T3Life.tris(T3Life.geo('bird', v)));
+  for (let v = 0; v < B.variants; v++) if (bt(v) > 40) bad.push('bird v' + v + ' 전체 삼각형 ' + bt(v) + ' > 40');
+  for (const k of T3Life.kinds) { const I = T3Life.info(k); for (const p of I.parts || []) if (!T3Life.info(p) || !T3Life.info(p).pivot) bad.push(k + ': 부분 ' + p + ' 의 pivot 없음'); }
+  return bad;
+};
+</script>
+</body>
+</html>
