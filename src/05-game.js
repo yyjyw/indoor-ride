@@ -165,11 +165,16 @@ const Game = {
   woTick() {
     const r = this.ride, w = r.wo, st = w.def.steps[w.i], target = st[1] * r.ftp;
     w.ts++; w.el++;
-    if (st[1] >= 0.75) { w.work++; if (w.def.ftpTest ? r.power >= target * 0.85 : Math.abs(r.power - target) <= target * 0.1) w.ok++; }
+    if (st[1] >= 0.75) { w.work++; if (w.def.ftpTest || w.def.ramp ? r.power >= target * 0.85 : Math.abs(r.power - target) <= target * 0.1) w.ok++; }
+    if (w.def.ramp && w.i >= 1) {      // 램프 테스트: 목표의 85% 를 10초 넘게 못 내면 끝 (3단계까지는 봐준다)
+      w.fail = r.power < target * 0.85 ? (w.fail || 0) + 1 : 0;
+      if (w.fail === 5 && w.i >= 3) { this.toast('파워가 떨어졌어요 — 5초 안에 목표로 올리지 못하면 테스트가 끝나요'); Voice.say('파워가 떨어졌어요. 올리지 못하면 테스트가 끝나요', 2); }
+      if (w.fail >= 10 && w.i >= 3) { w.done = true; w.rampEnd = w.i; Sound.good(); this.finish(true); return; }
+    }
     if (w.def.ftpTest && st[1] >= 1) { w.tsum += r.power; w.tn++; }
     const left = st[0] - w.ts;
     if (left > 0 && left <= 3) Sound.tick();
-    if (left === 10 && st[0] >= 60 && w.def.steps[w.i + 1]) Voice.say('10초 뒤, ' + w.def.steps[w.i + 1][2]);      // 긴 단계가 끝나기 전에 미리 알려 준다
+    if (left === 10 && st[0] >= 60 && !(w.def.ramp && w.i >= 1) && w.def.steps[w.i + 1]) Voice.say('10초 뒤, ' + w.def.steps[w.i + 1][2]);      // 긴 단계가 끝나기 전에 미리 알려 준다
     if (left <= 0) {
       w.i++; w.ts = 0;
       if (w.i >= w.def.steps.length) { w.done = true; Sound.good(); this.finish(true); return; }
@@ -197,7 +202,8 @@ const Game = {
       tb.sort((a, b) => (a.t != null && b.t != null) ? a.t - b.t : b.pos - a.pos);
       res.table = tb; res.field = tb.length; res.place = tb.findIndex(x => x.me) + 1;
     }
-    if (r.wo) { res.woScore = r.wo.work ? Math.round(r.wo.ok / r.wo.work * 100) : 0; if (r.wo.def.ftpTest && r.wo.tn >= 1100) res.newFtp = Math.round(r.wo.tsum / r.wo.tn * 0.95); }
+    if (r.wo) { res.woScore = r.wo.work ? Math.round(r.wo.ok / r.wo.work * 100) : 0; if (r.wo.def.ftpTest && r.wo.tn >= 1100) res.newFtp = Math.round(r.wo.tsum / r.wo.tn * 0.95);
+      if (r.wo.def.ramp && r.wo.done && r.wo.i >= 6 && best[60] > 0) { res.newFtp = Math.round(best[60] * 0.75); res.ftpHow = '최고 1분 파워 ' + best[60] + ' W의 75%'; } }
 
     Train.score(res, r.sp);      // IF·TSS, 새 최고 파워, FTP 올리기 제안
 

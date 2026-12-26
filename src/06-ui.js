@@ -238,7 +238,7 @@ const UI = {
         '</div><p class="hint">IF는 FTP에 견준 강도예요(1.00이면 FTP와 같은 세기). TSS는 강도와 시간을 합친 훈련량이고, FTP로 1시간을 타면 100이에요. ' + Train.formText(F) + '</p></div>';
     }
     if (res.saved && res.ftpUp) h += '<div class="card" id="ftpUpCard"><h2>FTP를 ' + res.ftpUp + ' W로 올릴까요?</h2><p>이번 라이드의 ' + (res.ftpFrom === 1200 ? '최고 20분 파워 ' + res.ftpBase + ' W의 95%' : '최고 8분 파워 ' + res.ftpBase + ' W의 90%(20분을 못 채워서 낮춰 잡은 값)') + ' → <b class="hl">' + res.ftpUp + ' W</b> (현재 설정 ' + res.ftp + ' W)' + (res.sim ? ' · 시뮬레이션으로 낸 값이에요.' : '') + '</p><button class="btn" data-act="ftp" data-v="' + res.ftpUp + '">FTP를 ' + res.ftpUp + ' W로 올리기</button></div>';
-    if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>20분 평균의 95% → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
+    if (res.newFtp) h += '<div class="card"><h2>FTP 테스트 결과</h2><p>' + (res.ftpHow || '20분 평균의 95%') + ' → <b class="hl">' + res.newFtp + ' W</b> (현재 설정 ' + res.ftp + ' W)</p><button class="btn" data-act="ftp" data-v="' + res.newFtp + '">FTP를 ' + res.newFtp + ' W로 바꾸기</button></div>';
     if (res.mode === 'workout' && res.woScore) h += '<div class="card"><h2>워크아웃 정확도</h2><p><b class="hl">' + res.woScore + '%</b> — 목표 파워 ±10% 안에 머문 시간 비율</p></div>';
     if (res.coachN >= 30) h += '<div class="card"><h2>오르막 폼</h2><p><b class="hl">' + res.coach + '%</b> — 오르막 ' + fmtTime(res.coachN) + ' 가운데 목표 회전수(무거운 기어)를 지킨 시간 비율</p></div>';
     const k = res.track, nS = k ? k.p.length : 0;

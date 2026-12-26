@@ -120,10 +120,10 @@ const R = {
   /* --- 한 프레임 그리기 --- */
   frame(v) {
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
-    if (this.g3 && !this.lock3d) {      // 3D 가 너무 느리면(초당 24장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 느리면 2D 로 돌아간다
+    if (this.g3 && !this.lock3d) {      // 3D 가 느리면(초당 36장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 초당 24장이 안 되면 2D 로 돌아간다
       const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
       if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-      this.slow3 = this.fint > 42 ? this.slow3 + 1 : 0;
+      this.slow3 = this.fint > (this.q3 ? 42 : 28) ? this.slow3 + 1 : 0;
       if (this.slow3 > 120) { this.slow3 = 0; this.fint = 16; if (!this.q3) { this.q3 = 1; this.resize(); } else { this.use3d(false); this.fell = true; if (typeof Game !== 'undefined' && Game.toast) Game.toast('기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); } }
     }
     const camZ = ((v.camZ % L) + L) % L, base = Math.floor(camZ / SEG), frac = camZ - base * SEG;

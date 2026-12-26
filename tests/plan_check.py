@@ -23,7 +23,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto((ROOT/'index.html').as_uri()); await pg.wait_for_timeout(300)
         ev=pg.evaluate
-        check('코스 8개, 워크아웃 12개', await ev("document.querySelectorAll('[data-route]').length")==8 and await ev('WORKOUTS.length')==12)
+        check('코스 8개, 워크아웃 13개', await ev("document.querySelectorAll('[data-route]').length")==8 and await ev('WORKOUTS.length')==13)
         check('제주 코스 12 km', await ev('ROUTES.jeju.len')==12000, await ev('ROUTES.jeju.len'))
         tot = await ev("JSON.stringify(WORKOUTS.map(w=>[w.id, w.steps.reduce((a,s)=>a+s[0],0)/60, w.desc]))")
         print('INFO  workouts(min):', tot)
