@@ -12,31 +12,50 @@ const T3_CH = 50, T3_AHEAD = 9, T3_BACK = 1, T3_NEAR = 150;   // 덩이 = 50칸(
 // trees 먼 나무, dens 한 칸·한쪽에 심는 수, sun [방위(도, 진행 방향 기준 오른쪽 +), 높이(도)], fog [시작, 끝], ridge 먼 산 실루엣 높이
 const T3_TH = {
   river:   { flowers: ['#ffffff', '#ffd84a', '#f3a0cc'], A: [32, 36], sc: 260, pw: 1.3, wood: '#3d8a4e', rock: '#857c6a', fields: ['#b0be5c', '#60964e', '#968458'], water: { to: 95, wl: 1.0 }, tuft: ['bush', 'bush', 'reed'], trees: ['tree', 'tree', 'tree2'], dens: 0.55, sun: [38, 46], sunC: '#fff2d8', sunI: 2.9, hemi: ['#cfe6ff', '#6f8f5a', 1.75], fog: [260, 860], ridge: [0.085, 0.045] },
-  hills:   { air: { n: 150, col: '#e58a2e', size: 0.13, fall: 1.0, wind: [0.9, 0.3] }, flowers: ['#f48fc0', '#ffffff', '#d95fa8', '#ffd84a'], A: [64, 64], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: ['#c4aa54', '#80963e', '#a67a4c'], tuft: ['bushA', 'bushA', 'rock'], trees: ['treeA', 'treeB', 'tree'], dens: 0.5, sun: [-24, 13], sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [220, 840], ridge: [0.11, 0.06] },
-  alpine:  { air: { n: 420, col: '#ffffff', size: 0.07, fall: 1.7, wind: [1.2, 0.4], high: 0.5, lit: 2.2 }, flowers: ['#ffffff', '#ffd84a', '#8f84f5'], A: [230, 230], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', tuft: ['bush', 'rock', 'rock'], trees: ['pine', 'pine', 'pineS'], dens: 0.8, snow: true, sun: [-30, 50], sunC: '#fffaf0', sunI: 3.1, hemi: ['#cfe2ff', '#6c8470', 1.7], fog: [300, 880], ridge: [0.19, 0.10] },
+  hills:   { cover: 0.24, air: { n: 150, col: '#e58a2e', size: 0.13, fall: 1.0, wind: [0.9, 0.3] }, flowers: ['#f48fc0', '#ffffff', '#d95fa8', '#ffd84a'], A: [64, 64], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: ['#c4aa54', '#80963e', '#a67a4c'], tuft: ['bushA', 'bushA', 'rock'], trees: ['treeA', 'treeB', 'tree'], dens: 0.5, sun: [-24, 13], sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [220, 840], ridge: [0.11, 0.06] },
+  alpine:  { cover: 0.34, air: { n: 420, col: '#ffffff', size: 0.07, fall: 1.7, wind: [1.2, 0.4], high: 0.5, lit: 2.2 }, flowers: ['#ffffff', '#ffd84a', '#8f84f5'], A: [230, 230], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', tuft: ['bush', 'rock', 'rock'], trees: ['pine', 'pine', 'pineS'], dens: 0.8, snow: true, sun: [-30, 50], sunC: '#fffaf0', sunI: 3.1, hemi: ['#cfe2ff', '#6c8470', 1.7], fog: [300, 880], ridge: [0.19, 0.10] },
   blossom: { air: { n: 300, col: '#ffd3e2', size: 0.1, fall: 0.75, wind: [0.7, 0.5], lit: 1.9 }, flowers: ['#ffe14a', '#ffffff', '#ffe14a'], A: [80, 80], sc: 220, pw: 1.3, wood: '#4f9455', rock: '#857c6a', tuft: ['bush'], trees: ['treeC', 'treeF', 'treeC2', 'treeF'], dens: 0.8, sun: [34, 44], sunC: '#fff3e2', sunI: 2.9, hemi: ['#e2ecff', '#7c9a68', 1.8], fog: [240, 840], ridge: [0.10, 0.05] },
-  forest:  { air: { n: 90, col: '#d9d06a', size: 0.11, fall: 0.8, wind: [0.5, 0.2] }, flowers: ['#ffffff', '#c9a0ff'], A: [100, 100], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', tuft: ['bush', 'bush', 'rock'], trees: ['treeF', 'pine', 'treeF'], dens: 1.2, sun: [-36, 48], sunC: '#fff4dc', sunI: 2.9, hemi: ['#cfe6f4', '#587a50', 1.65], fog: [220, 800], ridge: [0.11, 0.06] },
+  forest:  { cover: 0.36, air: { n: 90, col: '#d9d06a', size: 0.11, fall: 0.8, wind: [0.5, 0.2] }, flowers: ['#ffffff', '#c9a0ff'], A: [100, 100], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', tuft: ['bush', 'bush', 'rock'], trees: ['treeF', 'pine', 'treeF'], dens: 1.2, sun: [-36, 48], sunC: '#fff4dc', sunI: 2.9, hemi: ['#cfe6f4', '#587a50', 1.65], fog: [220, 800], ridge: [0.11, 0.06] },
   coast:   { flowers: ['#ffd400', '#ffd400', '#ffe95a', '#ffffff'], A: [76, 0], sc: 320, pw: 1.4, wood: '#5f9255', rock: '#4a4c52', fields: ['#bac460', '#689e54', '#46484e'], water: { to: 1e9, wl: 2.2 }, tuft: ['bushA', 'bush', 'rockB'], trees: ['tree', 'treeP', 'bushA'], dens: 0.4, sun: [44, 40], sunC: '#fff6e0', sunI: 3.0, hemi: ['#cfe8ff', '#7a9468', 1.8], fog: [300, 900], ridge: [0.09, 0.0] },
   night:   { A: [0, 0], sc: 200, pw: 1, wood: '#18242c', rock: '#20242c', trees: null, dens: 0, sun: [30, 38], sunC: '#aab8ff', sunI: 1.5, hemi: ['#5560a8', '#3a3548', 2.6], fog: [140, 620], ridge: [0, 0], night: true }
 };
 const T3_SKY_VS = 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const T3_NOISE = 'float t3h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
   'float t3n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(t3h(i), t3h(i + vec2(1.0, 0.0)), f.x), mix(t3h(i + vec2(0.0, 1.0)), t3h(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
-const T3_SKY_FS = 'uniform vec3 uTop, uHor, uSun, uSunC, uCloud, uCloudSh; uniform float uTime, uNight, uCloudAmt; varying vec3 vDir;\n' + T3_NOISE +
-  'float t3f(vec2 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 4; k++){ s += a * t3n(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }\n' +
+const T3_SKY_FS = 'uniform sampler2D tCloud; uniform vec3 uTop, uHor, uSun, uSunC, uCloud, uCloudSh; uniform float uTime, uNight, uCloudAmt; varying vec3 vDir;\n' + T3_NOISE +
   'void main(){ vec3 d = normalize(vDir); float y = d.y;\n' +
   '  vec3 col = mix(uHor, uTop, pow(clamp(y, 0.0, 1.0), 0.5));\n' +
   '  float sd = max(dot(d, uSun), 0.0);\n' +
   '  col += uSunC * (pow(sd, 5.0) * 0.16 + pow(sd, 40.0) * 0.30) * (1.0 - uNight * 0.7);\n' +
   '  col = mix(col, uSunC * (3.2 - uNight * 1.6), smoothstep(0.99850, 0.99885, sd));\n' +
   '  if (uNight > 0.5 && y > 0.02) { vec2 g = floor(d.xz / (y + 0.35) * 150.0); float s = t3h(g); col += vec3(0.9, 0.92, 1.0) * step(0.9965, s) * (0.4 + 0.6 * t3h(g + 7.0)) * smoothstep(0.02, 0.2, y); }\n' +
-  '#ifdef T3_CLOUDS\n' +
-  '  if (y > 0.012) { vec2 p = d.xz / (y + 0.16) * 1.15 + uTime * vec2(0.0055, 0.0018); float c = t3f(p), c2 = t3f(p + uSun.xz * 0.2);\n' +
-  '    float m = smoothstep(0.47, 0.66, c) * smoothstep(0.012, 0.17, y) * uCloudAmt; float lit = clamp(0.6 + (c - c2) * 3.4, 0.0, 1.0);\n' +
-  '    vec3 cc = mix(uCloudSh, uCloud, lit) + uSunC * pow(sd, 8.0) * 0.22 * (1.0 - uNight);\n' +
-  '    col = mix(col, cc, m); }\n' +
-  '#endif\n' +
+  '  if (y > 0.004) { vec4 k = texture2D(tCloud, vec2(atan(d.x, -d.z) / 6.283185 + 0.5 + uTime * 0.00005, sqrt(min(y / 0.8, 1.0)))); float a = k.a * uCloudAmt;\n' +
+  '    vec3 cc = mix(uCloudSh * 0.86, uCloud * 1.3, smoothstep(0.08, 0.8, k.r)) + uSunC * (pow(sd, 8.0) * 0.20 + pow(sd, 60.0) * 0.5 * (1.0 - k.a)) * (1.0 - uNight);\n' +
+  '    col = mix(col, mix(cc, uHor, k.g), a); }\n' +
   '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+// 구름 하늘을 그림 한 장으로 굽는다(코스를 켤 때 한 번): 가로 = 방위 한 바퀴, 세로 = 높이(지평선 쪽이 촘촘). r = 밝기, g = 지평선 안개에 묻힌 정도, a = 짙기
+// 먼 줄부터 가까운 줄까지 네 줄의 뭉게구름(밑은 평평하고 위는 몽글몽글) + 높은 새털구름. 해 쪽으로 몇 걸음 나가 보며 스스로 만드는 그늘을 넣는다
+const T3_CLOUD_FS = 'uniform vec3 uSun; uniform float uSeed, uCover, uOver; varying vec2 vUv;\n' +
+  'float h1(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }\n' +
+  'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
+  '  return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
+  'float puff(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ float n = n3(p); s += a * mix(1.0 - abs(2.0 * n - 1.0), n * 1.12, k == 0 ? 1.0 : 0.35); p = p * 2.17 + 11.3; a *= 0.55; } return s; }\n' +
+  'float fb(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ s += a * n3(p); p = p * 2.03 + 7.7; a *= 0.5; } return s; }\n' +
+  'vec2 row(vec3 d, float k, float N, float base, float H, float fr){ float el = asin(clamp(d.y, -1.0, 1.0)), x = (atan(d.x, -d.z) / 6.283185 + 0.5) * N, i = floor(x), q = -9.0, hh = 0.0;\n' +      // (안쪽일수록 큰 값, 구름 안에서의 높이)
+  '  for (int m = -1; m <= 1; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
+  '    float w = 0.42 + 0.62 * h1(c + 5.7), t = H * (0.55 + 0.85 * h1(c + 9.2)) * (0.6 + 0.4 * w), dx = (i + float(m) + 0.5 + (h1(c + 1.3) - 0.5) * 0.7 - x) / w, dy = (el - base * (0.85 + 0.3 * h1(c + 12.4))) / t;\n' +
+  '    float v = 1.0 - dx * dx - (dy > 0.0 ? dy * dy : dy * dy * 40.0); if (v > q) { q = v; hh = dy; } }\n' +
+  '  if (q < -1.2) return vec2(-1.0, 0.0); return vec2(q * 0.75 + (puff(d * fr + uSeed) - 0.56) * 1.9, hh); }\n' +
+  'void main(){ float az = (vUv.x - 0.5) * 6.283185, y = 0.8 * vUv.y * vUv.y, c = sqrt(max(0.0, 1.0 - y * y)); vec3 d = vec3(sin(az) * c, y, -cos(az) * c);\n' +
+  '  vec3 t = normalize(uSun - d * dot(uSun, d) + vec3(0.0, 0.25, 0.0)); float L = 0.8, G = 0.0, A = 0.0;\n' +
+  '  vec2 p = d.xz / (y + 0.13); p = mat2(0.86, 0.5, -0.5, 0.86) * p; float ci = fb(vec3(p.x * 0.55, p.y * 2.6, uSeed) + fb(vec3(p * 0.9, uSeed + 4.0)) * 1.4);\n' +
+  '  A = smoothstep(0.50, 0.78, ci) * 0.42 * smoothstep(0.05, 0.3, y); L = 0.95;\n' +
+  '  for (int k = 0; k < 4; k++){ float N, b, H, fr, hz; if (k == 0) { N = 36.0; b = 0.030; H = 0.050; fr = 26.0; hz = 0.62; } else if (k == 1) { N = 21.0; b = 0.080; H = 0.085; fr = 15.0; hz = 0.36; } else if (k == 2) { N = 12.0; b = 0.175; H = 0.150; fr = 9.0; hz = 0.14; } else { N = 7.0; b = 0.36; H = 0.21; fr = 6.0; hz = 0.0; }\n' +
+  '    vec2 v = row(d, float(k), N, b, H, fr); float a = smoothstep(0.10, 0.42, v.x) * (1.0 - 0.9 * smoothstep(0.965, 0.99, dot(d, uSun))); if (a <= 0.001) continue;\n' +
+  '    float s = 0.0, v1 = 0.0; for (int j = 1; j <= 4; j++) { float q = row(normalize(d + t * H * 0.07 * float(j * j)), float(k), N, b, H, fr).x; if (j == 1) v1 = q; s += clamp(q, 0.0, 0.6); }\n' +
+  '    float l = 0.10 + 0.62 * exp(-s * 1.15) + clamp((v.x - v1) * 1.5 + 0.12, -0.12, 0.42) * smoothstep(0.0, 0.3, v.y); l = clamp(l * (0.55 + 0.45 * smoothstep(-0.02, 0.5, v.y)), 0.0, 1.0); float o = a + A * (1.0 - a); L = (l * a + L * A * (1.0 - a)) / o; G = (hz * a + G * A * (1.0 - a)) / o; A = o; }\n' +
+  '  if (uOver > 0.0) { float o = fb(vec3(d.xz / (y + 0.2) * 1.3, uSeed)), g = fb(vec3(d.xz / (y + 0.2) * 3.1, uSeed + 9.0)); L = mix(L, 0.15 + 0.8 * smoothstep(0.3, 0.68, o * 0.65 + g * 0.35), uOver); A = mix(A, 0.96, uOver); G = mix(G, 0.75 * exp(-y * 9.0), uOver); }\n' +      // 흐린 날: 하늘을 덮은 구름층
+  '  A *= 1.0 - smoothstep(0.62, 0.79, y) * (1.0 - uOver); gl_FragColor = vec4(L, G, 0.0, A); }';
 const T3_WATER_VS = 'varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}';
 const T3_WATER_FS = 'uniform vec3 uDeep, uSky, uSunC, uSun; uniform vec2 uOff; uniform float uTime; varying vec3 vW;\n#include <fog_pars_fragment>\n' + T3_NOISE +
   'float t3w(vec2 p){ return t3n(p * 0.55 + vec2(uTime * 0.55, uTime * 0.21)) * 0.6 + t3n(p * 1.7 - vec2(uTime * 0.4, uTime * 0.7)) * 0.4; }\n' +
@@ -69,6 +88,8 @@ const T3_GROUND_MAP = '#ifdef USE_MAP\n float t3d = length(vViewPosition);\n vec
   ' vec3 t3m = mix(mix(t3a, t3b, smoothstep(14.0, 60.0, t3d)), t3c, smoothstep(110.0, 360.0, t3d));\n diffuseColor.rgb *= t3m * mix(vec3(1.0), t3c * 1.32, 0.55) * mix(vec3(1.0), t3b * 1.2, 0.35 * smoothstep(8.0, 40.0, t3d));\n#endif';
 // 풀포기가 바람에 흔들린다 (끝으로 갈수록 크게). 포기마다 박자가 다르다
 const T3_TREE_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3h = max(0.0, transformed.y - 0.3);\n float t3w = sin(uT * 1.1 + instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23) + 0.4 * sin(uT * 2.3 + instanceMatrix[3].z * 0.7 + transformed.x * 3.0);\n transformed.x += t3w * 0.03 * t3h; transformed.z += t3w * 0.017 * t3h;\n#endif';
+// 나무마다 잎 색을 조금씩 다르게(누런 연두 ~ 짙은 초록, 밝기). 크기·돌린 각도로 정해서 자리가 옮겨져도 그대로다. 줄기(붉은 갈색)와 눈은 건드리지 않는다
+const T3_TREE_TINT = '#include <color_vertex>\n#if defined(USE_INSTANCING) && defined(USE_COLOR)\n { float t3a = fract(sin(dot(instanceMatrix[0].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453), t3b = fract(t3a * 57.31);\n  float t3g = smoothstep(0.0, 0.05, vColor.g - max(vColor.r, vColor.b) * 1.05);\n  vColor.rgb *= mix(vec3(0.94 + 0.14 * t3b), vec3(0.78 + 1.15 * t3a * t3a, 0.84 + 0.36 * t3b, 0.72 + 0.4 * (1.0 - t3a)), t3g); }\n#endif';
 const T3_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3w = sin(uT * 1.8 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5) + 0.5 * sin(uT * 3.3 + instanceMatrix[3].z * 1.3);\n transformed.x += t3w * 0.17 * transformed.y * transformed.y; transformed.z += t3w * 0.07 * transformed.y * transformed.y;\n#endif';
 // 공중에 날리는 것(벚꽃잎·낙엽·눈): 카메라 둘레 38×14×38 m 상자 안에서 되풀이되는 점들. 자리는 셰이더가 시간으로 계산한다
 const T3_AIR_VS = 'uniform vec3 uCam; uniform float uTime, uSize, uFall, uScale, uRain; uniform vec2 uWind; varying float vA, vPh;\nvoid main(){ vec3 B = vec3(38.0, 14.0, 38.0), s = position; float ph = fract(s.x * 13.7 + s.z * 7.1) * 6.283;\n' +
@@ -133,8 +154,8 @@ const T3 = {
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
     const oc = sun.shadow.camera; oc.left = -46; oc.right = 46; oc.top = 46; oc.bottom = -46; oc.near = 1; oc.far = 420; oc.updateProjectionMatrix();
     // 하늘 (카메라를 따라다니는 큰 공)
-    this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloudAmt: { value: 1 } };
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({ uniforms: this.skyU, vertexShader: T3_SKY_VS, fragmentShader: T3_SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false, defines: { T3_CLOUDS: 1 } }));
+    this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloudAmt: { value: 1 }, tCloud: { value: null } };
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({ uniforms: this.skyU, vertexShader: T3_SKY_VS, fragmentShader: T3_SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
     this.sky.renderOrder = -10; this.sky.frustumCulled = false; sc.add(this.sky);
     // 물 (카메라를 따라다니는 큰 판)
     this.waterU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uDeep: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 } }]);
@@ -150,7 +171,7 @@ const T3 = {
       const tx = new THREE.CanvasTexture(c), N = 160, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
       this.glow = new THREE.Points(pg, new THREE.PointsMaterial({ map: tx, size: 5.5, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(0xffd9a0).multiplyScalar(2.2), fog: false })); this.glow.frustumCulled = false; this.glow.visible = false; sc.add(this.glow);
       const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2);
-      this.pool = new THREE.InstancedMesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffb060, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
+      this.pool = new THREE.InstancedMesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffcf9a, opacity: 0.34, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
       this.pool.frustumCulled = false; this.pool.visible = false; this.pool.count = 0; sc.add(this.pool); this.nGlow = N; }
     // 먼 나무의 땅 그림자: 그림자 지도가 닿지 않는 곳(약 70 m 밖)의 나무·덤불 밑에 까만 얼룩을 깐다. 안개 속에서는 옅어진다
     { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.5, 'rgba(0,0,0,.8)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -204,8 +225,8 @@ const T3 = {
     this.fb = new THREE.WebGLRenderTarget(w, h, Object.assign({}, o, { depthBuffer: true, samples: 2 })); this.fbA = new THREE.WebGLRenderTarget(bw, bh, o); this.fbB = new THREE.WebGLRenderTarget(bw, bh, o);
   },
   pass(mat, src, dst) { mat.uniforms.tMap.value = src.texture; this.fsQuad.material = mat; this.rd.setRenderTarget(dst); this.rd.render(this.fsScene, this.fsCam); },
-  // 품질: 0 가장 좋음 · 1 그림자 작게, 해상도 0.75 · 2 그림자·구름 끔, 해상도 0.6
-  // 화면 단계 0~3: 0 = 다 켬(후처리·그림자 2048), 1 = 후처리 끔·그림자 1024, 2 = 해상도 0.75, 3 = 해상도 0.6·그림자와 구름 끔
+  // 품질: 0 가장 좋음 · 1 그림자 작게, 해상도 0.75 · 2 그림자 끔, 해상도 0.6 (구름은 코스마다 한 번 구워 둔 그림이라 어느 단계에서나 켜 둔다)
+  // 화면 단계 0~3: 0 = 다 켬(후처리·그림자 2048), 1 = 후처리 끔·그림자 1024, 2 = 해상도 0.75, 3 = 해상도 0.6·그림자 끔
   level(n) { this.lite = n > 0; this.quality(Math.max(0, n - 1)); },
   quality(q) {
     this.q = q; if (!this.ok) return;
@@ -213,7 +234,6 @@ const T3 = {
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; oc.updateProjectionMatrix(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
     { const fine = q === 0 && !this.mobile && !this.lite; this.matR.normalMap = fine ? this.grainN : null; this.matT.normalMap = fine ? this.lumpN : null; }      // 잔 요철은 가장 좋은 단계에서만
-    const want = q < 2 ? 1 : undefined, sm = this.sky.material; if (sm.defines.T3_CLOUDS !== want) { if (want) sm.defines.T3_CLOUDS = 1; else delete sm.defines.T3_CLOUDS; sm.needsUpdate = true; }
     this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; if (this.matSw) this.matSw.needsUpdate = true; this.fillAt = -1e9;
   },
   resize(W, H) { if (!this.ok) return; const k = [1, 0.75, 0.6][this.q] || 1, w = Math.round(W * k), h = Math.round(H * k); this.rd.setPixelRatio(1); this.rd.setSize(w, h, false); this.W = W; this.H = H; this.targets(w, h); },
@@ -261,6 +281,14 @@ const T3 = {
   },
 
   /* --- 코스가 정해지면 --- */
+  // 구름 하늘 굽기: 코스마다 다른 모양(씨앗), 흐린 날(비·안개)은 구름층으로 덮는다
+  clouds(rt, P, sd, tod) {
+    const w = this.mobile || this.lite ? 1024 : 2048, U = { uSun: { value: sd }, uSeed: { value: hashStr(rt.id) % 97 + 1 }, uCover: { value: P.cover || 0.42 }, uOver: { value: tod && tod.road ? 1 : tod && tod.fog[0] < 0.3 ? 0.85 : 0 } };
+    if (this.cloudT && this.cloudT.width !== w) { this.cloudT.dispose(); this.cloudT = null; }
+    if (!this.cloudT) this.cloudT = new THREE.WebGLRenderTarget(w, w / 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, depthBuffer: false });
+    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: T3_FS_VS, fragmentShader: T3_CLOUD_FS, depthTest: false, depthWrite: false }), old = this.fsQuad.material;
+    this.fsQuad.material = m; this.rd.setRenderTarget(this.cloudT); this.rd.render(this.fsScene, this.fsCam); this.rd.setRenderTarget(null); this.fsQuad.material = old; m.dispose(); this.skyU.tCloud.value = this.cloudT.texture;
+  },
   setRoute(rt, th) {
     if (!this.ok) return;
     let P = T3_TH[rt.def.theme] || T3_TH.hills; if (rt.def.t3) P = Object.assign({}, P, rt.def.t3);      // 코스가 테마의 일부를 바꿔 쓸 수 있다(방조제: 양쪽이 바다)
@@ -276,15 +304,15 @@ const T3 = {
     this.rt = rt; this.th = th; this.pc = this.path(rt); this.seed = hashStr(rt.id) % 977; this.wl = rt.minE - (P.water ? P.water.wl : 1);
     this.clear();
     { const hsl = {}, gr = C(th.grass[0]); gr.getHSL(hsl); gr.setHSL(hsl.h, hsl.s * 0.82, hsl.l);      // 풀색은 채도를 조금 낮춘다 (형광빛이 돌지 않게)
-      this.tc = { grass: gr, dry: gr.clone().lerp(C('#c9c06a'), 0.45), dark: gr.clone().lerp(C('#1f4d2c'), 0.5), wood: C(P.wood), rock: C(P.rock), sand: C('#cbbc8e'), snow: C('#f4f8fc'), rockHi: C('#80868a'), bed: C('#5d7f8a'), fields: P.fields ? P.fields.map(C) : null, span: Math.max(30, rt.maxE - rt.minE) };
-      if (P.night) { this.tc.dry = gr.clone(); this.tc.dark = gr.clone(); }
+      this.tc = { grass: gr, dry: gr.clone().lerp(C('#c9c06a'), 0.45), dark: gr.clone().lerp(C('#1f4d2c'), 0.5), wood: C(P.wood), rock: C(P.rock), sand: C('#cbbc8e'), snow: C('#f4f8fc'), rockHi: C('#9b9d96'), alp: C('#93a056'), bed: C('#5d7f8a'), fields: P.fields ? P.fields.map(C) : null, span: Math.max(30, rt.maxE - rt.minE) };
+      if (P.night) { gr.set('#8d94b0'); this.tc.dry = C('#9da3bd'); this.tc.dark = C('#7b82a0'); }
       this.v2c = new THREE.Color(); }
     // 빛·하늘·안개
     const az = P.sun[0] * Math.PI / 180, el = P.sun[1] * Math.PI / 180, sd = this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.sun.color.set(P.sunC); this.sun.intensity = P.sunI; this.hemi.color.set(P.hemi[0]); this.hemi.groundColor.set(P.hemi[1]); this.hemi.intensity = P.hemi[2];
     const haze = C(th.haze); this.scene.fog.color.copy(haze); this.scene.fog.near = P.fog[0]; this.scene.fog.far = P.fog[1];
     const U = this.skyU; U.uTop.value.set(th.sky[0]); U.uHor.value.copy(haze).lerp(C(th.sky[1]), 0.35); U.uSun.value.copy(sd); U.uSunC.value.set(th.sun[2]); U.uNight.value = P.night ? 1 : 0;
-    U.uCloud.value.set(th.cloud); U.uCloudSh.value.set(th.cloud).lerp(C(th.sky[0]), P.night ? 0.2 : 0.38); U.uCloudAmt.value = P.night ? 0.45 : 0.9;
+    U.uCloud.value.set(th.cloud); U.uCloudSh.value.set(th.cloud).lerp(C(th.sky[0]), P.night ? 0.2 : 0.38); U.uCloudAmt.value = P.night ? 0.55 : 0.96; this.clouds(rt, P, sd, tod);
     this.water.visible = !!P.water;
     { const A = P.air, U = this.airU; this.partyEnd = 0; U.uParty.value = 0; this.air.visible = this.airOn = !!A; if (A) { this.air.geometry.setDrawRange(0, A.n); U.uCol.value.set(A.col).multiplyScalar(A.lit || 1.5); U.uSize.value = A.size; U.uFall.value = A.fall; U.uWind.value.set(A.wind[0], A.wind[1]); U.uRain.value = A.rain ? 1 : 0; } }
     if (P.water) { const W = this.waterU; W.uDeep.value.set((th.water || ['#3f7fae'])[0]).multiplyScalar(0.62); W.uSky.value.copy(C(th.sky[1])).lerp(C(th.sky[0]), 0.35); W.uSunC.value.set(th.sun[2]); W.uSun.value.copy(sd); }
@@ -403,7 +431,7 @@ const T3 = {
     if (C.fields && o > 12 && steep < 0.22) { const h = g3hash(Math.floor(i * SEG / 84), Math.floor(om / 60) + this.seed); if (h > 0.25) cc.lerp(C.fields[Math.floor(h * 3.999) % 3], 0.5 * (1 - steep / 0.22)); }
     if (P.water && (right || P.water.both)) { cc.lerp(C.sand, clamp(1 - (y - wl - 0.2) / 1.6, 0, 1) * 0.85); if (y < wl) cc.lerp(C.bed, clamp((wl - y) / 1.5, 0, 1)); }
     const rk = g3step(0.7, 1.3, steep); if (rk > 0) cc.lerp(C.rock, rk);
-    if (P.snow) { const e = (y - rt.minE) / C.span + (g3noise(i * 0.05, om * 0.02) - 0.5) * 0.12; cc.lerp(C.rockHi, g3step(0.50, 0.85, e)).lerp(C.snow, g3step(0.95, 1.25, e) * (1 - g3step(1.1, 1.9, steep) * 0.7)); }
+    if (P.snow) { const e = (y - rt.minE) / C.span + (g3noise(i * 0.05, om * 0.02) - 0.5) * 0.12; cc.lerp(C.alp, g3step(0.22, 0.55, e) * 0.75).lerp(C.rockHi, g3step(0.58, 0.92, e) * 0.85).lerp(C.snow, g3step(0.5, 0.9, e) * g3step(0.60, 0.70, g3fbm(i * 0.09 + 3.3, om * 0.055 + this.seed)) * 0.85).lerp(C.snow, g3step(0.95, 1.25, e) * (1 - g3step(1.1, 1.9, steep) * 0.7)); }
     return cc.multiplyScalar(0.92 + 0.16 * g3noise(i * SEG / 9 + 1.7, om / 9 + this.seed));
   },
   // 격자 한 장(한쪽): offs 옆 거리들, step 칸마다 한 줄. seam 이 있으면 바깥 끝 줄을 먼 격자에 맞춘다(틈이 안 벌어지게).
@@ -481,7 +509,7 @@ const T3 = {
   // 나무·덤불·갈대는 바람에 흔들리는 재질을 쓴다(높이를 1 로 맞춘 모델이라 줄기 아래 30% 는 그대로 두고 위로 갈수록 크게)
   swayMat() {
     if (this.matSw) return this.matSw; const m = this.matSw = new THREE.MeshLambertMaterial({ vertexColors: true });
-    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY); };
+    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY).replace('#include <color_vertex>', T3_TREE_TINT); };
     return m;
   },
   mat(kind) { if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
@@ -499,7 +527,8 @@ const T3 = {
       const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: f.rot === true && f.unit === 'm' && !f.len ? r() * 6.283 : f.unit === 'm' || f.rot === false ? null : r() * 6.283, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, lat: om, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
       (list[i] || (list[i] = [])).push(e); return e;
     };
-    const has = k => this.has(k);
+    const has = k => this.has(k), sea = rt.def.scene === 'causeway' && has('tetra');
+    if (sea) for (let i = 0; i < n; i++) for (const side of [-1, 1]) for (const o of [7.4, 9.0, 10.6]) if (r() < 0.45) { const om = side * (o + r() * 0.9), h = 1.5 + r() * 0.5; add(i, 'tetra', om, h, 0, Math.max(this.hAt(i, om), this.wl - 0.7) - 0.35); const e = list[i][list[i].length - 1]; e.om = om; e.near = 36; e.far = o < 8 ? 260 : 130; }      // 테트라포드: 72 m 밖은 단순한 모양, 바깥 두 줄은 260 m 까지만
     for (let i = 0; i < n; i++) {
       const sp = rt.spr[i]; if (sp) for (const s of sp) {
         if (s.arch) singles.push({ i, type: s.k.slice(5), arch: true });
@@ -509,7 +538,7 @@ const T3 = {
           if (P.water && om > 20 && P.water.to < 1e6) om += P.water.to - 18;                     // 2D 화면의 강 건너편(30 m 밖) → 이 화면의 강 건너편
           if (s.k === 'lighthouse') { add(i, 'rockB', om, 9); add(i, 'rockB', om + 5, 6); add(i, 'rockB', om - 4, 5); add(i, s.k, om, s.h, 0, this.wl + 1.6); continue; }
           if (P.water && (om > 6 || (P.water.both && om < -6)) && !/^(rock|turbine)/.test(s.k) && this.hAt(i, om) < this.wl + 0.25) continue;      // 물속에 서게 되는 것
-          add(i, s.k, om, s.h).om = om;
+          if (sea && s.k === 'rockB') continue; add(i, s.k, om, s.h).om = om;
         }
       }
     }
@@ -676,6 +705,7 @@ const T3 = {
       const ddx = lap * pc.dx - this.ox, ddz = lap * pc.dz - this.oz, lod = (j - camSeg) > nearSeg || (j - camSeg) < -20 ? 1 : 0, h = pc.hd[i], gr = rt.grade[i];
       for (const p of L) {
         if (p.tuft && (j - camSeg > 110 || this.q > 1)) continue;      // 풀포기는 220 m 안쪽만
+        if (p.far && j - camSeg > p.far * (this.q || this.mobile ? 0.6 : 1)) continue;
         const dj = j - camSeg, ld = Math.min(p.near ? (dj > p.near || dj < -8 ? 1 : 0) : p.tuft && dj > 30 ? 1 : lod, p.lods - 1), b = this.bucket(p.k, ld ? (p.lin ? p.v : p.near ? p.v % 4 : 0) : p.near && (this.q || this.mobile) ? p.v % 8 : p.v, ld); if (b.n >= b.cap) continue;      // 먼 것은 모양을 하나로 (그리기 호출을 줄인다)
         const a = b.a, w = b.n++ * 16, th = (p.rot == null ? -h + (p.flip ? Math.PI : 0) : p.rot) + (p.yaw || 0), c = Math.cos(th) * p.s, s = Math.sin(th) * p.s, X = p.x + ddx, Z = p.z + ddz;
         a[w] = c; a[w + 1] = 0; a[w + 2] = -s; a[w + 3] = 0; a[w + 4] = 0; a[w + 5] = p.s; a[w + 6] = 0; a[w + 7] = 0;
@@ -753,7 +783,7 @@ const T3 = {
     const P = this.P, pc = this.pc, r = rng(i * 7919 + this.seed), out = [], o2 = this.v3, cc = this.v2c, h = pc.hd[i], fl = P.flowers, span = this.tc.span;
     if (P.trees) for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 7; k++) {
       const u = r(), om = side * (4.5 + u * u * 15), t = r(), sz = 0.75 + r() * 0.9, rot = r() * 6.283, br = 1.0 + r() * 0.35, y = this.hAt(i, om);
-      if (P.water && side > 0 && y < this.wl + 0.25) continue; if (P.snow && (y - rt.minE) / span > 0.62) continue;
+      if (P.water && side > 0 && y < this.wl + 0.25) continue; if (P.snow && (y - rt.minE) / span > 0.62 + r() * 0.35) continue;
       this.xz(i, om, o2); const x = o2.x + Math.sin(h) * t * SEG, z = o2.z - Math.cos(h) * t * SEG;
       if (fl && g3noise(i * SEG / 26 + this.seed, side * 3.7 + om / 14) > 0.56 && r() < 0.55) { cc.set(fl[Math.floor(r() * fl.length)]); out.push(x, z, y, sz * 1.1, rot, cc.r, cc.g, cc.b, 1); if (r() < 0.5) continue; }
       this.tcol(i, om, y, 0, cc); out.push(x, z, y, sz, rot, cc.r * br, cc.g * br * 1.04, cc.b * br * 0.92, 0);

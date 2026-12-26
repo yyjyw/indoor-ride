@@ -22,7 +22,7 @@ async def main():
         for t, want in bad.items():
             r = json.loads(await P(t)); check('잘못 적음 → 안내: ' + repr(t), 'err' in r and want in r['err'], r.get('err', r))
         # 화면에서 만들기
-        await pg.click('#btnSim'); await pg.click('[data-mode="workout"]'); n0 = await ev('WORKOUTS.length')
+        await pg.click('#btnSim'); await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); n0 = await ev('WORKOUTS.length')
         await pg.click('#btnMyWo'); await pg.fill('#myWoName', '<b>내 인터벌</b>'); await pg.fill('#myWoText', '3분 55%, 3x(1분 120%, 1분 50%), 2분 50%')
         info = await pg.inner_text('#myWoInfo'); bars = await ev("document.querySelectorAll('#myWoBars i').length")
         check('적는 대로 미리 보기', '8단계' in info and '11:00' in info and bars == 8, [info, bars])
@@ -39,7 +39,7 @@ async def main():
         h = json.loads(await ev("JSON.stringify({t: Math.round(Store.d.history[0].time), id: Store.d.history[0].woId, score: Store.d.history[0].woScore, name: Store.d.history[0].woName, tag: !!document.querySelector('#summary .sum-sub b')})"))
         check('내 워크아웃을 끝까지 달림 (11분, 정확도 기록)', 655 <= h['t'] <= 665 and h['id'].startswith('my') and h['score'] > 50 and not h['tag'], [label, h])
         await pg.click('[data-act="home"]') if await pg.query_selector('[data-act="home"]') else await pg.reload()
-        await pg.wait_for_selector('#home:not(.hidden)'); await pg.click('[data-mode="workout"]')
+        await pg.wait_for_selector('#home:not(.hidden)'); await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
         pg.once('dialog', lambda d: asyncio.ensure_future(d.accept())); await pg.click('[data-wdel]'); await pg.wait_for_timeout(300)
         check('지우면 목록·저장에서 빠지고 기본 워크아웃으로', await ev("WORKOUTS.length") == n0 and await ev("Store.d.settings.workout === 'tempo' && JSON.parse(localStorage.getItem('indoorRide.v1')).myWo.length === 0"))
         # 파일에서 가져오기: 즈위프트(.zwo), ERG(와트), MRC(%)

@@ -192,7 +192,8 @@ requestAnimationFrame(loop);
 window.__tris = () => T3Life.kinds.map(k => { const I = T3Life.info(k), o = { kind: k, v: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Life.tris(T3Life.geo(k, v, l))); o.v.push(a); } return o; });
 window.__sizes = () => T3Life.kinds.map(k => { const I = T3Life.info(k), b = new THREE.Box3(); for (let v = 0; v < I.variants; v++) b.union(T3Life.geo(k, v, 0).boundingBox); return { kind: k, size: [b.max.x - b.min.x, b.max.y, b.max.z - b.min.z].map(x => +x.toFixed(2)), min: [b.min.x, b.min.y, b.min.z].map(x => +x.toFixed(2)), info: I.size }; });
 // 삼각형 한도 [lod0, lod1]
-const BUDGET = { fan: [246, 70], 'flag:cloth': [108], banner: [135], tent: [80], car: [363], truck: [366], bus: [321], motorbike: [405], boat: [334], heron: [60], cow: [234, 80], horse: [240, 80], sheep: [216, 72], dog: [234, 80], bikerack: [300], kite: [42] };
+// 차 종류의 한도는 바퀴를 8각에서 14~16각으로 바꾸면서 한 대에 약 110개씩 올렸다(동시에 두세 대만 그린다)
+const BUDGET = { fan: [246, 70], 'flag:cloth': [108], banner: [135], tent: [80], car: [480], truck: [495], bus: [445], motorbike: [510], boat: [334], heron: [60], cow: [234, 80], horse: [240, 80], sheep: [216, 72], dog: [234, 80], bikerack: [300], kite: [42] };
 window.__audit = () => {
   const bad = [];
   for (const k of T3Life.kinds) { const I = T3Life.info(k); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {

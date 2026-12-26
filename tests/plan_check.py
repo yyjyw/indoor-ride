@@ -53,7 +53,7 @@ async def main():
         check('남산 26분 자유 라이드 → 계획 2/4', await ev('planStatus(Store.d).done')==2, await ev('Math.round(UI.lastRes.time)'))
         await pg.click('[data-act="home"]')
         # 스프린트 워크아웃
-        await pg.click('[data-mode="workout"]'); await pg.click('[data-wo="spr"]'); await pg.click('#btnStart'); await finish(pg)
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="spr"]'); await pg.click('#btnStart'); await finish(pg)
         check('스프린트 워크아웃 완주', await ev("UI.lastRes.completed && UI.lastRes.woId==='spr'"), await ev('JSON.stringify({score:UI.lastRes.woScore,max:UI.lastRes.maxP,best5:UI.lastRes.best[5]})'))
         check('관계없는 워크아웃은 계획에 안 들어감', await ev('planStatus(Store.d).done')==2)
         await pg.click('[data-act="home"]')

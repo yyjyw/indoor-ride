@@ -13,7 +13,7 @@ def check(name, ok, detail=''):
     if not ok: fails.append(name)
 
 async def start(pg, route, mode='free'):
-    await pg.click(f'[data-mode="{mode}"]'); await pg.click(f'[data-route="{route}"]')
+    await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]')
     if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
     await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=5000)
     assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
@@ -60,7 +60,7 @@ async def main():
         check('설정이 2D 면 3D 를 켜지 않음', await pg.evaluate('!R.g3 && Game.ride.dist > 0'))
         await home(pg); await pg.evaluate("Store.d.settings.gfx = 'lite'; Store.save()")
         # 홈 화면 체크박스와 일시정지 메뉴의 전환 버튼
-        await pg.uncheck('#optGfx'); check('홈 화면 「3D 그래픽」을 끄면 설정이 2D', await pg.evaluate("Store.d.settings.gfx === '2d'"))
+        await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.uncheck('#optGfx'); check('홈 화면 「3D 그래픽」을 끄면 설정이 2D', await pg.evaluate("Store.d.settings.gfx === '2d'"))
         await start(pg, 'namsan'); await pg.wait_for_timeout(400)
         g0 = await pg.evaluate('R.g3 || R.t3'); await pg.evaluate('Game.timeScale = 1'); await pg.click('#btnMenu')
         lab0 = await pg.inner_text('#btnGfx'); await pg.click('#btnGfx'); lab1 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(500)
@@ -71,7 +71,7 @@ async def main():
         check('다시 누르면 고급 3D → 가벼운 3D', '가벼운 3D' in lab2 and await pg.evaluate("R.g3 && !R.t3 && Store.d.settings.gfx === 'lite'") and await pg.evaluate('Game.ride.dist') > d1, lab2)
         await pg.click('#btnMenu'); await pg.click('#btnGfx'); lab3 = await pg.inner_text('#btnGfx'); await pg.click('#btnResume'); await pg.wait_for_timeout(300)
         check('한 번 더 누르면 2D', lab3.strip().endswith('2D') and await pg.evaluate("!R.g3 && !R.t3 && Store.d.settings.gfx === '2d'"), lab3)
-        await home(pg); await pg.check('#optGfx'); check('홈 화면에서 다시 켜면 설정이 3D', await pg.evaluate("Store.d.settings.gfx === '3d'"))
+        await home(pg); await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.check('#optGfx'); check('홈 화면에서 다시 켜면 설정이 3D', await pg.evaluate("Store.d.settings.gfx === '3d'"))
         await pg.evaluate("Store.d.settings.gfx = 'lite'; Store.save()")
         # 컨텍스트가 끊겼을 때
         await start(pg, 'hills'); await pg.wait_for_timeout(500)

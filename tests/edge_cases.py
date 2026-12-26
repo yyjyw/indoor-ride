@@ -22,7 +22,7 @@ async def main():
         print('early end:', (await pg.inner_text('#sumBody'))[:60].replace('\n',' | '), '| rides', await pg.evaluate('Store.d.totals.rides'))
         await pg.click('[data-act="home"]')
         # 3) FTP test workout full
-        await pg.click('[data-mode="workout"]'); await pg.click('[data-wo="ftp"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart')
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="ftp"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart')
         await pg.evaluate('Sensors.simAuto=true; Game.timeScale=80')
         for _ in range(900):
             if await pg.evaluate('!!(Game.ride.done)'): break

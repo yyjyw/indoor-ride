@@ -9,12 +9,13 @@ CHROME = os.environ.get('CHROME')
 LAUNCH = dict(args=['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], **({'executable_path': CHROME} if CHROME else {}))
 URL = (ROOT / 'index.html').as_uri()
 fails = []
+SKY = """(() => { const t = T3.cloudT, w = t.width, h = t.height, a = new Uint8Array(w * h * 4); T3.rd.readRenderTargetPixels(t, 0, 0, w, h, a); let c = 0, n = 0; for (let i = 3; i < a.length; i += 64) { n++; if (a[i] > 100) c++; } return Math.round(c / n * 100); })()"""
 def check(name, ok, detail=''):
     print(('PASS  ' if ok else 'FAIL  ') + name + (('   -> ' + str(detail)) if detail != '' else ''))
     if not ok: fails.append(name)
 
 async def start(pg, route, mode='free', ts=12):
-    await pg.click(f'[data-mode="{mode}"]'); await pg.click(f'[data-route="{route}"]')
+    await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]')
     if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
     await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=8000)
     assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
@@ -45,10 +46,12 @@ async def main():
         check('three.js 와 모델 모듈이 들어 있음', await pg.evaluate("typeof THREE !== 'undefined' && typeof T3 !== 'undefined' && typeof T3Rider !== 'undefined' && typeof T3Props !== 'undefined'"),
               await pg.evaluate("[typeof THREE, typeof T3, typeof T3Rider, typeof T3Props].join(' ')"))
         routes = await pg.evaluate("ROUTE_DEFS.map(d => d.id)"); slow = []
+        sky = {}
         for rid in routes:
             await start(pg, rid, 'race'); await pg.wait_for_timeout(1800)
             st = await pg.evaluate("({t3: R.t3, tris: T3.tris, calls: T3.calls, fint: +R.fint.toFixed(1), ms: +R.ms.toFixed(1), d: Math.round(Game.ride.dist), chunks: T3.chunks.size, riders: T3.riders.length})")
             check(f'고급 3D 켜짐·주행: {rid}', st['t3'] and st['d'] > 30 and st['tris'] > 10000 and st['chunks'] >= 8 and st['riders'] >= 2, st)
+            sky[rid] = await pg.evaluate(SKY)      # 하늘에서 구름이 덮은 넓이(%)
             if st['fint'] > 28: slow.append((rid, st['fint']))
             await pg.evaluate('Game.timeScale = 1; 0'); await pg.wait_for_timeout(250)
             await pg.screenshot(path=str(SHOTS / f'three-{rid}.jpg'), type='jpeg', quality=80)
@@ -58,6 +61,7 @@ async def main():
         await start(pg, 'crit', 'free', 40)
         await pg.wait_for_function("Game.ride.dist > Game.ride.rt.len + 300", timeout=60000)
         st = await pg.evaluate("({t3: R.t3, tris: T3.tris, chunks: T3.chunks.size, ox: Math.round(T3.ox), fin: isFinite(T3.cam.position.x + T3.cam.position.z)})")
+        check('하늘: 코스마다 구름이 있고 다 덮지는 않음', all(2 <= v <= 75 for v in sky.values()), sky)
         check('한 바퀴를 넘어가도 계속 그림', st['t3'] and st['tris'] > 10000 and st['chunks'] >= 8 and st['fin'], st)
         await pg.evaluate('Game.timeScale = 1; 0'); await pg.wait_for_timeout(250); await pg.screenshot(path=str(SHOTS / 'three-lap2.jpg'), type='jpeg', quality=80)
         # 화면 크기 바꾸기

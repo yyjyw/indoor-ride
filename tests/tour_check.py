@@ -86,12 +86,12 @@ async def main():
         await ev("Store.d.settings.gfx = '3d'; UI.renderHome(); 0"); await pg.click('[data-mode="free"]')
         got = {}
         for gq, lv in [('light', 3), ('smooth', 2), ('best', 0)]:
-            await pg.click(f'#gqRow [data-gq="{gq}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_timeout(1500)
+            await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click(f'#gqRow [data-gq="{gq}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_timeout(1500)
             got[gq] = await ev("({ t3: R.t3, q: R.qH, set: Store.d.settings.gq })")
             await pg.click('#btnMenu'); await pg.click('#btnEnd'); await finish(); await pg.click('[data-act="home"]')
         if all(v['t3'] for v in got.values()): check('화질 설정: 가볍게 3 · 부드럽게 2 · 선명하게 0 단계로 시작', got['light']['q'] == 3 and got['smooth']['q'] == 2 and got['best']['q'] == 0, got)
         else: print('SKIP 고급 3D 가 켜지지 않아 화질 검사를 건너뜀', got)
-        await pg.click('#gqRow [data-gq=""]'); check('화질 설정: 자동으로 되돌림', await ev("Store.d.settings.gq") == '')
+        await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#gqRow [data-gq=""]'); check('화질 설정: 자동으로 되돌림', await ev("Store.d.settings.gq") == '')
         check('콘솔 오류 없음', not errs, errs[:5])
         await b.close()
     print('\n' + ('모두 통과' if not fails else f'실패 {len(fails)}건: ' + ', '.join(fails)))

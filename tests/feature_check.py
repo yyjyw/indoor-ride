@@ -178,15 +178,15 @@ async def main():
 
         # ---------- 음성: 워크아웃 단계, 켜고 끄기 ----------
         await ev('__spoken.length = 0')
-        await pg.click('[data-mode="workout"]'); await pg.click('[data-wo="3030"]'); await pg.click('#btnStart'); await finish(pg, 40)
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="3030"]'); await pg.click('#btnStart'); await finish(pg, 40)
         sp = await ev('__spoken'); ftp = await ev('UI.lastRes.ftp'); print('INFO  워크아웃에서 말한 것:', sp[:6], '…', len(sp), '개')
         check('음성: 워크아웃 단계가 바뀔 때 이름·목표 와트·시간', f'다음, 강하게, {math.floor(1.2 * ftp + 0.5)}와트, 30초' in sp and f'다음, 회복, {math.floor(0.5 * ftp + 0.5)}와트, 30초' in sp and any(x.startswith('출발. 워밍업') and '6분' in x for x in sp) and any('워크아웃 완료' in x for x in sp), sp[:4])
         check('음성: 긴 단계가 끝나기 10초 전에 다음 단계를 미리 알림', '10초 뒤, 강하게' in sp and '10초 뒤, 쿨다운' not in sp, [x for x in sp if x.startswith('10초')])
         check('음성: 워크아웃 단계 안내 수 = 단계 수', len([x for x in sp if x.startswith('다음, ')]) == 17, len([x for x in sp if x.startswith('다음, ')]))
         await pg.click('[data-act="home"]'); await ev('__spoken.length = 0')
-        await pg.click('#optVoice')
+        await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#optVoice')
         check('음성 안내를 끄면 설정이 저장되고 말하지 않음', await ev("Store.d.settings.voice===false && Voice.say('검사')===false && __spoken.length===0 && JSON.parse(localStorage.getItem('indoorRide.v1')).settings.voice===false"))
-        await pg.click('#optVoice')
+        await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#optVoice')
         check('다시 켜면 켰다고 말해 줌', await ev("Store.d.settings.voice===true && __spoken.join('|')") == '음성 안내를 켰어요', await ev('__spoken'))
         check('일시정지 메뉴의 소리를 끄면 음성도 꺼짐', await ev("(() => { Store.d.settings.sound = false; const a = Voice.say('검사'); Store.d.settings.sound = true; const b = Voice.say('검사'); return a === false && b === true; })()"))
         check('말하는 중이면 보통 안내는 건너뛰고, 중요한 안내는 끊고 말함', await ev("(() => { speechSynthesis.speaking = true; Voice.last = Date.now(); const c0 = __cancel, a = Voice.say('보통'), b = Voice.say('중요', 2); speechSynthesis.speaking = false; return a === false && b === true && __cancel === c0 + 1; })()"))
@@ -209,7 +209,7 @@ async def main():
         for i in range(5): await imp('flat.gpx')
         msg, cls = await imp('flat.gpx')
         check('내 코스는 5개까지 — 6번째는 안내만', await ncards() == 17 and 'bad' in cls and '5개' in msg, msg)
-        await pg.reload(); await pg.wait_for_timeout(400)
+        await pg.reload(); await pg.wait_for_timeout(400); await ev('UI.allRt = true; UI.renderHome(); 0')      # 워크아웃 모드에서는 코스가 접혀 있다
         check('새로고침 후 내 코스 5개 유지, 지운 코스는 없음', await ncards() == 17 and await ev(f"!ROUTES['{gid}']"))
 
         check('오류 없음 (가짜 음성)', not errs, errs[:3])
@@ -222,7 +222,7 @@ async def main():
             pg.on('pageerror', lambda e: errs2.append(str(e)))
             pg.on('console', lambda m: errs2.append('console:' + m.text) if m.type == 'error' else None)
             await pg.goto((ROOT / 'index.html').as_uri()); await pg.wait_for_timeout(300)
-            await pg.click('#optVoice'); await pg.click('#optVoice')                  # 끄고 켜기 (켤 때 말하려고 시도)
+            await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#optVoice'); await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#optVoice')                  # 끄고 켜기 (켤 때 말하려고 시도)
             await pg.click('#btnSim'); await pg.click('[data-mode="race"]'); await pg.click('[data-route="crit"]'); await pg.click('#btnStart'); await finish(pg, 40)
             a = await pg.evaluate("JSON.stringify({done: UI.lastRes.completed, tried: Voice.log.length, said: Voice.say('검사'), can: Voice.can ? (() => { try { return Voice.can(); } catch (e) { return 'throw'; } })() : null})")
             check(f'{label}: 레이스가 끝까지 돌고 오류 없음, 말하기는 조용히 실패', '"done":true' in a and '"said":false' in a and not errs2, a + ' ' + str(errs2[:2]))

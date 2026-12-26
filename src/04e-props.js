@@ -252,7 +252,7 @@ const T3Props = (() => {
     treeC2: { trunk: '#55392f', dark: 0.3, sph: 0.82, altP: 0.4, altMix: [0.3, 0.7], alt: [['#e9a3bf', '#f7c2d6', '#ffe6f0']],
       v: [['cloud', '#ecb0c8', '#fbdde8', '#ffffff'], ['round', '#e9a8c2', '#f9d4e2', '#fff8fb', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['wide', '#eeb6cc', '#fce4ed', '#ffffff', { fork: 0.25, arch: -0.01 }]] },
     treeF: { trunk: '#4f3a28', altP: 0.5, altMix: [0.3, 0.8], alt: [['#255f2c', '#377c38', '#5a9c4a'], ['#195a3c', '#26754c', '#3c9662']],
-      v: [['tall', '#1d5f36', '#2a7a45', '#3f9858'], ['round', '#1f6338', '#2d7e47', '#46a05c', { fork: 0.33 }], ['tall', '#1a5732', '#266f40', '#388c50', { fork: 0.26, rx: 0.27, up: 3 }]] },
+      v: [['tall', '#2a6a36', '#3f8a45', '#62ab5a'], ['round', '#2f6e36', '#478f46', '#70b45c', { fork: 0.33 }], ['tall', '#256238', '#378046', '#57a058', { fork: 0.26, rx: 0.27, up: 3 }]] },
     treeN: { trunk: '#2b2622', altP: 0.4, altMix: [0.3, 0.8], alt: [['#143c26', '#1a4c34', '#245e44']],
       v: [['round', '#12392a', '#17463a', '#1f5a4a'], ['wide', '#10352a', '#164236', '#1d5446'], ['tall', '#133b2e', '#184a3c', '#21604e']] }
   };
@@ -404,8 +404,21 @@ const T3Props = (() => {
     }
     return out;
   }
+  // 테트라포드(방조제의 네 발 콘크리트): 가운데에서 네 방향으로 뻗은 끝이 가는 원기둥. 놓인 자세가 셋
+  function tetra(vr, lod, rnd) {
+    const b = new Buf(), w0 = b.mark(), a = hx('#8f9698'), c = hx('#c3c8c6'), d = hx('#a9afae'), N = lod ? 4 : 7, L = 0.95;
+    for (const v of [[0, 1, 0], [0.943, -0.333, 0], [-0.471, -0.333, 0.816], [-0.471, -0.333, -0.816]]) {
+      const e = [v[0] * L, v[1] * L, v[2] * L], m = [v[0] * 0.3, v[1] * 0.3, v[2] * 0.3]; if (lod) tube(b, [[0, 0, 0], e], [0.4, 0.26], N, [a, c]); else tube(b, [[0, 0, 0], m, e], [0.4, 0.36, 0.25], N, [a, d, c]);
+      const u = nrm(cross(Math.abs(v[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], v)), q = cross(v, u);      // 발끝 뚜껑
+      for (let k = 0; k < N; k++) { const f = t => { const g = t / N * 6.2832, x = Math.cos(g) * 0.25, y = Math.sin(g) * 0.25; return [e[0] + x * u[0] + y * q[0], e[1] + x * u[1] + y * q[1], e[2] + x * u[2] + y * q[2]]; }; b.tri(e, f(k), f(k + 1), c); }
+    }
+    b.xf(w0, M4(0, 0, 0, vr === 1 ? 0.9 : vr === 2 ? -0.6 : 0.1, rnd() * 6, vr === 2 ? 0.7 : 0));
+    let lo = 9; for (let i = 1; i < b.p.length; i += 3) lo = Math.min(lo, b.p[i]); for (let i = 1; i < b.p.length; i += 3) b.p[i] -= lo;
+    for (let i = 0; i < b.p.length; i += 3) { const k = 0.62 + 0.38 * cl(b.p[i + 1] / 0.9, 0, 1); b.c[i] *= k * 0.96; b.c[i + 1] *= k; b.c[i + 2] *= k * 0.97; }      // 물에 젖는 아래쪽은 어둡게
+    return b;
+  }
   function rock(kind, vr, lod, rnd) {
-    const b = new Buf(), dark = kind === 'rockB', snowy = kind === 'rockS', pal = (dark ? ['#202327', '#383c43', '#666b75'] : ['#565c64', '#7b838d', '#a9b1ba']).map(hx), snow = hx('#f4f8fc'), moss = hx('#5b8a3a'), warm = hx('#8d8474'), v = vr % 3;
+    const b = new Buf(), dark = kind === 'rockB', snowy = kind === 'rockS', pal = (dark ? ['#33363b', '#54585f', '#858a92'] : ['#565c64', '#7b838d', '#a9b1ba']).map(hx), snow = hx('#f4f8fc'), moss = hx('#5b8a3a'), warm = hx('#8d8474'), v = vr % 3;
     const round = dark ? 0.48 : snowy ? 0.5 : 0.6, strata = !dark && v === 1;
     // 덩이 하나: 가운데 (x, z), 반지름 sx·sz, 높이 sy, 자르는 평면 수
     const one = (x, z, sx, sy, sz, np, np1) => {
@@ -670,13 +683,13 @@ const T3Props = (() => {
   const BL = { unit: 'h', variants: 3, shadow: true, rot: false, lods: 1, hd: BLD_H }, LN = { unit: 'm', variants: 1, len: 4, shadow: true, rot: false, lods: 1 };
   const INFO = {
     tree: TR, tree2: TR, treeA: TR, treeB: TR, treeC: TR, treeC2: TR, treeF: TR, treeN: TR, pine: TR, pineS: TR, treeP: TR,
-    bush: SM, bushA: SM, rock: SM, rockS: SM, rockB: SM, reed: { unit: 'h', variants: 3, shadow: false, rot: true, lods: 2 },
+    bush: SM, bushA: SM, rock: SM, rockS: SM, rockB: SM, tetra: SM, reed: { unit: 'h', variants: 3, shadow: false, rot: true, lods: 2 },
     lamp: ONE, lampN: ONE, 'lampN:glow': GL, 'lampN:pool': GL, turbine: Object.assign({ hub: HUB }, ONE), 'turbine:rotor': ONE, lighthouse: ONE,
     bld0: BL, bld1: BL, bld2: BL, bld3: BL, bld4: BL, bld5: BL,
     post: { unit: 'm', variants: 1, shadow: false, rot: true, lods: 1 }, guard: LN, wall: Object.assign({}, LN, { variants: 3, lods: 2 }), fence: Object.assign({}, LN, { variants: 2 }),
     barrierR: LN, barrierW: LN, barrierB: LN, bench: { unit: 'm', variants: 1, shadow: true, rot: false, lods: 1 }
   };
-  const FIT = /^(tree|pine|bush|rock|reed)/;
+  const FIT = /^(tree|pine|bush|rock|reed|tetra)/;
   function build(kind, vr, lod) {
     const rnd = rng(hash(kind + '#' + vr) + 11);
     if (LEAF[kind]) return broadleaf(kind, vr, lod, rnd);
@@ -684,6 +697,7 @@ const T3Props = (() => {
     if (kind === 'treeP') return palm(vr, lod, rnd);
     if (kind === 'bush' || kind === 'bushA') return bush(kind, vr, lod, rnd);
     if (kind.startsWith('rock')) return rock(kind, vr, lod, rnd);
+    if (kind === 'tetra') return tetra(vr, lod, rnd);
     if (kind === 'reed') return reed(vr, lod, rnd);
     if (kind === 'lamp' || kind === 'lampN') return lamp(kind === 'lampN');
     if (kind === 'lampN:glow') return lampGlow();

@@ -249,7 +249,7 @@ async def main():
 
         # ---- 3) 설정 입력 ----
         async def set_hr(v):
-            await pg.fill('#inHrMax', v); await pg.dispatch_event('#inHrMax', 'change')
+            await pg.evaluate("document.getElementById('cardRider').open = true"); await pg.fill('#inHrMax', v); await pg.dispatch_event('#inHrMax', 'change')
             return await pg.evaluate("[Store.d.settings.hrMax, document.getElementById('inHrMax').value, JSON.parse(localStorage.getItem('indoorRide.v1')).settings.hrMax]")
         a = await set_hr('185'); b2 = await set_hr('50'); c = await set_hr('185'); d2 = await set_hr('')
         check('설정 「최대 심박」: 185 저장, 말이 안 되는 값(50)·빈칸은 0(모름)', a == [185, '185', 185] and b2 == [0, '', 0] and c == [185, '185', 185] and d2 == [0, '', 0], [a, b2, c, d2])

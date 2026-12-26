@@ -21,7 +21,7 @@ async def main():
         await pg.goto(PAGE)
         await pg.wait_for_timeout(300)
         await pg.click('#btnSim')
-        await pg.click(f'[data-mode="{mode}"]')
+        await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
         await pg.click(f'[data-route="{route}"]')
         if mode=='race': await pg.click(f'[data-laps="{laps}"]')
         if wo: await pg.click(f'[data-wo="{wo}"]')

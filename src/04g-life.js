@@ -384,7 +384,7 @@ const T3Life = (() => {
     tube(b, [[x, y, z - s * w], [x, y, z]], [r, r], N, hx(TYRE));
     const face = (zz, d) => {
       for (let k = 0; k < N; k++) {
-        const a0 = -PI / 2 + k / N * 2 * PI, a1 = -PI / 2 + (k + 1) / N * 2 * PI, p = (a, q) => [x + Math.cos(a) * q, y + Math.sin(a) * q, zz], col = k % 2 ? rim2 : rim;
+        const a0 = -PI / 2 + k / N * 2 * PI, a1 = -PI / 2 + (k + 1) / N * 2 * PI, p = (a, q) => [x + Math.cos(a) * q, y + Math.sin(a) * q, zz], col = (N > 8 ? k % 4 > 1 : k % 2) ? rim2 : rim;
         if (d > 0) { b.quad(p(a0, r), p(a1, r), p(a1, ri), p(a0, ri), sw); b.tri([x, y, zz], p(a0, ri), p(a1, ri), col); } else { b.quad(p(a1, r), p(a0, r), p(a0, ri), p(a1, ri), sw); b.tri([x, y, zz], p(a1, ri), p(a0, ri), col); }
       }
     };
@@ -413,7 +413,7 @@ const T3Life = (() => {
     for (const s of [1, -1]) strip(b, [xr0, yr, s * zb], [xf0, bl, s * zb], [xr1, H - 0.02, s * zt], [xf1, H, s * zt], [0, 0.1, 0.5, 0.55, 0.93, 1], [c, gl, c, gl, c], s < 0);   // 기둥·유리·기둥·유리·기둥
     b.quad([xf0, bl, zb], [xf0, bl, -zb], [xf1, H, -zt], [xf1, H, zt], gl); b.quad([xr0, yr, -zb], [xr0, yr, zb], [xr1, H - 0.02, zt], [xr1, H - 0.02, -zt], gl);
     b.quad([xr1, H - 0.02, zt], [xf1, H, zt], [xf1, H, -zt], [xr1, H - 0.02, -zt], hi);
-    for (const x of [wx, -wx]) axle(b, x, wr, R, g, hw, 0.24, 8);
+    for (const x of [wx, -wx]) axle(b, x, wr, R, g, hw, 0.24, 14);
     for (const s of [1, -1]) {
       sq(b, s, hw + 0.012, -wx + Rx, g, wx - Rx, g + sill, dk); sq(b, s, hw + 0.012, wx + Rx, g, 2.06, g + sill, dk); sq(b, s, hw + 0.012, -2.12, g, -wx - Rx, g + sill, dk);      // 아래 띠(문턱·범퍼 옆)
       const z0 = Math.min(s * 0.46, s * 0.82), z1 = Math.max(s * 0.46, s * 0.82);
@@ -435,9 +435,9 @@ const T3Life = (() => {
     box(b, -2.5, 0.45, -0.45, 1.0, 0.8, 0.45, dk, { nb: 1 });                                  // 뼈대
     tray(b, -2.55, 0.8, -0.87, 0.96, 1.2, 0.87, 0.04, bed, mul(bed, 0.8), mul(bed, 0.6));      // 짐칸
     if (vr === 2) hexa(b, [[-2.4, 0.84, -0.8], [0.8, 0.84, -0.8], [0.7, 1.55, -0.62], [-2.3, 1.55, -0.62], [-2.4, 0.84, 0.8], [0.8, 0.84, 0.8], [0.7, 1.55, 0.62], [-2.3, 1.55, 0.62]], { side: hx('#2e7d5b'), top: hx('#3a9a70') }, { nb: 1 });
-    axle(b, 1.78, wr, R, 0.42, hw, 0.22, 8);
+    axle(b, 1.78, wr, R, 0.42, hw, 0.22, 14);
     for (const s of [1, -1]) {
-      wheel(b, -1.5, wr, s * (hw + 0.02), wr, 0.22, s, 8);
+      wheel(b, -1.5, wr, s * (hw + 0.02), wr, 0.22, s, 16);
       box(b, -1.95, 0.64, s > 0 ? 0.62 : -0.9, -1.05, 0.68, s > 0 ? 0.9 : -0.62, dk, { nb: 1 });                           // 뒷바퀴 흙받이
       sq(b, s, hw + 0.012, 2.1, 0.42, 2.48, 0.56, dk); sq(b, s, hw + 0.012, 1.02, 0.42, 1.46, 0.56, dk);                  // 캡 아래 띠
       sq(b, s, hw - 0.3, -1.0, 0.36, 0.95, 0.5, hx('#4a4f58'));                                                           // 옆 보호대
@@ -454,7 +454,7 @@ const T3Life = (() => {
     extrudeC(b, F.P, -hw, hw, F.K, c);
     const W = (z, flip, x1) => { const cuts = [], cols = []; for (let i = 0; i < 8; i++) { cuts.push(i / 8 + 0.008, (i + 1) / 8 - 0.008); cols.push(gl, null); } cuts.push(1); strip(b, [-5.2, 1.5, z], [x1, 1.5, z], [-5.2, 2.5, z], [x1, 2.5, z], cuts, cols, flip); };
     W(zs, false, 4.1); W(-zs, true, 4.9);
-    for (const x of [3.6, -3.1]) axle(b, x, wr, R, 0.38, hw, 0.3, 8, hx('#aeb4bd'));
+    for (const x of [3.6, -3.1]) axle(b, x, wr, R, 0.38, hw, 0.3, 14, hx('#aeb4bd'));
     for (const s of [1, -1]) {
       sq(b, s, zs, -5.3, 1.08, 5.3, 1.3, hx('#f4f5f6'));                                           // 흰 띠
       if (s > 0) for (const x of [4.25, 4.72, -0.3, 0.2]) sq(b, 1, zs + 0.012, x, 0.55, x + 0.44, 2.55, hx('#2a3a4a'));   // 문 두 개(두 짝씩)
@@ -469,7 +469,7 @@ const T3Life = (() => {
   }
   function motorbike(vr) {     // 경기 진행 오토바이(앞 덮개·바람막이·옆 가방·뒤 상자·깃발) + 탄 사람(멈춰 있는 모습)
     const b = new Buf(), c = hx(['#f4f5f6', '#d8343a'][vr]), c2 = mul(c, 0.82), jk = hx(['#e8d21f', '#f4f5f6'][vr]), dk = hx(DARK), bk = hx('#15161a'), sv = hx('#aeb4bd'), wr = 0.31, wx = 0.72;
-    for (const x of [-wx, wx]) wheel(b, x, wr, 0.06, wr, 0.12, 1, 8, sv, true);
+    for (const x of [-wx, wx]) wheel(b, x, wr, 0.06, wr, 0.12, 1, 16, sv, true);
     const fa = k => { const a = 0.6 + k * 0.62; return [wx + Math.cos(a) * 0.35, wr + Math.sin(a) * 0.35]; };                    // 앞 흙받이
     for (let k = 0; k < 3; k++) { const p = fa(k), q = fa(k + 1); b.quad2([p[0], p[1], 0.07], [p[0], p[1], -0.07], [q[0], q[1], -0.07], [q[0], q[1], 0.07], c, c2); }
     box(b, -0.3, 0.26, -0.14, 0.32, 0.62, 0.14, dk, { nb: 1 });                                                                  // 엔진

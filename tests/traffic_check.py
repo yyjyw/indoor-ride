@@ -39,7 +39,7 @@ async def main():
             if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
             await ev(HOOK)
         async def start(route, mode='free', ts=4):
-            await pg.click(f'[data-mode="{mode}"]')
+            await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
             if mode != 'workout': await pg.click(f'[data-route="{route}"]')
             await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=10000)
             await ev(f"R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; TR.gap = 9; TR.pass = 0; TR.post = 9; TR.sq = 0; TR.prop = 9; TR.wn = 0; 0")
@@ -93,7 +93,9 @@ async def main():
         st = await ev(STAT); check('강변: 닿지 않음(틈 0.5 m 넘음), 감춘 적 없음', st['gap'] > 0.5 and st['clash'] == 0 and st['pass'] > 0, {'gap': st['gap'], 'pass': st['pass']})
         check('낮에는 전조등을 켜지 않음', not st['lights'])
         # 걷는 사람: 실제로 나아가고 걸음이 돈다
-        w0 = await ev("T3.lv.walk.filter(w => w.on).map(w => [w.z, w.ph, w.dir, w.sp])"); await shot('walk-a'); await pg.wait_for_timeout(1200); w1 = await ev("T3.lv.walk.filter(w => w.on).map(w => [w.z, w.ph, w.dir, w.sp])"); await shot('walk-b')
+        w0 = await ev("T3.lv.walk.map((w, k) => [w.z, w.ph, w.dir, w.sp, w.on ? k : -1])"); await shot('walk-a'); await pg.wait_for_timeout(1200); w1 = await ev("T3.lv.walk.map((w, k) => [w.z, w.ph, w.dir, w.sp, w.on ? k : -1])"); cz = await ev("Game.ride.dist"); await shot('walk-b')
+        # 카메라 뒤로 지나친 사람은 앞쪽 240~440 m 로 다시 내보낸다(화면 밖): 그 사이 자리를 옮긴 사람은 뺀다
+        pr = [(a, b_) for a, b_ in zip(w0, w1) if a[4] >= 0 and b_[4] >= 0 and not (abs(b_[0] - a[0]) > 100 and a[0] < cz)]; w0 = [x[0] for x in pr]; w1 = [x[1] for x in pr]
         mv = [round((b_[0] - a[0]) * a[2], 2) for a, b_ in zip(w0, w1)]
         check('걷는 사람이 나아감(1.2초에 걸음 속도만큼, 막힌 곳에서 돌아선 사람은 빼고), 걸음 박자가 돎', len(w0) >= 3 and all(b_[2] != a[2] or 0.6 * a[3] < m < 1.9 * a[3] for a, b_, m in zip(w0, w1, mv)) and sum(1 for a, b_ in zip(w0, w1) if b_[2] == a[2]) >= 2 and all(b_[1] > a[1] + 3 for a, b_ in zip(w0, w1)), {'n': len(w0), 'moved': mv, 'sp': [round(a[3], 1) for a in w0]})
         # 배: 실제로 나아간다

@@ -55,7 +55,7 @@ async def main():
         check('결과 화면에 무산소 배터리 카드와 그래프용 기록', r['card'] and r['wmin'] <= 25 and r['matches'] >= 1 and r['w'] == r['p'], r)
         await pg.click('[data-act="home"]'); check('끝낸 뒤 홈에는 중단된 라이드가 없음', not await pg.is_visible('#cardLive'))
         # 여기까지 저장 / 버리기
-        await pg.click('[data-mode="workout"]'); await pg.click('[data-wo="cadpyr"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="cadpyr"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
         await ev("Sensors.simAuto = true; Game.timeScale = 60; 0"); await pg.wait_for_function("Game.ride.wo.i >= 2", timeout=30000); await ev("Game.timeScale = 1; Game.snap(); 0"); wi = await ev("Game.ride.wo.i")
         await pg.reload(); await pg.wait_for_timeout(400); await ev("R.lock3d = true; Store.d.settings.gfx = '2d'; Store.d.settings.sound = false; 0")
         pg.once('dialog', lambda d: asyncio.ensure_future(d.dismiss())); await pg.click('[data-live="drop"]'); await pg.wait_for_timeout(200)
@@ -89,7 +89,14 @@ async def main():
         bad = [r for r in rows if (r[3] is not None and abs(r[2] - r[3]) > 1) or not r[6] or r[4] < 0.3 or r[5] > 2.5 or not r[1]]
         check('워크아웃 33개: id 가 겹치지 않고, 설명의 시간과 단계 합이 맞고, 세기가 30~250%', len(rows) == 33 and len({r[0] for r in rows}) == 33 and not bad, bad)
         check('단계 이름의 목표 회전수 읽기', await ev("JSON.stringify([woRpm('가벼운 기어 110 rpm 이상'), woRpm('무거운 기어 60–70 rpm'), woRpm('90 rpm'), woRpm('템포')])") == '[{"lo":110,"hi":250},{"lo":60,"hi":70},{"lo":85,"hi":95},null]')
-        await pg.click('[data-mode="workout"]'); await pg.click('[data-wcat="skill"]')
+        # 홈 화면 줄이기: 워크아웃 6개·코스 4개만 펼치고, 고른 것은 늘 보이고, 설정은 접혀 있다
+        await pg.click('[data-mode="workout"]'); await ev("UI.allWo = UI.allRt = false; Store.d.settings.workout = WORKOUTS[20].id; Store.d.settings.route = 'jirisan'; UI.renderHome(); 0")
+        check('홈: 워크아웃 6개·코스 4개만 펼침', await ev("document.querySelectorAll('#workouts [data-wo]').length + ',' + document.querySelectorAll('#routes [data-route]').length") == '6,4')
+        check('홈: 고른 워크아웃과 코스는 접혀 있어도 보임', await ev("!!document.querySelector('#workouts .on[data-wo]') && !!document.querySelector('#routes .on[data-route=jirisan]')"))
+        await pg.click('#rtMore'); await pg.click('#woMore'); check('홈: 「더 보기」로 모두 펼침', await ev("document.querySelectorAll('#workouts [data-wo]').length === WORKOUTS.length && document.querySelectorAll('#routes [data-route]').length === ROUTE_DEFS.length"))
+        check('홈: 설정은 접혀 있고 지금 상태를 한 줄로 보여 줌', not await pg.is_visible('#optVoice') and '음성 켬' in await pg.inner_text('#setSum'))
+        await pg.click('#cardSet > summary'); await pg.click('#optVoice'); check('홈: 펼쳐서 음성을 끄면 요약도 바뀜', await pg.is_visible('#optVoice') and '음성 끔' in await pg.inner_text('#setSum')); await pg.click('#optVoice')
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wcat="skill"]')
         check('분류 탭: 회전수·자세 4개만', await ev("[...document.querySelectorAll('[data-wo]')].map(b => b.dataset.wo).join()") == 'torq,cad,cadpyr,stand')
         await pg.click('[data-wcat="all"]'); check('분류 탭: 전체 33개', await ev("document.querySelectorAll('[data-wo]').length") == 33)
         if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
@@ -97,6 +104,7 @@ async def main():
         await ev("Sensors.simAuto = true; Game.timeScale = 60; Game.ride.wo.i = 1; Game.ride.wo.ts = 0; Game.ride.cad = 85; HUD.update(Game.ride, 0); 0"); await pg.wait_for_timeout(300)
         check('회전수 훈련: 목표보다 느리면 「기어 가볍게」', '가볍게' in await pg.inner_text('#woHint'), await pg.inner_text('#woHint'))
         await pg.wait_for_selector('#summary:not(.hidden)', timeout=70000); await pg.wait_for_timeout(300)
+        check('결과 화면: 내려가지 않아도 「홈으로·한 번 더」가 보이고, 저장 단추와 섞이지 않음', await ev("(() => { const s = document.querySelector('.sum-bar'), b = [...s.querySelectorAll('button')]; return document.getElementById('summary').scrollTop === 0 && b.length === 2 && b.every(x => { const r = x.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }) && !!document.querySelector('[data-act=card]') && !s.querySelector('[data-act=card]'); })()"))
         t = await pg.inner_text('#woStepCard') if await pg.query_selector('#woStepCard') else ''
         check('결과 화면에 단계별 목표·실제 표', '단계별 결과' in t and '110 rpm 이상' in t and '140 W' in t, t[:300])
         check('단계 표는 기록에 저장하지 않음(용량)', await ev("!('woSteps' in Store.d.history[0]) && !('track' in Store.d.history[0])"))

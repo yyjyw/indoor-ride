@@ -32,7 +32,7 @@ async def main():
         async def reload(pg): await pg.reload(); await pg.wait_for_timeout(300); await pg.evaluate("R.lock3d = true; 0")
         async def go(pg, mode, route='river', sim=True, scale=1):
             if sim and await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-            await pg.click(f'[data-mode="{mode}"]'); await pg.click(f'[data-route="{route}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+            await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
             if sim: await pg.evaluate(f"Sensors.simAuto = true; Game.timeScale = {scale}; 0")
 
         async def sensors():
@@ -53,7 +53,7 @@ async def main():
             r = await ev("(() => { const S = Sensors, v = a => new DataView(new Uint8Array(a).buffer), h = S.hrv; for (const a of [[], [1], [0], [1, 5], [0, 255]]) S._onHR(v(a)); for (const a of [[], [0x20], [0x3f, 0, 1, 0], [0xff, 0xff, 0xff, 0x7f, 1, 2]]) S._onPower(v(a)); return [S.hrv === h, S.raw]; })()"); check('센서: 잘린·엉뚱한 패킷에 오류가 나지 않는다', r[0], r)
             await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); check('센서: 오류 없음', not pg.errs, pg.errs[:3])
             # 램프 테스트 중 끊김
-            await pg.click('[data-act="home"]'); await pg.click('[data-mode="workout"]'); await pg.click('[data-wo="ramp"]'); await ev("__b.feed(200); 0"); await pg.click('#btnStart'); await pg.wait_for_timeout(700)
+            await pg.click('[data-act="home"]'); await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="ramp"]'); await ev("__b.feed(200); 0"); await pg.click('#btnStart'); await pg.wait_for_timeout(700)
             await ev("Game.ride.wo.i = 5; Game.ride.wo.ts = 5; __b.p.fail = 99; __b.p.drop(); Game.timeScale = 20; 0"); await pg.wait_for_timeout(1500); check('센서: 램프 테스트 중 끊겨도 테스트가 끝나 버리지 않는다', await ev("!Game.ride.done && Game.ride.lost === true"))
             await pg.context.close()
 
@@ -114,6 +114,7 @@ async def main():
             await ev("document.querySelector('.sim').classList.remove('hidden'); Game.pause(false); 0")
             await pg.set_viewport_size({'width': 780, 'height': 360}); await ev("window.LC = R.cH.getContext('webgl2').getExtension('WEBGL_lose_context'); LC.loseContext(); 0"); await pg.wait_for_timeout(1500); a = await ev("[R.t3, R.g3, Game.ride.dist]"); await ev("LC.restoreContext(); 0"); await pg.wait_for_timeout(2500); c = await ev("[R.t3, T3.tris, Game.ride.dist]")
             check('그래픽 칩이 끊기면 가벼운 3D, 돌아오면 고급 3D', not a[0] and a[1] and c[0] and c[1] > 20000 and c[2] > a[2], (a, c)); await pg.screenshot(path=str(ROOT / 'tests/shots/robust-restored.jpg'), type='jpeg', quality=80)
+            sky = await ev("""(() => { const t = T3.cloudT, w = t.width, h = t.height, a = new Uint8Array(w * h * 4); T3.rd.readRenderTargetPixels(t, 0, 0, w, h, a); let c = 0, n = 0; for (let i = 3; i < a.length; i += 64) { n++; if (a[i] > 100) c++; } return Math.round(c / n * 100); })()"""); check('그래픽 칩이 돌아온 뒤 구름도 다시 그려짐', 2 <= sky <= 75, sky)
             r = await ev("(() => { const S = Store.d.settings, l = R.lock3d; R.lock3d = false; const f = (lv, tr) => { S.t3lv = lv; S.t3try = tr; return R.autoLv(); }; const o = [f(3, 0), f(3, Date.now()), f(0, 0), f(2, Date.now() - 4 * 864e5)]; S.t3lv = 0; S.t3try = 0; R.lock3d = l; return o; })()"); check('자동 화질: 사흘에 한 번 한 단계 위에서 시작해 본다', r == [2, 3, 0, 1], r)
             await ev("R.qH = 0; R.lv0 = 0; R.lock3d = false; R.tryLv = 0; Store.d.settings.t3lv = 1; R.tryLv = performance.now() - 1; R.fint = 10; R.slow3 = 0; 0"); await pg.wait_for_timeout(300); check('자동 화질: 1분을 버티면 그 단계를 기억한다', await ev("Store.d.settings.t3lv === R.qH && R.tryLv === 0"), await ev("[Store.d.settings.t3lv, R.qH]"))
             await ev("R.qH = 3; R.lv0 = 1; T3.level(3); Object.defineProperty(R, 'fint', { get: () => 33.3, set() { }, configurable: true }); 0"); await pg.wait_for_function("R.cap30 === true", timeout=15000); check('자동 화질: 초당 30장으로 묶인 화면이면 원래 단계로 되돌린다', await ev("R.qH === 1 && Store.d.settings.t3lv === 1 && R.t3"), await ev("[R.qH, Store.d.settings.t3lv]"))

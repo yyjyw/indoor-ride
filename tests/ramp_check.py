@@ -8,7 +8,7 @@ def check(name, ok, detail=''):
 async def run(b, hold, out):
     pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-    await pg.goto(URL); await pg.click('#btnSim'); await pg.click('[data-mode="workout"]'); await pg.click('[data-wo="ramp"]')
+    await pg.goto(URL); await pg.click('#btnSim'); await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="ramp"]')
     label = await pg.inner_text('#btnStart'); await pg.click('#btnStart')
     # hold: 버틸 수 있는 최대 파워(W). 목표가 그보다 높아지면 hold 로만 낸다 (FTP 설정 200)
     await pg.evaluate("window.__said = []; const o = Voice.say.bind(Voice); Voice.say = (t, p) => { window.__said.push(t); return o(t, p); }")

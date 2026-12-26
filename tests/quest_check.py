@@ -20,7 +20,7 @@ async def main():
             await ev("window.said = []; Voice.say = (t, p) => { said.push(t); return true; }; R.lock3d = true; Store.d.settings.gfx = 'GFX'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.ftp = 200; 0".replace('GFX', gfx))
             if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
         async def start(mode, route, wo=None):
-            await pg.click(f'[data-mode="{mode}"]')
+            await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
             if wo: await pg.click(f'[data-wo="{wo}"]')
             else: await pg.click(f'[data-route="{route}"]')
             await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')

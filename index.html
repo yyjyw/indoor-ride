@@ -36,6 +36,8 @@ h2 small { color:var(--text); font-weight:600; margin-left:6px; }
 .xpbar.big { width:100%; height:12px; }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; }
 .row { display:flex; gap:10px; flex-wrap:wrap; } .row.end { justify-content:flex-end; }
+/* 결과 화면의 단추: 길게 내려가지 않아도 되게 화면 아래에 붙여 둔다 */
+.sum-bar { position:sticky; bottom:0; z-index:5; margin-top:12px; padding:10px 0 max(10px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,var(--bg) 35%); } .gap { color:var(--dim); margin-right:.4em; }
 .btn { background:var(--acc); color:#151515; font-weight:800; font-size:15.5px; border:0; border-radius:11px; padding:12px 16px; min-height:48px; }
 .btn.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:600; }
 .btn.danger { color:var(--bad); border-color:#5a2a2e; }
@@ -49,6 +51,10 @@ h2 small { color:var(--text); font-weight:600; margin-left:6px; }
 .check input { width:21px; height:21px; flex:none; margin:0; accent-color:var(--acc); }
 .check small { display:block; color:var(--dim); }
 details { color:var(--dim); font-size:13px; } summary { padding:12px 0; min-height:44px; cursor:pointer; }
+.fold { color:var(--text); font-size:inherit; } .fold > summary { display:flex; align-items:center; gap:10px; list-style:none; padding:0; min-height:44px; } .fold > summary::-webkit-details-marker { display:none; }
+.fold > summary b { font-size:15px; font-weight:700; color:var(--dim); } .fold > summary small { color:var(--text); font-size:13.5px; min-width:0; } .fold > summary::after { content:'열기'; margin-left:auto; flex:none; color:var(--acc); font-size:13px; font-weight:700; } .fold[open] > summary::after { content:'접기'; }
+.fold[open] > summary { margin-bottom:8px; } .card.fold { padding-top:8px; padding-bottom:8px; } .card.fold[open] { padding-bottom:16px; } .fold.sub { margin-top:14px; border-top:1px solid var(--line); padding-top:6px; }
+.more { display:block; width:100%; min-height:44px; margin-top:10px; background:none; border:1px dashed var(--line); border-radius:11px; color:var(--acc); font-weight:700; font-size:14px; }
 pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; margin:4px 0 0; }
 .fields { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
 .fields label, .goal { display:grid; gap:5px; font-size:13px; color:var(--dim); font-weight:600; }
@@ -71,7 +77,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .chal { background:var(--panel2); border:1px solid #2c3a4d; border-radius:11px; padding:9px 12px; margin-bottom:12px; display:grid; gap:7px; }
 .chal > small { color:var(--dim); font-size:12px; } .chal-row { display:grid; grid-template-columns:1.6em 1fr auto; align-items:center; gap:4px 8px; font-size:13.5px; font-weight:700; }
 .chal-row em { font-style:normal; color:var(--dim); font-size:12.5px; font-weight:700; } .chal-row.done em { color:var(--ok); } .chal-row .bar { grid-column:2 / 4; height:5px; background:#243142; border-radius:99px; overflow:hidden; } .chal-row .bar i { display:block; height:100%; background:var(--acc); border-radius:99px; } .chal-row.done .bar i { background:var(--ok); }
-.t-lead, .t-past { color:var(--dim); font-size:13px; margin:0 0 10px; } .t-past { margin:10px 0 0; } .t-pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .t-pick .btn { display:grid; gap:3px; text-align:left; padding:12px 14px; } .t-pick small { color:var(--dim); font-size:12.5px; font-weight:600; }
+.t-lead, .t-past { color:var(--dim); font-size:13px; margin:0 0 10px; } .t-past { margin:10px 0 0; } .t-pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .t-pick .btn { display:grid; gap:3px; text-align:left; padding:12px 14px; } .t-pick small { color:#4a3200; font-size:12.5px; font-weight:600; }
 .t-stages { display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:6px; margin-bottom:10px; } .t-st { display:grid; grid-template-columns:1.5em 1fr auto; gap:6px; align-items:center; background:var(--panel2); border:1px solid transparent; border-radius:9px; padding:7px 10px; font-size:13px; } .t-st b { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .t-st em { font-style:normal; color:var(--dim); font-size:12px; font-weight:700; }
 .t-st.done { opacity:.62; } .t-st.done em { color:var(--ok); } .t-st.now { border-color:var(--acc); }
 .t-gc { background:var(--panel2); border-radius:10px; padding:9px 12px; display:grid; gap:5px; margin-bottom:10px; } .t-gc > small { color:var(--dim); font-size:12px; } .t-row { display:grid; grid-template-columns:1.4em auto 1fr auto; gap:7px; align-items:center; font-size:13.5px; } .t-row span { color:var(--dim); font-weight:800; } .t-row em { font-style:normal; color:var(--dim); font-weight:700; font-size:12.5px; } .t-row.me b, .t-row.me em { color:var(--acc); }
@@ -146,6 +152,9 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .mission .q-list { display:flex; flex-wrap:wrap; gap:.3em; margin-top:.35em; } .q-list i { font-style:normal; font-size:.82em; font-weight:700; padding:.15em .55em; border-radius:99px; background:rgba(61,220,132,.16); color:#8ff0b8; } .q-list i.no { background:rgba(255,255,255,.07); color:#9aa7b6; text-decoration:line-through; }
 .seg-top { display:flex; justify-content:space-between; gap:1em; font-weight:700; } .seg-top span, .seg-top small { color:#c9d3df; } .seg-top small { font-size:max(11px,.83em); }
 .seg-mid { display:flex; justify-content:space-between; align-items:baseline; } #segTime { font-size:2.1em; font-weight:900; } #segDelta { font-weight:800; }
+/* 워크아웃·퀘스트 중에는 구간 패널을 한 줄로(이름 · 남은 거리 · 시간 · 비교): 화면 가운데를 덜 가린다 */
+.h-top:has(#woPanel:not(.hidden)) #segPanel:not(.hidden), .h-top.q-on #segPanel:not(.hidden) { display:flex; align-items:baseline; justify-content:space-between; gap:1em; padding:.4em .9em; } .h-top:has(#woPanel:not(.hidden)) #segPanel .bar, .h-top.q-on #segPanel .bar { display:none; }
+.h-top:has(#woPanel:not(.hidden)) #segPanel .seg-mid, .h-top.q-on #segPanel .seg-mid { flex:1; justify-content:flex-end; gap:.8em; } .h-top:has(#woPanel:not(.hidden)) #segPanel #segTime, .h-top.q-on #segPanel #segTime { font-size:1.2em; }
 .bar { height:.5em; background:rgba(255,255,255,.14); border-radius:1em; overflow:hidden; } .bar i { display:block; height:100%; width:0; background:var(--acc); } .bar.thin { height:.28em; }
 .wo-mid { display:flex; justify-content:space-between; align-items:baseline; font-weight:700; } .wo-mid b { font-size:2em; font-weight:900; color:var(--acc); }
 .wo-track { position:relative; height:1.1em; background:rgba(255,255,255,.12); border-radius:1em; } .wo-track em { position:absolute; left:40%; width:20%; top:0; bottom:0; background:rgba(61,220,132,.3); border-radius:.3em; } .wo-track i { position:absolute; top:-.2em; width:.6em; height:1.5em; margin-left:-.3em; border-radius:.3em; background:#fff; transition:left .25s; }
@@ -167,8 +176,8 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 
 @media (max-width:900px) { .routes { grid-template-columns:repeat(2,1fr); } }
 @media (max-height:480px) and (orientation:landscape) {
-  .h-top:has(#woPanel:not(.hidden)) #segPanel .seg-top, .h-top:has(#woPanel:not(.hidden)) #segPanel .bar { display:none; } .h-top:has(#woPanel:not(.hidden)) #segTime { font-size:1.15em; }
-  .h-top.q-on #segPanel .seg-top, .h-top.q-on #segPanel .bar { display:none; } .h-top.q-on #segTime { font-size:1.15em; } .quest { padding:.35em .8em; gap:.2em; } #qVal { font-size:1.2em; }
+  #segPanel .seg-top b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:11em; }
+    .quest { padding:.35em .8em; gap:.2em; } #qVal { font-size:1.2em; }
   .sheet { grid-template-columns:repeat(2,minmax(180px,1fr)); padding:12px 14px; gap:8px; } .sheet h2 { grid-column:1/-1; margin:0; font-size:16px; } .sheet #btnResume { grid-column:1/-1; }
   .h-left { gap:.4em; } .mini { max-width:calc(50vw - min(15em,22vw) - 1.6em - var(--sl)); gap:.35em; } .mini > div { padding:.2em .45em; } .mini b { font-size:1.45em; } .mini small { margin-left:.15em; } .sim { justify-self:end; }
   #profile { height:3em; } .h-top { gap:.4em; width:min(30em,44vw); } #segTime { font-size:1.5em; } .seg, .wo { padding:.4em .8em; gap:.2em; } .pline { font-size:3.6em; } .wo-mid b { font-size:1.5em; }
@@ -250,8 +259,8 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <details><summary>연결 기록</summary><pre id="sensorLog"></pre></details>
     </section>
 
-    <section class="card">
-      <h2>라이더</h2>
+    <details class="card fold" id="cardRider">
+      <summary><b>라이더</b><small id="riderSum"></small></summary>
       <div class="fields">
         <label>체중<span><input id="inWeight" type="number" inputmode="decimal" min="30" max="150" step="0.5"><i>kg</i></span></label>
         <label>자전거<span><input id="inBike" type="number" inputmode="decimal" min="5" max="25" step="0.5"><i>kg</i></span></label>
@@ -260,7 +269,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       </div>
       <p class="hint">FTP는 1시간 버틸 수 있는 파워예요. 모르면 워크아웃의 「FTP 테스트」로 잴 수 있어요. 봇의 실력과 파워 존이 FTP에 맞춰져요.</p>
       <div id="jerseys" class="jerseys"></div>
-    </section>
+    </details>
 
     <section class="card" id="cardTour">
       <h2>스테이지 투어 <small id="tourTxt"></small></h2>
@@ -285,11 +294,13 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       </div>
       <p class="hint" id="modeDesc"></p>
       <div id="routes" class="routes"></div>
+      <button type="button" id="rtMore" class="more hidden"></button>
       <div id="gpxRow" class="opt-row"><span>내 코스</span><label class="gpx-btn">GPX 불러오기<input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream" hidden></label><small id="gpxMsg" class="gpx-msg">스트라바·가민에서 내보낸 GPX 파일로 실제 길을 코스로 만들어요. (5개까지)</small></div>
       <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
       <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
       <div id="woCats" class="wo-cats"></div>
       <div id="workouts" class="workouts"></div>
+      <button type="button" id="woMore" class="more hidden"></button>
       <div id="myWoRow" class="opt-row"><span>내 워크아웃</span><button id="btnMyWo" class="gpx-btn" type="button">직접 만들기</button><label class="gpx-btn">파일 가져오기<input type="file" id="woFile" accept=".zwo,.erg,.mrc,.xml,.txt,text/plain,application/xml,text/xml,application/octet-stream" hidden></label><small id="myWoMsg" class="gpx-msg">인터벌을 글로 적거나, 즈위프트(.zwo)·ERG·MRC 워크아웃 파일을 가져와요. (12개까지)</small></div>
       <div id="myWoEdit" class="mywo hidden">
         <input id="myWoName" type="text" maxlength="20" placeholder="이름 (예: 내 인터벌)">
@@ -300,12 +311,14 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
       <div id="todRow" class="opt-row"><span>시간·날씨</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button><button data-tod="fog">안개</button><button data-tod="rain">비</button></div>
+      <details class="fold sub" id="cardSet"><summary><b>화면·소리·안내 설정</b><small id="setSum"></small></summary>
       <div id="gqRow" class="opt-row"><span>화질</span><button data-gq="">자동</button><button data-gq="best">선명하게</button><button data-gq="smooth">부드럽게</button><button data-gq="light">가볍게</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
       <label class="check" id="questRow"><input type="checkbox" id="optQuest"><span>주행 중 퀘스트 <small>레이스·자유 라이드에서 2~3분마다 짧은 도전이 나와요(전력 질주, 스피드 게이트, 추격, 오르막 공략 등). 성공하면 경험치를 받고, 연속으로 성공하면 더 많이 받아요.</small></span></label>
       <label class="check" id="ambRow"><input type="checkbox" id="optAmb"><span>주변 소리 <small>속도에 따라 바람·바퀴 소리가 나고, 아치를 지날 때 박수 소리가 나요. 페달을 멈추면 프리휠 소리가 나요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
+      </details>
     </section>
 
     <div class="start-bar"><div id="startMsg" class="warn"></div><button id="btnStart" class="btn start">라이드 시작</button></div>
@@ -327,10 +340,10 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
       <p class="hint">TSS는 라이드의 강도와 시간을 합친 훈련량이에요(FTP로 1시간 = 100). 컨디션 = 체력 − 피로. FTP 값이 맞아야 숫자도 맞아요.</p>
     </section>
 
-    <section class="card">
-      <h2>업적 <small id="achCount"></small></h2>
+    <details class="card fold" id="cardAch">
+      <summary><b>업적</b><small id="achCount"></small></summary>
       <div id="achs" class="achs"></div>
-    </section>
+    </details>
 
     <section class="card">
       <h2>최근 라이드</h2>
@@ -1840,31 +1853,50 @@ const T3_CH = 50, T3_AHEAD = 9, T3_BACK = 1, T3_NEAR = 150;   // 덩이 = 50칸(
 // trees 먼 나무, dens 한 칸·한쪽에 심는 수, sun [방위(도, 진행 방향 기준 오른쪽 +), 높이(도)], fog [시작, 끝], ridge 먼 산 실루엣 높이
 const T3_TH = {
   river:   { flowers: ['#ffffff', '#ffd84a', '#f3a0cc'], A: [32, 36], sc: 260, pw: 1.3, wood: '#3d8a4e', rock: '#857c6a', fields: ['#b0be5c', '#60964e', '#968458'], water: { to: 95, wl: 1.0 }, tuft: ['bush', 'bush', 'reed'], trees: ['tree', 'tree', 'tree2'], dens: 0.55, sun: [38, 46], sunC: '#fff2d8', sunI: 2.9, hemi: ['#cfe6ff', '#6f8f5a', 1.75], fog: [260, 860], ridge: [0.085, 0.045] },
-  hills:   { air: { n: 150, col: '#e58a2e', size: 0.13, fall: 1.0, wind: [0.9, 0.3] }, flowers: ['#f48fc0', '#ffffff', '#d95fa8', '#ffd84a'], A: [64, 64], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: ['#c4aa54', '#80963e', '#a67a4c'], tuft: ['bushA', 'bushA', 'rock'], trees: ['treeA', 'treeB', 'tree'], dens: 0.5, sun: [-24, 13], sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [220, 840], ridge: [0.11, 0.06] },
-  alpine:  { air: { n: 420, col: '#ffffff', size: 0.07, fall: 1.7, wind: [1.2, 0.4], high: 0.5, lit: 2.2 }, flowers: ['#ffffff', '#ffd84a', '#8f84f5'], A: [230, 230], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', tuft: ['bush', 'rock', 'rock'], trees: ['pine', 'pine', 'pineS'], dens: 0.8, snow: true, sun: [-30, 50], sunC: '#fffaf0', sunI: 3.1, hemi: ['#cfe2ff', '#6c8470', 1.7], fog: [300, 880], ridge: [0.19, 0.10] },
+  hills:   { cover: 0.24, air: { n: 150, col: '#e58a2e', size: 0.13, fall: 1.0, wind: [0.9, 0.3] }, flowers: ['#f48fc0', '#ffffff', '#d95fa8', '#ffd84a'], A: [64, 64], sc: 230, pw: 1.3, wood: '#7f8f3c', rock: '#8c7a5c', fields: ['#c4aa54', '#80963e', '#a67a4c'], tuft: ['bushA', 'bushA', 'rock'], trees: ['treeA', 'treeB', 'tree'], dens: 0.5, sun: [-24, 13], sunC: '#ffc98a', sunI: 3.1, hemi: ['#ffd9b8', '#7a6a48', 1.55], fog: [220, 840], ridge: [0.11, 0.06] },
+  alpine:  { cover: 0.34, air: { n: 420, col: '#ffffff', size: 0.07, fall: 1.7, wind: [1.2, 0.4], high: 0.5, lit: 2.2 }, flowers: ['#ffffff', '#ffd84a', '#8f84f5'], A: [230, 230], sc: 380, pw: 1.7, wood: '#3f6f52', rock: '#7f8791', tuft: ['bush', 'rock', 'rock'], trees: ['pine', 'pine', 'pineS'], dens: 0.8, snow: true, sun: [-30, 50], sunC: '#fffaf0', sunI: 3.1, hemi: ['#cfe2ff', '#6c8470', 1.7], fog: [300, 880], ridge: [0.19, 0.10] },
   blossom: { air: { n: 300, col: '#ffd3e2', size: 0.1, fall: 0.75, wind: [0.7, 0.5], lit: 1.9 }, flowers: ['#ffe14a', '#ffffff', '#ffe14a'], A: [80, 80], sc: 220, pw: 1.3, wood: '#4f9455', rock: '#857c6a', tuft: ['bush'], trees: ['treeC', 'treeF', 'treeC2', 'treeF'], dens: 0.8, sun: [34, 44], sunC: '#fff3e2', sunI: 2.9, hemi: ['#e2ecff', '#7c9a68', 1.8], fog: [240, 840], ridge: [0.10, 0.05] },
-  forest:  { air: { n: 90, col: '#d9d06a', size: 0.11, fall: 0.8, wind: [0.5, 0.2] }, flowers: ['#ffffff', '#c9a0ff'], A: [100, 100], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', tuft: ['bush', 'bush', 'rock'], trees: ['treeF', 'pine', 'treeF'], dens: 1.2, sun: [-36, 48], sunC: '#fff4dc', sunI: 2.9, hemi: ['#cfe6f4', '#587a50', 1.65], fog: [220, 800], ridge: [0.11, 0.06] },
+  forest:  { cover: 0.36, air: { n: 90, col: '#d9d06a', size: 0.11, fall: 0.8, wind: [0.5, 0.2] }, flowers: ['#ffffff', '#c9a0ff'], A: [100, 100], sc: 240, pw: 1.3, wood: '#2f7242', rock: '#7b7466', tuft: ['bush', 'bush', 'rock'], trees: ['treeF', 'pine', 'treeF'], dens: 1.2, sun: [-36, 48], sunC: '#fff4dc', sunI: 2.9, hemi: ['#cfe6f4', '#587a50', 1.65], fog: [220, 800], ridge: [0.11, 0.06] },
   coast:   { flowers: ['#ffd400', '#ffd400', '#ffe95a', '#ffffff'], A: [76, 0], sc: 320, pw: 1.4, wood: '#5f9255', rock: '#4a4c52', fields: ['#bac460', '#689e54', '#46484e'], water: { to: 1e9, wl: 2.2 }, tuft: ['bushA', 'bush', 'rockB'], trees: ['tree', 'treeP', 'bushA'], dens: 0.4, sun: [44, 40], sunC: '#fff6e0', sunI: 3.0, hemi: ['#cfe8ff', '#7a9468', 1.8], fog: [300, 900], ridge: [0.09, 0.0] },
   night:   { A: [0, 0], sc: 200, pw: 1, wood: '#18242c', rock: '#20242c', trees: null, dens: 0, sun: [30, 38], sunC: '#aab8ff', sunI: 1.5, hemi: ['#5560a8', '#3a3548', 2.6], fog: [140, 620], ridge: [0, 0], night: true }
 };
 const T3_SKY_VS = 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const T3_NOISE = 'float t3h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
   'float t3n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(t3h(i), t3h(i + vec2(1.0, 0.0)), f.x), mix(t3h(i + vec2(0.0, 1.0)), t3h(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
-const T3_SKY_FS = 'uniform vec3 uTop, uHor, uSun, uSunC, uCloud, uCloudSh; uniform float uTime, uNight, uCloudAmt; varying vec3 vDir;\n' + T3_NOISE +
-  'float t3f(vec2 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 4; k++){ s += a * t3n(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }\n' +
+const T3_SKY_FS = 'uniform sampler2D tCloud; uniform vec3 uTop, uHor, uSun, uSunC, uCloud, uCloudSh; uniform float uTime, uNight, uCloudAmt; varying vec3 vDir;\n' + T3_NOISE +
   'void main(){ vec3 d = normalize(vDir); float y = d.y;\n' +
   '  vec3 col = mix(uHor, uTop, pow(clamp(y, 0.0, 1.0), 0.5));\n' +
   '  float sd = max(dot(d, uSun), 0.0);\n' +
   '  col += uSunC * (pow(sd, 5.0) * 0.16 + pow(sd, 40.0) * 0.30) * (1.0 - uNight * 0.7);\n' +
   '  col = mix(col, uSunC * (3.2 - uNight * 1.6), smoothstep(0.99850, 0.99885, sd));\n' +
   '  if (uNight > 0.5 && y > 0.02) { vec2 g = floor(d.xz / (y + 0.35) * 150.0); float s = t3h(g); col += vec3(0.9, 0.92, 1.0) * step(0.9965, s) * (0.4 + 0.6 * t3h(g + 7.0)) * smoothstep(0.02, 0.2, y); }\n' +
-  '#ifdef T3_CLOUDS\n' +
-  '  if (y > 0.012) { vec2 p = d.xz / (y + 0.16) * 1.15 + uTime * vec2(0.0055, 0.0018); float c = t3f(p), c2 = t3f(p + uSun.xz * 0.2);\n' +
-  '    float m = smoothstep(0.47, 0.66, c) * smoothstep(0.012, 0.17, y) * uCloudAmt; float lit = clamp(0.6 + (c - c2) * 3.4, 0.0, 1.0);\n' +
-  '    vec3 cc = mix(uCloudSh, uCloud, lit) + uSunC * pow(sd, 8.0) * 0.22 * (1.0 - uNight);\n' +
-  '    col = mix(col, cc, m); }\n' +
-  '#endif\n' +
+  '  if (y > 0.004) { vec4 k = texture2D(tCloud, vec2(atan(d.x, -d.z) / 6.283185 + 0.5 + uTime * 0.00005, sqrt(min(y / 0.8, 1.0)))); float a = k.a * uCloudAmt;\n' +
+  '    vec3 cc = mix(uCloudSh * 0.86, uCloud * 1.3, smoothstep(0.08, 0.8, k.r)) + uSunC * (pow(sd, 8.0) * 0.20 + pow(sd, 60.0) * 0.5 * (1.0 - k.a)) * (1.0 - uNight);\n' +
+  '    col = mix(col, mix(cc, uHor, k.g), a); }\n' +
   '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+// 구름 하늘을 그림 한 장으로 굽는다(코스를 켤 때 한 번): 가로 = 방위 한 바퀴, 세로 = 높이(지평선 쪽이 촘촘). r = 밝기, g = 지평선 안개에 묻힌 정도, a = 짙기
+// 먼 줄부터 가까운 줄까지 네 줄의 뭉게구름(밑은 평평하고 위는 몽글몽글) + 높은 새털구름. 해 쪽으로 몇 걸음 나가 보며 스스로 만드는 그늘을 넣는다
+const T3_CLOUD_FS = 'uniform vec3 uSun; uniform float uSeed, uCover, uOver; varying vec2 vUv;\n' +
+  'float h1(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }\n' +
+  'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
+  '  return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
+  'float puff(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ float n = n3(p); s += a * mix(1.0 - abs(2.0 * n - 1.0), n * 1.12, k == 0 ? 1.0 : 0.35); p = p * 2.17 + 11.3; a *= 0.55; } return s; }\n' +
+  'float fb(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ s += a * n3(p); p = p * 2.03 + 7.7; a *= 0.5; } return s; }\n' +
+  'vec2 row(vec3 d, float k, float N, float base, float H, float fr){ float el = asin(clamp(d.y, -1.0, 1.0)), x = (atan(d.x, -d.z) / 6.283185 + 0.5) * N, i = floor(x), q = -9.0, hh = 0.0;\n' +      // (안쪽일수록 큰 값, 구름 안에서의 높이)
+  '  for (int m = -1; m <= 1; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
+  '    float w = 0.42 + 0.62 * h1(c + 5.7), t = H * (0.55 + 0.85 * h1(c + 9.2)) * (0.6 + 0.4 * w), dx = (i + float(m) + 0.5 + (h1(c + 1.3) - 0.5) * 0.7 - x) / w, dy = (el - base * (0.85 + 0.3 * h1(c + 12.4))) / t;\n' +
+  '    float v = 1.0 - dx * dx - (dy > 0.0 ? dy * dy : dy * dy * 40.0); if (v > q) { q = v; hh = dy; } }\n' +
+  '  if (q < -1.2) return vec2(-1.0, 0.0); return vec2(q * 0.75 + (puff(d * fr + uSeed) - 0.56) * 1.9, hh); }\n' +
+  'void main(){ float az = (vUv.x - 0.5) * 6.283185, y = 0.8 * vUv.y * vUv.y, c = sqrt(max(0.0, 1.0 - y * y)); vec3 d = vec3(sin(az) * c, y, -cos(az) * c);\n' +
+  '  vec3 t = normalize(uSun - d * dot(uSun, d) + vec3(0.0, 0.25, 0.0)); float L = 0.8, G = 0.0, A = 0.0;\n' +
+  '  vec2 p = d.xz / (y + 0.13); p = mat2(0.86, 0.5, -0.5, 0.86) * p; float ci = fb(vec3(p.x * 0.55, p.y * 2.6, uSeed) + fb(vec3(p * 0.9, uSeed + 4.0)) * 1.4);\n' +
+  '  A = smoothstep(0.50, 0.78, ci) * 0.42 * smoothstep(0.05, 0.3, y); L = 0.95;\n' +
+  '  for (int k = 0; k < 4; k++){ float N, b, H, fr, hz; if (k == 0) { N = 36.0; b = 0.030; H = 0.050; fr = 26.0; hz = 0.62; } else if (k == 1) { N = 21.0; b = 0.080; H = 0.085; fr = 15.0; hz = 0.36; } else if (k == 2) { N = 12.0; b = 0.175; H = 0.150; fr = 9.0; hz = 0.14; } else { N = 7.0; b = 0.36; H = 0.21; fr = 6.0; hz = 0.0; }\n' +
+  '    vec2 v = row(d, float(k), N, b, H, fr); float a = smoothstep(0.10, 0.42, v.x) * (1.0 - 0.9 * smoothstep(0.965, 0.99, dot(d, uSun))); if (a <= 0.001) continue;\n' +
+  '    float s = 0.0, v1 = 0.0; for (int j = 1; j <= 4; j++) { float q = row(normalize(d + t * H * 0.07 * float(j * j)), float(k), N, b, H, fr).x; if (j == 1) v1 = q; s += clamp(q, 0.0, 0.6); }\n' +
+  '    float l = 0.10 + 0.62 * exp(-s * 1.15) + clamp((v.x - v1) * 1.5 + 0.12, -0.12, 0.42) * smoothstep(0.0, 0.3, v.y); l = clamp(l * (0.55 + 0.45 * smoothstep(-0.02, 0.5, v.y)), 0.0, 1.0); float o = a + A * (1.0 - a); L = (l * a + L * A * (1.0 - a)) / o; G = (hz * a + G * A * (1.0 - a)) / o; A = o; }\n' +
+  '  if (uOver > 0.0) { float o = fb(vec3(d.xz / (y + 0.2) * 1.3, uSeed)), g = fb(vec3(d.xz / (y + 0.2) * 3.1, uSeed + 9.0)); L = mix(L, 0.15 + 0.8 * smoothstep(0.3, 0.68, o * 0.65 + g * 0.35), uOver); A = mix(A, 0.96, uOver); G = mix(G, 0.75 * exp(-y * 9.0), uOver); }\n' +      // 흐린 날: 하늘을 덮은 구름층
+  '  A *= 1.0 - smoothstep(0.62, 0.79, y) * (1.0 - uOver); gl_FragColor = vec4(L, G, 0.0, A); }';
 const T3_WATER_VS = 'varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}';
 const T3_WATER_FS = 'uniform vec3 uDeep, uSky, uSunC, uSun; uniform vec2 uOff; uniform float uTime; varying vec3 vW;\n#include <fog_pars_fragment>\n' + T3_NOISE +
   'float t3w(vec2 p){ return t3n(p * 0.55 + vec2(uTime * 0.55, uTime * 0.21)) * 0.6 + t3n(p * 1.7 - vec2(uTime * 0.4, uTime * 0.7)) * 0.4; }\n' +
@@ -1897,6 +1929,8 @@ const T3_GROUND_MAP = '#ifdef USE_MAP\n float t3d = length(vViewPosition);\n vec
   ' vec3 t3m = mix(mix(t3a, t3b, smoothstep(14.0, 60.0, t3d)), t3c, smoothstep(110.0, 360.0, t3d));\n diffuseColor.rgb *= t3m * mix(vec3(1.0), t3c * 1.32, 0.55) * mix(vec3(1.0), t3b * 1.2, 0.35 * smoothstep(8.0, 40.0, t3d));\n#endif';
 // 풀포기가 바람에 흔들린다 (끝으로 갈수록 크게). 포기마다 박자가 다르다
 const T3_TREE_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3h = max(0.0, transformed.y - 0.3);\n float t3w = sin(uT * 1.1 + instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23) + 0.4 * sin(uT * 2.3 + instanceMatrix[3].z * 0.7 + transformed.x * 3.0);\n transformed.x += t3w * 0.03 * t3h; transformed.z += t3w * 0.017 * t3h;\n#endif';
+// 나무마다 잎 색을 조금씩 다르게(누런 연두 ~ 짙은 초록, 밝기). 크기·돌린 각도로 정해서 자리가 옮겨져도 그대로다. 줄기(붉은 갈색)와 눈은 건드리지 않는다
+const T3_TREE_TINT = '#include <color_vertex>\n#if defined(USE_INSTANCING) && defined(USE_COLOR)\n { float t3a = fract(sin(dot(instanceMatrix[0].xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453), t3b = fract(t3a * 57.31);\n  float t3g = smoothstep(0.0, 0.05, vColor.g - max(vColor.r, vColor.b) * 1.05);\n  vColor.rgb *= mix(vec3(0.94 + 0.14 * t3b), vec3(0.78 + 1.15 * t3a * t3a, 0.84 + 0.36 * t3b, 0.72 + 0.4 * (1.0 - t3a)), t3g); }\n#endif';
 const T3_SWAY = '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float t3w = sin(uT * 1.8 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5) + 0.5 * sin(uT * 3.3 + instanceMatrix[3].z * 1.3);\n transformed.x += t3w * 0.17 * transformed.y * transformed.y; transformed.z += t3w * 0.07 * transformed.y * transformed.y;\n#endif';
 // 공중에 날리는 것(벚꽃잎·낙엽·눈): 카메라 둘레 38×14×38 m 상자 안에서 되풀이되는 점들. 자리는 셰이더가 시간으로 계산한다
 const T3_AIR_VS = 'uniform vec3 uCam; uniform float uTime, uSize, uFall, uScale, uRain; uniform vec2 uWind; varying float vA, vPh;\nvoid main(){ vec3 B = vec3(38.0, 14.0, 38.0), s = position; float ph = fract(s.x * 13.7 + s.z * 7.1) * 6.283;\n' +
@@ -1961,8 +1995,8 @@ const T3 = {
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
     const oc = sun.shadow.camera; oc.left = -46; oc.right = 46; oc.top = 46; oc.bottom = -46; oc.near = 1; oc.far = 420; oc.updateProjectionMatrix();
     // 하늘 (카메라를 따라다니는 큰 공)
-    this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloudAmt: { value: 1 } };
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({ uniforms: this.skyU, vertexShader: T3_SKY_VS, fragmentShader: T3_SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false, defines: { T3_CLOUDS: 1 } }));
+    this.skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloudAmt: { value: 1 }, tCloud: { value: null } };
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({ uniforms: this.skyU, vertexShader: T3_SKY_VS, fragmentShader: T3_SKY_FS, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
     this.sky.renderOrder = -10; this.sky.frustumCulled = false; sc.add(this.sky);
     // 물 (카메라를 따라다니는 큰 판)
     this.waterU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uDeep: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uSunC: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uOff: { value: new THREE.Vector2() }, uTime: { value: 0 } }]);
@@ -1978,7 +2012,7 @@ const T3 = {
       const tx = new THREE.CanvasTexture(c), N = 160, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
       this.glow = new THREE.Points(pg, new THREE.PointsMaterial({ map: tx, size: 5.5, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: new THREE.Color(0xffd9a0).multiplyScalar(2.2), fog: false })); this.glow.frustumCulled = false; this.glow.visible = false; sc.add(this.glow);
       const q = new THREE.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2);
-      this.pool = new THREE.InstancedMesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffb060, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
+      this.pool = new THREE.InstancedMesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffcf9a, opacity: 0.34, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N);
       this.pool.frustumCulled = false; this.pool.visible = false; this.pool.count = 0; sc.add(this.pool); this.nGlow = N; }
     // 먼 나무의 땅 그림자: 그림자 지도가 닿지 않는 곳(약 70 m 밖)의 나무·덤불 밑에 까만 얼룩을 깐다. 안개 속에서는 옅어진다
     { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.5, 'rgba(0,0,0,.8)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -2032,8 +2066,8 @@ const T3 = {
     this.fb = new THREE.WebGLRenderTarget(w, h, Object.assign({}, o, { depthBuffer: true, samples: 2 })); this.fbA = new THREE.WebGLRenderTarget(bw, bh, o); this.fbB = new THREE.WebGLRenderTarget(bw, bh, o);
   },
   pass(mat, src, dst) { mat.uniforms.tMap.value = src.texture; this.fsQuad.material = mat; this.rd.setRenderTarget(dst); this.rd.render(this.fsScene, this.fsCam); },
-  // 품질: 0 가장 좋음 · 1 그림자 작게, 해상도 0.75 · 2 그림자·구름 끔, 해상도 0.6
-  // 화면 단계 0~3: 0 = 다 켬(후처리·그림자 2048), 1 = 후처리 끔·그림자 1024, 2 = 해상도 0.75, 3 = 해상도 0.6·그림자와 구름 끔
+  // 품질: 0 가장 좋음 · 1 그림자 작게, 해상도 0.75 · 2 그림자 끔, 해상도 0.6 (구름은 코스마다 한 번 구워 둔 그림이라 어느 단계에서나 켜 둔다)
+  // 화면 단계 0~3: 0 = 다 켬(후처리·그림자 2048), 1 = 후처리 끔·그림자 1024, 2 = 해상도 0.75, 3 = 해상도 0.6·그림자 끔
   level(n) { this.lite = n > 0; this.quality(Math.max(0, n - 1)); },
   quality(q) {
     this.q = q; if (!this.ok) return;
@@ -2041,7 +2075,6 @@ const T3 = {
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; oc.updateProjectionMatrix(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
     { const fine = q === 0 && !this.mobile && !this.lite; this.matR.normalMap = fine ? this.grainN : null; this.matT.normalMap = fine ? this.lumpN : null; }      // 잔 요철은 가장 좋은 단계에서만
-    const want = q < 2 ? 1 : undefined, sm = this.sky.material; if (sm.defines.T3_CLOUDS !== want) { if (want) sm.defines.T3_CLOUDS = 1; else delete sm.defines.T3_CLOUDS; sm.needsUpdate = true; }
     this.matT.needsUpdate = this.matR.needsUpdate = this.matP.needsUpdate = this.matG.needsUpdate = true; if (this.matSw) this.matSw.needsUpdate = true; this.fillAt = -1e9;
   },
   resize(W, H) { if (!this.ok) return; const k = [1, 0.75, 0.6][this.q] || 1, w = Math.round(W * k), h = Math.round(H * k); this.rd.setPixelRatio(1); this.rd.setSize(w, h, false); this.W = W; this.H = H; this.targets(w, h); },
@@ -2089,6 +2122,14 @@ const T3 = {
   },
 
   /* --- 코스가 정해지면 --- */
+  // 구름 하늘 굽기: 코스마다 다른 모양(씨앗), 흐린 날(비·안개)은 구름층으로 덮는다
+  clouds(rt, P, sd, tod) {
+    const w = this.mobile || this.lite ? 1024 : 2048, U = { uSun: { value: sd }, uSeed: { value: hashStr(rt.id) % 97 + 1 }, uCover: { value: P.cover || 0.42 }, uOver: { value: tod && tod.road ? 1 : tod && tod.fog[0] < 0.3 ? 0.85 : 0 } };
+    if (this.cloudT && this.cloudT.width !== w) { this.cloudT.dispose(); this.cloudT = null; }
+    if (!this.cloudT) this.cloudT = new THREE.WebGLRenderTarget(w, w / 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, depthBuffer: false });
+    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: T3_FS_VS, fragmentShader: T3_CLOUD_FS, depthTest: false, depthWrite: false }), old = this.fsQuad.material;
+    this.fsQuad.material = m; this.rd.setRenderTarget(this.cloudT); this.rd.render(this.fsScene, this.fsCam); this.rd.setRenderTarget(null); this.fsQuad.material = old; m.dispose(); this.skyU.tCloud.value = this.cloudT.texture;
+  },
   setRoute(rt, th) {
     if (!this.ok) return;
     let P = T3_TH[rt.def.theme] || T3_TH.hills; if (rt.def.t3) P = Object.assign({}, P, rt.def.t3);      // 코스가 테마의 일부를 바꿔 쓸 수 있다(방조제: 양쪽이 바다)
@@ -2104,15 +2145,15 @@ const T3 = {
     this.rt = rt; this.th = th; this.pc = this.path(rt); this.seed = hashStr(rt.id) % 977; this.wl = rt.minE - (P.water ? P.water.wl : 1);
     this.clear();
     { const hsl = {}, gr = C(th.grass[0]); gr.getHSL(hsl); gr.setHSL(hsl.h, hsl.s * 0.82, hsl.l);      // 풀색은 채도를 조금 낮춘다 (형광빛이 돌지 않게)
-      this.tc = { grass: gr, dry: gr.clone().lerp(C('#c9c06a'), 0.45), dark: gr.clone().lerp(C('#1f4d2c'), 0.5), wood: C(P.wood), rock: C(P.rock), sand: C('#cbbc8e'), snow: C('#f4f8fc'), rockHi: C('#80868a'), bed: C('#5d7f8a'), fields: P.fields ? P.fields.map(C) : null, span: Math.max(30, rt.maxE - rt.minE) };
-      if (P.night) { this.tc.dry = gr.clone(); this.tc.dark = gr.clone(); }
+      this.tc = { grass: gr, dry: gr.clone().lerp(C('#c9c06a'), 0.45), dark: gr.clone().lerp(C('#1f4d2c'), 0.5), wood: C(P.wood), rock: C(P.rock), sand: C('#cbbc8e'), snow: C('#f4f8fc'), rockHi: C('#9b9d96'), alp: C('#93a056'), bed: C('#5d7f8a'), fields: P.fields ? P.fields.map(C) : null, span: Math.max(30, rt.maxE - rt.minE) };
+      if (P.night) { gr.set('#8d94b0'); this.tc.dry = C('#9da3bd'); this.tc.dark = C('#7b82a0'); }
       this.v2c = new THREE.Color(); }
     // 빛·하늘·안개
     const az = P.sun[0] * Math.PI / 180, el = P.sun[1] * Math.PI / 180, sd = this.sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.sun.color.set(P.sunC); this.sun.intensity = P.sunI; this.hemi.color.set(P.hemi[0]); this.hemi.groundColor.set(P.hemi[1]); this.hemi.intensity = P.hemi[2];
     const haze = C(th.haze); this.scene.fog.color.copy(haze); this.scene.fog.near = P.fog[0]; this.scene.fog.far = P.fog[1];
     const U = this.skyU; U.uTop.value.set(th.sky[0]); U.uHor.value.copy(haze).lerp(C(th.sky[1]), 0.35); U.uSun.value.copy(sd); U.uSunC.value.set(th.sun[2]); U.uNight.value = P.night ? 1 : 0;
-    U.uCloud.value.set(th.cloud); U.uCloudSh.value.set(th.cloud).lerp(C(th.sky[0]), P.night ? 0.2 : 0.38); U.uCloudAmt.value = P.night ? 0.45 : 0.9;
+    U.uCloud.value.set(th.cloud); U.uCloudSh.value.set(th.cloud).lerp(C(th.sky[0]), P.night ? 0.2 : 0.38); U.uCloudAmt.value = P.night ? 0.55 : 0.96; this.clouds(rt, P, sd, tod);
     this.water.visible = !!P.water;
     { const A = P.air, U = this.airU; this.partyEnd = 0; U.uParty.value = 0; this.air.visible = this.airOn = !!A; if (A) { this.air.geometry.setDrawRange(0, A.n); U.uCol.value.set(A.col).multiplyScalar(A.lit || 1.5); U.uSize.value = A.size; U.uFall.value = A.fall; U.uWind.value.set(A.wind[0], A.wind[1]); U.uRain.value = A.rain ? 1 : 0; } }
     if (P.water) { const W = this.waterU; W.uDeep.value.set((th.water || ['#3f7fae'])[0]).multiplyScalar(0.62); W.uSky.value.copy(C(th.sky[1])).lerp(C(th.sky[0]), 0.35); W.uSunC.value.set(th.sun[2]); W.uSun.value.copy(sd); }
@@ -2231,7 +2272,7 @@ const T3 = {
     if (C.fields && o > 12 && steep < 0.22) { const h = g3hash(Math.floor(i * SEG / 84), Math.floor(om / 60) + this.seed); if (h > 0.25) cc.lerp(C.fields[Math.floor(h * 3.999) % 3], 0.5 * (1 - steep / 0.22)); }
     if (P.water && (right || P.water.both)) { cc.lerp(C.sand, clamp(1 - (y - wl - 0.2) / 1.6, 0, 1) * 0.85); if (y < wl) cc.lerp(C.bed, clamp((wl - y) / 1.5, 0, 1)); }
     const rk = g3step(0.7, 1.3, steep); if (rk > 0) cc.lerp(C.rock, rk);
-    if (P.snow) { const e = (y - rt.minE) / C.span + (g3noise(i * 0.05, om * 0.02) - 0.5) * 0.12; cc.lerp(C.rockHi, g3step(0.50, 0.85, e)).lerp(C.snow, g3step(0.95, 1.25, e) * (1 - g3step(1.1, 1.9, steep) * 0.7)); }
+    if (P.snow) { const e = (y - rt.minE) / C.span + (g3noise(i * 0.05, om * 0.02) - 0.5) * 0.12; cc.lerp(C.alp, g3step(0.22, 0.55, e) * 0.75).lerp(C.rockHi, g3step(0.58, 0.92, e) * 0.85).lerp(C.snow, g3step(0.5, 0.9, e) * g3step(0.60, 0.70, g3fbm(i * 0.09 + 3.3, om * 0.055 + this.seed)) * 0.85).lerp(C.snow, g3step(0.95, 1.25, e) * (1 - g3step(1.1, 1.9, steep) * 0.7)); }
     return cc.multiplyScalar(0.92 + 0.16 * g3noise(i * SEG / 9 + 1.7, om / 9 + this.seed));
   },
   // 격자 한 장(한쪽): offs 옆 거리들, step 칸마다 한 줄. seam 이 있으면 바깥 끝 줄을 먼 격자에 맞춘다(틈이 안 벌어지게).
@@ -2309,7 +2350,7 @@ const T3 = {
   // 나무·덤불·갈대는 바람에 흔들리는 재질을 쓴다(높이를 1 로 맞춘 모델이라 줄기 아래 30% 는 그대로 두고 위로 갈수록 크게)
   swayMat() {
     if (this.matSw) return this.matSw; const m = this.matSw = new THREE.MeshLambertMaterial({ vertexColors: true });
-    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY); };
+    m.onBeforeCompile = sh => { sh.uniforms.uT = this.grassU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', T3_TREE_SWAY).replace('#include <color_vertex>', T3_TREE_TINT); };
     return m;
   },
   mat(kind) { if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
@@ -2327,7 +2368,8 @@ const T3 = {
       const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: f.rot === true && f.unit === 'm' && !f.len ? r() * 6.283 : f.unit === 'm' || f.rot === false ? null : r() * 6.283, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, lat: om, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
       (list[i] || (list[i] = [])).push(e); return e;
     };
-    const has = k => this.has(k);
+    const has = k => this.has(k), sea = rt.def.scene === 'causeway' && has('tetra');
+    if (sea) for (let i = 0; i < n; i++) for (const side of [-1, 1]) for (const o of [7.4, 9.0, 10.6]) if (r() < 0.45) { const om = side * (o + r() * 0.9), h = 1.5 + r() * 0.5; add(i, 'tetra', om, h, 0, Math.max(this.hAt(i, om), this.wl - 0.7) - 0.35); const e = list[i][list[i].length - 1]; e.om = om; e.near = 36; e.far = o < 8 ? 260 : 130; }      // 테트라포드: 72 m 밖은 단순한 모양, 바깥 두 줄은 260 m 까지만
     for (let i = 0; i < n; i++) {
       const sp = rt.spr[i]; if (sp) for (const s of sp) {
         if (s.arch) singles.push({ i, type: s.k.slice(5), arch: true });
@@ -2337,7 +2379,7 @@ const T3 = {
           if (P.water && om > 20 && P.water.to < 1e6) om += P.water.to - 18;                     // 2D 화면의 강 건너편(30 m 밖) → 이 화면의 강 건너편
           if (s.k === 'lighthouse') { add(i, 'rockB', om, 9); add(i, 'rockB', om + 5, 6); add(i, 'rockB', om - 4, 5); add(i, s.k, om, s.h, 0, this.wl + 1.6); continue; }
           if (P.water && (om > 6 || (P.water.both && om < -6)) && !/^(rock|turbine)/.test(s.k) && this.hAt(i, om) < this.wl + 0.25) continue;      // 물속에 서게 되는 것
-          add(i, s.k, om, s.h).om = om;
+          if (sea && s.k === 'rockB') continue; add(i, s.k, om, s.h).om = om;
         }
       }
     }
@@ -2504,6 +2546,7 @@ const T3 = {
       const ddx = lap * pc.dx - this.ox, ddz = lap * pc.dz - this.oz, lod = (j - camSeg) > nearSeg || (j - camSeg) < -20 ? 1 : 0, h = pc.hd[i], gr = rt.grade[i];
       for (const p of L) {
         if (p.tuft && (j - camSeg > 110 || this.q > 1)) continue;      // 풀포기는 220 m 안쪽만
+        if (p.far && j - camSeg > p.far * (this.q || this.mobile ? 0.6 : 1)) continue;
         const dj = j - camSeg, ld = Math.min(p.near ? (dj > p.near || dj < -8 ? 1 : 0) : p.tuft && dj > 30 ? 1 : lod, p.lods - 1), b = this.bucket(p.k, ld ? (p.lin ? p.v : p.near ? p.v % 4 : 0) : p.near && (this.q || this.mobile) ? p.v % 8 : p.v, ld); if (b.n >= b.cap) continue;      // 먼 것은 모양을 하나로 (그리기 호출을 줄인다)
         const a = b.a, w = b.n++ * 16, th = (p.rot == null ? -h + (p.flip ? Math.PI : 0) : p.rot) + (p.yaw || 0), c = Math.cos(th) * p.s, s = Math.sin(th) * p.s, X = p.x + ddx, Z = p.z + ddz;
         a[w] = c; a[w + 1] = 0; a[w + 2] = -s; a[w + 3] = 0; a[w + 4] = 0; a[w + 5] = p.s; a[w + 6] = 0; a[w + 7] = 0;
@@ -2581,7 +2624,7 @@ const T3 = {
     const P = this.P, pc = this.pc, r = rng(i * 7919 + this.seed), out = [], o2 = this.v3, cc = this.v2c, h = pc.hd[i], fl = P.flowers, span = this.tc.span;
     if (P.trees) for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 7; k++) {
       const u = r(), om = side * (4.5 + u * u * 15), t = r(), sz = 0.75 + r() * 0.9, rot = r() * 6.283, br = 1.0 + r() * 0.35, y = this.hAt(i, om);
-      if (P.water && side > 0 && y < this.wl + 0.25) continue; if (P.snow && (y - rt.minE) / span > 0.62) continue;
+      if (P.water && side > 0 && y < this.wl + 0.25) continue; if (P.snow && (y - rt.minE) / span > 0.62 + r() * 0.35) continue;
       this.xz(i, om, o2); const x = o2.x + Math.sin(h) * t * SEG, z = o2.z - Math.cos(h) * t * SEG;
       if (fl && g3noise(i * SEG / 26 + this.seed, side * 3.7 + om / 14) > 0.56 && r() < 0.55) { cc.set(fl[Math.floor(r() * fl.length)]); out.push(x, z, y, sz * 1.1, rot, cc.r, cc.g, cc.b, 1); if (r() < 0.5) continue; }
       this.tcol(i, om, y, 0, cc); out.push(x, z, y, sz, rot, cc.r * br, cc.g * br * 1.04, cc.b * br * 0.92, 0);
@@ -3826,7 +3869,7 @@ const T3Props = (() => {
     treeC2: { trunk: '#55392f', dark: 0.3, sph: 0.82, altP: 0.4, altMix: [0.3, 0.7], alt: [['#e9a3bf', '#f7c2d6', '#ffe6f0']],
       v: [['cloud', '#ecb0c8', '#fbdde8', '#ffffff'], ['round', '#e9a8c2', '#f9d4e2', '#fff8fb', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['wide', '#eeb6cc', '#fce4ed', '#ffffff', { fork: 0.25, arch: -0.01 }]] },
     treeF: { trunk: '#4f3a28', altP: 0.5, altMix: [0.3, 0.8], alt: [['#255f2c', '#377c38', '#5a9c4a'], ['#195a3c', '#26754c', '#3c9662']],
-      v: [['tall', '#1d5f36', '#2a7a45', '#3f9858'], ['round', '#1f6338', '#2d7e47', '#46a05c', { fork: 0.33 }], ['tall', '#1a5732', '#266f40', '#388c50', { fork: 0.26, rx: 0.27, up: 3 }]] },
+      v: [['tall', '#2a6a36', '#3f8a45', '#62ab5a'], ['round', '#2f6e36', '#478f46', '#70b45c', { fork: 0.33 }], ['tall', '#256238', '#378046', '#57a058', { fork: 0.26, rx: 0.27, up: 3 }]] },
     treeN: { trunk: '#2b2622', altP: 0.4, altMix: [0.3, 0.8], alt: [['#143c26', '#1a4c34', '#245e44']],
       v: [['round', '#12392a', '#17463a', '#1f5a4a'], ['wide', '#10352a', '#164236', '#1d5446'], ['tall', '#133b2e', '#184a3c', '#21604e']] }
   };
@@ -3978,8 +4021,21 @@ const T3Props = (() => {
     }
     return out;
   }
+  // 테트라포드(방조제의 네 발 콘크리트): 가운데에서 네 방향으로 뻗은 끝이 가는 원기둥. 놓인 자세가 셋
+  function tetra(vr, lod, rnd) {
+    const b = new Buf(), w0 = b.mark(), a = hx('#8f9698'), c = hx('#c3c8c6'), d = hx('#a9afae'), N = lod ? 4 : 7, L = 0.95;
+    for (const v of [[0, 1, 0], [0.943, -0.333, 0], [-0.471, -0.333, 0.816], [-0.471, -0.333, -0.816]]) {
+      const e = [v[0] * L, v[1] * L, v[2] * L], m = [v[0] * 0.3, v[1] * 0.3, v[2] * 0.3]; if (lod) tube(b, [[0, 0, 0], e], [0.4, 0.26], N, [a, c]); else tube(b, [[0, 0, 0], m, e], [0.4, 0.36, 0.25], N, [a, d, c]);
+      const u = nrm(cross(Math.abs(v[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], v)), q = cross(v, u);      // 발끝 뚜껑
+      for (let k = 0; k < N; k++) { const f = t => { const g = t / N * 6.2832, x = Math.cos(g) * 0.25, y = Math.sin(g) * 0.25; return [e[0] + x * u[0] + y * q[0], e[1] + x * u[1] + y * q[1], e[2] + x * u[2] + y * q[2]]; }; b.tri(e, f(k), f(k + 1), c); }
+    }
+    b.xf(w0, M4(0, 0, 0, vr === 1 ? 0.9 : vr === 2 ? -0.6 : 0.1, rnd() * 6, vr === 2 ? 0.7 : 0));
+    let lo = 9; for (let i = 1; i < b.p.length; i += 3) lo = Math.min(lo, b.p[i]); for (let i = 1; i < b.p.length; i += 3) b.p[i] -= lo;
+    for (let i = 0; i < b.p.length; i += 3) { const k = 0.62 + 0.38 * cl(b.p[i + 1] / 0.9, 0, 1); b.c[i] *= k * 0.96; b.c[i + 1] *= k; b.c[i + 2] *= k * 0.97; }      // 물에 젖는 아래쪽은 어둡게
+    return b;
+  }
   function rock(kind, vr, lod, rnd) {
-    const b = new Buf(), dark = kind === 'rockB', snowy = kind === 'rockS', pal = (dark ? ['#202327', '#383c43', '#666b75'] : ['#565c64', '#7b838d', '#a9b1ba']).map(hx), snow = hx('#f4f8fc'), moss = hx('#5b8a3a'), warm = hx('#8d8474'), v = vr % 3;
+    const b = new Buf(), dark = kind === 'rockB', snowy = kind === 'rockS', pal = (dark ? ['#33363b', '#54585f', '#858a92'] : ['#565c64', '#7b838d', '#a9b1ba']).map(hx), snow = hx('#f4f8fc'), moss = hx('#5b8a3a'), warm = hx('#8d8474'), v = vr % 3;
     const round = dark ? 0.48 : snowy ? 0.5 : 0.6, strata = !dark && v === 1;
     // 덩이 하나: 가운데 (x, z), 반지름 sx·sz, 높이 sy, 자르는 평면 수
     const one = (x, z, sx, sy, sz, np, np1) => {
@@ -4244,13 +4300,13 @@ const T3Props = (() => {
   const BL = { unit: 'h', variants: 3, shadow: true, rot: false, lods: 1, hd: BLD_H }, LN = { unit: 'm', variants: 1, len: 4, shadow: true, rot: false, lods: 1 };
   const INFO = {
     tree: TR, tree2: TR, treeA: TR, treeB: TR, treeC: TR, treeC2: TR, treeF: TR, treeN: TR, pine: TR, pineS: TR, treeP: TR,
-    bush: SM, bushA: SM, rock: SM, rockS: SM, rockB: SM, reed: { unit: 'h', variants: 3, shadow: false, rot: true, lods: 2 },
+    bush: SM, bushA: SM, rock: SM, rockS: SM, rockB: SM, tetra: SM, reed: { unit: 'h', variants: 3, shadow: false, rot: true, lods: 2 },
     lamp: ONE, lampN: ONE, 'lampN:glow': GL, 'lampN:pool': GL, turbine: Object.assign({ hub: HUB }, ONE), 'turbine:rotor': ONE, lighthouse: ONE,
     bld0: BL, bld1: BL, bld2: BL, bld3: BL, bld4: BL, bld5: BL,
     post: { unit: 'm', variants: 1, shadow: false, rot: true, lods: 1 }, guard: LN, wall: Object.assign({}, LN, { variants: 3, lods: 2 }), fence: Object.assign({}, LN, { variants: 2 }),
     barrierR: LN, barrierW: LN, barrierB: LN, bench: { unit: 'm', variants: 1, shadow: true, rot: false, lods: 1 }
   };
-  const FIT = /^(tree|pine|bush|rock|reed)/;
+  const FIT = /^(tree|pine|bush|rock|reed|tetra)/;
   function build(kind, vr, lod) {
     const rnd = rng(hash(kind + '#' + vr) + 11);
     if (LEAF[kind]) return broadleaf(kind, vr, lod, rnd);
@@ -4258,6 +4314,7 @@ const T3Props = (() => {
     if (kind === 'treeP') return palm(vr, lod, rnd);
     if (kind === 'bush' || kind === 'bushA') return bush(kind, vr, lod, rnd);
     if (kind.startsWith('rock')) return rock(kind, vr, lod, rnd);
+    if (kind === 'tetra') return tetra(vr, lod, rnd);
     if (kind === 'reed') return reed(vr, lod, rnd);
     if (kind === 'lamp' || kind === 'lampN') return lamp(kind === 'lampN');
     if (kind === 'lampN:glow') return lampGlow();
@@ -5662,7 +5719,7 @@ const T3Life = (() => {
     tube(b, [[x, y, z - s * w], [x, y, z]], [r, r], N, hx(TYRE));
     const face = (zz, d) => {
       for (let k = 0; k < N; k++) {
-        const a0 = -PI / 2 + k / N * 2 * PI, a1 = -PI / 2 + (k + 1) / N * 2 * PI, p = (a, q) => [x + Math.cos(a) * q, y + Math.sin(a) * q, zz], col = k % 2 ? rim2 : rim;
+        const a0 = -PI / 2 + k / N * 2 * PI, a1 = -PI / 2 + (k + 1) / N * 2 * PI, p = (a, q) => [x + Math.cos(a) * q, y + Math.sin(a) * q, zz], col = (N > 8 ? k % 4 > 1 : k % 2) ? rim2 : rim;
         if (d > 0) { b.quad(p(a0, r), p(a1, r), p(a1, ri), p(a0, ri), sw); b.tri([x, y, zz], p(a0, ri), p(a1, ri), col); } else { b.quad(p(a1, r), p(a0, r), p(a0, ri), p(a1, ri), sw); b.tri([x, y, zz], p(a1, ri), p(a0, ri), col); }
       }
     };
@@ -5691,7 +5748,7 @@ const T3Life = (() => {
     for (const s of [1, -1]) strip(b, [xr0, yr, s * zb], [xf0, bl, s * zb], [xr1, H - 0.02, s * zt], [xf1, H, s * zt], [0, 0.1, 0.5, 0.55, 0.93, 1], [c, gl, c, gl, c], s < 0);   // 기둥·유리·기둥·유리·기둥
     b.quad([xf0, bl, zb], [xf0, bl, -zb], [xf1, H, -zt], [xf1, H, zt], gl); b.quad([xr0, yr, -zb], [xr0, yr, zb], [xr1, H - 0.02, zt], [xr1, H - 0.02, -zt], gl);
     b.quad([xr1, H - 0.02, zt], [xf1, H, zt], [xf1, H, -zt], [xr1, H - 0.02, -zt], hi);
-    for (const x of [wx, -wx]) axle(b, x, wr, R, g, hw, 0.24, 8);
+    for (const x of [wx, -wx]) axle(b, x, wr, R, g, hw, 0.24, 14);
     for (const s of [1, -1]) {
       sq(b, s, hw + 0.012, -wx + Rx, g, wx - Rx, g + sill, dk); sq(b, s, hw + 0.012, wx + Rx, g, 2.06, g + sill, dk); sq(b, s, hw + 0.012, -2.12, g, -wx - Rx, g + sill, dk);      // 아래 띠(문턱·범퍼 옆)
       const z0 = Math.min(s * 0.46, s * 0.82), z1 = Math.max(s * 0.46, s * 0.82);
@@ -5713,9 +5770,9 @@ const T3Life = (() => {
     box(b, -2.5, 0.45, -0.45, 1.0, 0.8, 0.45, dk, { nb: 1 });                                  // 뼈대
     tray(b, -2.55, 0.8, -0.87, 0.96, 1.2, 0.87, 0.04, bed, mul(bed, 0.8), mul(bed, 0.6));      // 짐칸
     if (vr === 2) hexa(b, [[-2.4, 0.84, -0.8], [0.8, 0.84, -0.8], [0.7, 1.55, -0.62], [-2.3, 1.55, -0.62], [-2.4, 0.84, 0.8], [0.8, 0.84, 0.8], [0.7, 1.55, 0.62], [-2.3, 1.55, 0.62]], { side: hx('#2e7d5b'), top: hx('#3a9a70') }, { nb: 1 });
-    axle(b, 1.78, wr, R, 0.42, hw, 0.22, 8);
+    axle(b, 1.78, wr, R, 0.42, hw, 0.22, 14);
     for (const s of [1, -1]) {
-      wheel(b, -1.5, wr, s * (hw + 0.02), wr, 0.22, s, 8);
+      wheel(b, -1.5, wr, s * (hw + 0.02), wr, 0.22, s, 16);
       box(b, -1.95, 0.64, s > 0 ? 0.62 : -0.9, -1.05, 0.68, s > 0 ? 0.9 : -0.62, dk, { nb: 1 });                           // 뒷바퀴 흙받이
       sq(b, s, hw + 0.012, 2.1, 0.42, 2.48, 0.56, dk); sq(b, s, hw + 0.012, 1.02, 0.42, 1.46, 0.56, dk);                  // 캡 아래 띠
       sq(b, s, hw - 0.3, -1.0, 0.36, 0.95, 0.5, hx('#4a4f58'));                                                           // 옆 보호대
@@ -5732,7 +5789,7 @@ const T3Life = (() => {
     extrudeC(b, F.P, -hw, hw, F.K, c);
     const W = (z, flip, x1) => { const cuts = [], cols = []; for (let i = 0; i < 8; i++) { cuts.push(i / 8 + 0.008, (i + 1) / 8 - 0.008); cols.push(gl, null); } cuts.push(1); strip(b, [-5.2, 1.5, z], [x1, 1.5, z], [-5.2, 2.5, z], [x1, 2.5, z], cuts, cols, flip); };
     W(zs, false, 4.1); W(-zs, true, 4.9);
-    for (const x of [3.6, -3.1]) axle(b, x, wr, R, 0.38, hw, 0.3, 8, hx('#aeb4bd'));
+    for (const x of [3.6, -3.1]) axle(b, x, wr, R, 0.38, hw, 0.3, 14, hx('#aeb4bd'));
     for (const s of [1, -1]) {
       sq(b, s, zs, -5.3, 1.08, 5.3, 1.3, hx('#f4f5f6'));                                           // 흰 띠
       if (s > 0) for (const x of [4.25, 4.72, -0.3, 0.2]) sq(b, 1, zs + 0.012, x, 0.55, x + 0.44, 2.55, hx('#2a3a4a'));   // 문 두 개(두 짝씩)
@@ -5747,7 +5804,7 @@ const T3Life = (() => {
   }
   function motorbike(vr) {     // 경기 진행 오토바이(앞 덮개·바람막이·옆 가방·뒤 상자·깃발) + 탄 사람(멈춰 있는 모습)
     const b = new Buf(), c = hx(['#f4f5f6', '#d8343a'][vr]), c2 = mul(c, 0.82), jk = hx(['#e8d21f', '#f4f5f6'][vr]), dk = hx(DARK), bk = hx('#15161a'), sv = hx('#aeb4bd'), wr = 0.31, wx = 0.72;
-    for (const x of [-wx, wx]) wheel(b, x, wr, 0.06, wr, 0.12, 1, 8, sv, true);
+    for (const x of [-wx, wx]) wheel(b, x, wr, 0.06, wr, 0.12, 1, 16, sv, true);
     const fa = k => { const a = 0.6 + k * 0.62; return [wx + Math.cos(a) * 0.35, wr + Math.sin(a) * 0.35]; };                    // 앞 흙받이
     for (let k = 0; k < 3; k++) { const p = fa(k), q = fa(k + 1); b.quad2([p[0], p[1], 0.07], [p[0], p[1], -0.07], [q[0], q[1], -0.07], [q[0], q[1], 0.07], c, c2); }
     box(b, -0.3, 0.26, -0.14, 0.32, 0.62, 0.14, dk, { nb: 1 });                                                                  // 엔진
@@ -6602,7 +6659,7 @@ const UI = {
     // 입력칸
     const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); setTimeout(() => this.renderHome(), 350); }); };
     bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
-    { const el = $('inHrMax'); el.value = S.hrMax || ''; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); S.hrMax = v >= 100 && v <= 230 ? v : 0; el.value = S.hrMax || ''; Store.save(); }); }      // 최대 심박: 비우면 0(모름) → 기록의 최고 심박을 쓴다
+    { const el = $('inHrMax'); el.value = S.hrMax || ''; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); S.hrMax = v >= 100 && v <= 230 ? v : 0; el.value = S.hrMax || ''; Store.save(); this.renderHome(); }); }      // 최대 심박: 비우면 0(모름) → 기록의 최고 심박을 쓴다
     $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
@@ -6684,6 +6741,9 @@ const UI = {
     $('gqRow').addEventListener('click', e => { const b = e.target.closest('[data-gq]'); if (!b) return; S.gq = b.dataset.gq; if (!S.gq) S.t3lv = S.t3try = 0; Store.save(); this.renderHome(); });      // 화질: 고급 3D 의 시작 단계를 직접 고른다
     $('todRow').addEventListener('click', e => { const b = e.target.closest('[data-tod]'); if (!b) return; S.tod = b.dataset.tod; Store.save(); this.renderHome(); });      // 시간대: 고급 3D 화면의 빛과 하늘
     $('diffRow').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (!b) return; S.difficulty = +b.dataset.diff; Store.save(); this.renderHome(); });
+    $('woMore').addEventListener('click', () => { this.allWo = !this.allWo; this.renderHome(); if (!this.allWo) $('woCats').scrollIntoView({ block: 'nearest' }); }); $('rtMore').addEventListener('click', () => { this.allRt = !this.allRt; this.renderHome(); });
+    $('cardSet').addEventListener('change', () => this.renderHome());
+    if (!Store.d.totals.rides) $('cardRider').open = true;      // 처음에는 체중·FTP 를 넣게 펼쳐 둔다
     $('workouts').addEventListener('click', e => {
       const del = e.target.closest('[data-wdel]');      // 내 워크아웃 지우기
       if (del) { e.stopPropagation(); const w = WORKOUTS.find(x => x.id === del.dataset.wdel); if (w && confirm('「' + w.name + '」 워크아웃을 지울까요?')) { MyWo.remove(w.id); this.renderHome(); } return; }
@@ -6831,7 +6891,10 @@ const UI = {
     $('planList').innerHTML = ps ? ps.items.map((it, i) => '<button class="plan-item' + (it.done ? ' done' : i === nx ? ' next' : '') + '" data-pi="' + i + '"><span class="ck">' + (it.done ? '✓' : '') + '</span><b>' + esc(it.label) + '</b><em>' + (it.done ? '완료' : i === nx ? '다음 훈련' : '') + '</em></button>').join('') : '';
     for (const el of $('modeTabs').children) el.classList.toggle('on', el.dataset.mode === S.mode);
     $('modeDesc').textContent = { race: '봇 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
-    $('routes').innerHTML = ROUTE_DEFS.map(d => {
+    const few = S.mode === 'workout' && !this.allRt; let rtList = ROUTE_DEFS;
+    if (few) { rtList = ROUTE_DEFS.slice(0, 4); if (!rtList.some(d => d.id === S.route)) rtList[3] = ROUTE_DEFS.find(d => d.id === S.route) || rtList[3]; }
+    $('rtMore').textContent = few ? '코스 ' + (ROUTE_DEFS.length - 4) + '개 더 보기' : '접기'; $('rtMore').classList.toggle('hidden', S.mode !== 'workout');
+    $('routes').innerHTML = rtList.map(d => {
       const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps];
       return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + (d.custom ? ({ river: 'river', hills: 'hills', forest: 'bugak', alpine: 'alpine' }[d.theme] || 'hills') : d.id) + '.jpg),var(--g)">' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
@@ -6844,11 +6907,17 @@ const UI = {
     for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
       $('woCats').innerHTML = WO_CATS.filter(c => c[0] === 'all' || WORKOUTS.some(w => w.cat === c[0])).map(c => '<button type="button" data-wcat="' + c[0] + '"' + (this.woCat === c[0] ? ' class="on"' : '') + '>' + c[1] + (c[0] === 'all' ? ' ' + WORKOUTS.length : '') + '</button>').join(''); $('woCats').classList.toggle('hidden', S.mode !== 'workout'); }
-    $('workouts').innerHTML = WORKOUTS.filter(w => this.woCat === 'all' || w.cat === this.woCat).map(w => {
+    // 워크아웃은 6개만(고른 것은 늘 보이게) 펼치고 나머지는 「더 보기」로. 코스는 워크아웃 모드에서만 4개로 줄인다
+    const pickN = (list, n, on) => { if (list.length <= n + 1) return list; const a = list.slice(0, n), k = list.findIndex(on); if (k >= n) a[n - 1] = list[k]; return a; };
+    const woAll = WORKOUTS.filter(w => this.woCat === 'all' || w.cat === this.woCat), woList = this.allWo ? woAll : pickN(woAll, 6, w => w.id === S.workout);
+    $('woMore').textContent = this.allWo ? '접기' : '워크아웃 ' + (woAll.length - woList.length) + '개 더 보기'; $('woMore').classList.toggle('hidden', S.mode !== 'workout' || (woAll.length <= 7));
+    $('workouts').innerHTML = woList.map(w => {
       const tot = w.steps.reduce((x, y) => x + y[0], 0);
       const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
       return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + esc(w.name) + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small>' + (w.custom ? '<span class="r-del" data-wdel="' + w.id + '">지우기</span>' : '') + '</button>';
     }).join('');
+    $('riderSum').textContent = S.weight + ' kg · FTP ' + S.ftp + ' W' + (S.hrMax ? ' · 최대 심박 ' + S.hrMax : '');
+    $('setSum').textContent = [S.gfx === '2d' ? '2D' : S.gfx === 'lite' ? '가벼운 3D' : '화질 ' + ({ best: '선명하게', smooth: '부드럽게', light: '가볍게' }[S.gq] || '자동'), S.voice === false ? '음성 끔' : '음성 켬', S.quest === false ? '퀘스트 끔' : '퀘스트 켬'].join(' · ');
     $('jerseys').innerHTML = JERSEYS.map((j, i) => '<button data-j="' + i + '" class="jersey' + (S.jersey === i ? ' on' : '') + '"' + (lv < j.lv ? ' disabled' : '') + ' title="' + j.name + '"><i style="background:' + j.c + '"></i><small>' + (lv < j.lv ? 'Lv.' + j.lv : j.name) + '</small></button>').join('');
     const rt = ROUTES[S.route], est = S.mode === 'race' ? ' · ' + (rt.len * S.laps / 1000).toFixed(1) + ' km' : S.mode === 'workout' ? ' · ' + (WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]).name : '';
     $('btnStart').textContent = '라이드 시작 — ' + rt.def.name + est;
@@ -6985,11 +7054,12 @@ const UI = {
     }
     if (res.newAch.length) h += '<div class="card"><h2>새 업적</h2><div class="achs">' + res.newAch.map(x => '<div class="ach got"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('') + '</div></div>';
     if (res.segs.length) h += '<div class="card"><h2>구간 기록</h2>' + res.segs.map(s => '<div class="hrow"><b>' + (s.type === 'kom' ? '⛰️ ' : '⚡ ') + esc(s.name) + (res.laps > 1 || res.mode !== 'race' ? ' <small>' + s.lap + '랩</small>' : '') + '</b><span>' + fmtT1(s.time) + '</span>' + (s.rank ? '<span class="' + (s.rank <= 3 ? 'warn' : 'dim') + '">' + s.rank + '위/' + s.of + '</span>' : '') + '<span class="' + (s.isPr ? 'ok' : 'dim') + '">' + (s.isPr ? (s.prev == null ? '첫 기록' : 'PR −' + (s.prev - s.time).toFixed(1) + '초') : 'PR +' + (s.time - s.prev).toFixed(1) + '초') + '</span></div>').join('') + '</div>';
-    if (res.table.length) h += '<div class="card"><h2>레이스 결과' + (res.ghostBeat ? ' <small class="ok">· 내 최고 기록 경신!</small>' : '') + '</h2>' + res.table.map((x, i) => '<div class="hrow' + (x.me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b><i class="dotc" style="background:' + x.c + '"></i>' + esc(x.name) + '</b><span>' + (x.t != null ? fmtTime(x.t) : (x.pos / 1000).toFixed(2) + ' km') + '</span></div>').join('') + '</div>';
+    if (res.table.length) h += '<div class="card"><h2>레이스 결과' + (res.ghostBeat ? ' <small class="ok">· 내 최고 기록 경신!</small>' : '') + '</h2>' + res.table.map((x, i) => '<div class="hrow' + (x.me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b><i class="dotc" style="background:' + x.c + '"></i>' + esc(x.name) + '</b><span>' + (x.t != null ? (i && res.table[0].t != null ? '<small class="gap">+' + fmtTime(x.t - res.table[0].t) + '</small> ' : '') + fmtTime(x.t) : (x.pos / 1000).toFixed(2) + ' km') + '</span></div>').join('') + '</div>';
     const nb = res.saved ? (res.newBest || []) : [], pcOn = PC_DURS.some(d => res.best[d] > 0);      // 파워 커브: 이번 라이드와 역대 최고
     h += '<div class="card" id="pcCard"><h2>파워 커브' + (nb.length ? ' <small class="ok">· 역대 최고 ' + nb.length + '개 경신</small>' : '') + '</h2>' + (pcOn ? '<canvas id="pcChart" class="an-chart pc-chart"></canvas><div class="an-legend"><span><i style="background:#ffb224"></i>이번 라이드</span><span><i style="background:#fff;height:2px;vertical-align:3px"></i>역대 최고</span><span><i style="background:#3ddc84;border-radius:50%"></i>새 역대 최고</span><span>┄ FTP</span></div>' : '') +
       '<div class="totals">' + PC_DURS.filter(d => res.best[d] > 0 || d === 5 || d === 60 || d === 300 || d === 1200).map(d => '<div' + (nb.includes(d) ? ' class="nb"' : '') + '><small>' + PC_LBL[d] + (nb.includes(d) ? ' · 새 최고' : '') + '</small><b>' + (res.best[d] ? res.best[d] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
-    h += '<div class="row end">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + (res.saved ? '<button class="btn ghost" data-act="card">결과 사진 저장</button>' : '') + '<button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
+    if (res.saved) h += '<div class="row end" style="margin-top:12px">' + (res.saved && !res.sim && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + (res.saved ? '<button class="btn ghost" data-act="card">결과 사진 저장</button>' : '') + '</div>';
+    h += '<div class="row end sum-bar"><button class="btn ghost" data-act="home">홈으로</button><button class="btn" data-act="again">한 번 더</button></div>';
     $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res); Train.drawCurve(res);
     Train.heartUI(res); Fit.addBtn(res);      // 「심박」 카드(심박계를 쓴 라이드만), FIT 파일 저장 버튼(TCX 와 같은 규칙)
     if (res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();

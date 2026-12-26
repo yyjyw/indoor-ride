@@ -22,8 +22,8 @@
       <details><summary>연결 기록</summary><pre id="sensorLog"></pre></details>
     </section>
 
-    <section class="card">
-      <h2>라이더</h2>
+    <details class="card fold" id="cardRider">
+      <summary><b>라이더</b><small id="riderSum"></small></summary>
       <div class="fields">
         <label>체중<span><input id="inWeight" type="number" inputmode="decimal" min="30" max="150" step="0.5"><i>kg</i></span></label>
         <label>자전거<span><input id="inBike" type="number" inputmode="decimal" min="5" max="25" step="0.5"><i>kg</i></span></label>
@@ -32,7 +32,7 @@
       </div>
       <p class="hint">FTP는 1시간 버틸 수 있는 파워예요. 모르면 워크아웃의 「FTP 테스트」로 잴 수 있어요. 봇의 실력과 파워 존이 FTP에 맞춰져요.</p>
       <div id="jerseys" class="jerseys"></div>
-    </section>
+    </details>
 
     <section class="card" id="cardTour">
       <h2>스테이지 투어 <small id="tourTxt"></small></h2>
@@ -57,11 +57,13 @@
       </div>
       <p class="hint" id="modeDesc"></p>
       <div id="routes" class="routes"></div>
+      <button type="button" id="rtMore" class="more hidden"></button>
       <div id="gpxRow" class="opt-row"><span>내 코스</span><label class="gpx-btn">GPX 불러오기<input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream" hidden></label><small id="gpxMsg" class="gpx-msg">스트라바·가민에서 내보낸 GPX 파일로 실제 길을 코스로 만들어요. (5개까지)</small></div>
       <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
       <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
       <div id="woCats" class="wo-cats"></div>
       <div id="workouts" class="workouts"></div>
+      <button type="button" id="woMore" class="more hidden"></button>
       <div id="myWoRow" class="opt-row"><span>내 워크아웃</span><button id="btnMyWo" class="gpx-btn" type="button">직접 만들기</button><label class="gpx-btn">파일 가져오기<input type="file" id="woFile" accept=".zwo,.erg,.mrc,.xml,.txt,text/plain,application/xml,text/xml,application/octet-stream" hidden></label><small id="myWoMsg" class="gpx-msg">인터벌을 글로 적거나, 즈위프트(.zwo)·ERG·MRC 워크아웃 파일을 가져와요. (12개까지)</small></div>
       <div id="myWoEdit" class="mywo hidden">
         <input id="myWoName" type="text" maxlength="20" placeholder="이름 (예: 내 인터벌)">
@@ -72,12 +74,14 @@
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
       <div id="todRow" class="opt-row"><span>시간·날씨</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button><button data-tod="fog">안개</button><button data-tod="rain">비</button></div>
+      <details class="fold sub" id="cardSet"><summary><b>화면·소리·안내 설정</b><small id="setSum"></small></summary>
       <div id="gqRow" class="opt-row"><span>화질</span><button data-gq="">자동</button><button data-gq="best">선명하게</button><button data-gq="smooth">부드럽게</button><button data-gq="light">가볍게</button></div>
       <label class="check" id="coachRow"><input type="checkbox" id="optCoach"><span>오르막 코치 <small>구형 로라는 오르막에서도 저항이 그대로예요. 대신 오르막마다 기어를 무겁게 하고 회전수를 낮추도록 안내해서 오르는 느낌을 만들어요. (레이스·자유 라이드)</small></span></label>
       <label class="check" id="gfxRow"><input type="checkbox" id="optGfx"><span>3D 그래픽 <small>길·산·물·나무·라이더를 입체로 그려요(그림자 포함). 기기가 느리면 저절로 가벼운 3D → 2D 화면으로 바뀌고, 끄면 처음부터 2D로 그려요. 달리는 중에는 일시정지 메뉴의 「화면」 버튼으로 고급 3D · 가벼운 3D · 2D 를 바꿀 수 있어요.</small></span></label>
       <label class="check" id="questRow"><input type="checkbox" id="optQuest"><span>주행 중 퀘스트 <small>레이스·자유 라이드에서 2~3분마다 짧은 도전이 나와요(전력 질주, 스피드 게이트, 추격, 오르막 공략 등). 성공하면 경험치를 받고, 연속으로 성공하면 더 많이 받아요.</small></span></label>
       <label class="check" id="ambRow"><input type="checkbox" id="optAmb"><span>주변 소리 <small>속도에 따라 바람·바퀴 소리가 나고, 아치를 지날 때 박수 소리가 나요. 페달을 멈추면 프리휠 소리가 나요.</small></span></label>
       <label class="check" id="voiceRow"><input type="checkbox" id="optVoice"><span>음성 안내 <small>워크아웃 단계, 오르막 기어, 구간 기록, 순위를 말로 알려 줘요. 화면을 안 봐도 돼요. 일시정지 메뉴에서 「소리」를 끄면 함께 꺼져요.</small></span></label>
+      </details>
     </section>
 
     <div class="start-bar"><div id="startMsg" class="warn"></div><button id="btnStart" class="btn start">라이드 시작</button></div>
@@ -99,10 +103,10 @@
       <p class="hint">TSS는 라이드의 강도와 시간을 합친 훈련량이에요(FTP로 1시간 = 100). 컨디션 = 체력 − 피로. FTP 값이 맞아야 숫자도 맞아요.</p>
     </section>
 
-    <section class="card">
-      <h2>업적 <small id="achCount"></small></h2>
+    <details class="card fold" id="cardAch">
+      <summary><b>업적</b><small id="achCount"></small></summary>
       <div id="achs" class="achs"></div>
-    </section>
+    </details>
 
     <section class="card">
       <h2>최근 라이드</h2>
