@@ -46,7 +46,7 @@ const R = {
     let s = Math.min(window.devicePixelRatio || 1, 2); if (w * s > 1500) s = 1500 / w;
     this.c.width = Math.round(w * s); this.c.height = Math.round(h * s);
     this.W = this.c.width; this.H = this.c.height; this.px = s;
-    this.f = DEPTH * Math.max(this.W, this.H * 1.25) / 2;
+    this.f = DEPTH * Math.max(Math.min(this.W, this.H * 1.7), this.H * 1.25) / 2;      // 가로로 아주 긴 화면(폰 가로)은 시야를 넓혀, 내 라이더가 아래 계기판에 가려지지 않게 한다
     if (this.c3) { const q = this.q3 ? 0.6 : 1; this.c3.width = Math.round(this.W * q); this.c3.height = Math.round(this.H * q); this.cT.width = this.W; this.cT.height = this.H; }
     if (this.theme) this.buildLayers();
   },
@@ -129,7 +129,7 @@ const R = {
     const camZ = ((v.camZ % L) + L) % L, base = Math.floor(camZ / SEG), frac = camZ - base * SEG;
     const camY = elevAt(rt, camZ) + CAM_H;
     this.pitch += (clamp(v.grade, -0.12, 0.12) * 0.5 - this.pitch) * 0.06;
-    const hy = H * (H > W * 1.2 ? 0.5 : 0.44) + this.pitch * f;      // 세로 화면은 계기판이 위에 쌓이므로 지평선을 조금 내린다
+    const hy = H * (H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44) + this.pitch * f;      // 세로 화면은 계기판이 위에 쌓이므로 지평선을 조금 내린다
     this.sky += v.curve * v.speed * v.dt * 2.2;
 
     // 앞으로 훑으며 화면 좌표 계산
