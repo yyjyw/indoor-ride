@@ -178,7 +178,7 @@ const ACHS = [
   { id: 'cad', icon: '🌀', name: '케이던스 장인', desc: '20분 이상, 평균 90 rpm', test: (s, r) => r.time >= 1200 && r.avgCad >= 90 },
   { id: 'streak3', icon: '📅', name: '3일 연속', desc: '3일 연속 라이드', test: s => s.streak >= 3 },
   { id: 'streak7', icon: '🗓️', name: '7일 연속', desc: '7일 연속 라이드', test: s => s.streak >= 7 },
-  { id: 'all', icon: '🧭', name: '코스 수집가', desc: '모든 코스 완주', test: s => ROUTE_DEFS.every(d => s.routesDone[d.id]) },
+  { id: 'all', icon: '🧭', name: '코스 수집가', desc: '모든 코스 완주', test: s => ROUTE_DEFS.every(d => d.custom || s.routesDone[d.id]) },
   { id: 'wo', icon: '🎯', name: '모범생', desc: '워크아웃 정확도 85% 이상', test: (s, r) => r.mode === 'workout' && r.woScore >= 85 },
   { id: 'form', icon: '🦵', name: '오르막 장인', desc: '오르막 3분 이상, 오르막 폼 80% 이상', test: (s, r) => r.coachN >= 180 && r.coach >= 80 }
 ];

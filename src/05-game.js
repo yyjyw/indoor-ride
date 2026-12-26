@@ -73,7 +73,7 @@ const Game = {
     r.phase += r.cad / 60 * 6.283 * h;
 
     if (!r.started) {
-      if (r.power > 10) { r.started = true; Sound.start(); this.toast(r.mode === 'race' ? '출발! 봇들과 레이스 시작' : '출발!', 'go'); }
+      if (r.power > 10) { r.started = true; Sound.start(); this.toast(r.mode === 'race' ? '출발! 봇들과 레이스 시작' : '출발!', 'go'); Voice.say(r.wo ? Voice.step(r.wo.def.steps[r.wo.i], r.ftp, '출발. ') : '출발', 2); }
       else return;
     }
     // 드래프트
@@ -119,7 +119,7 @@ const Game = {
       const d = s.d;
       if (!s.on) {
         if (!s.ann && r.dist >= s.next - 200 && r.dist < s.next) { s.ann = true; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '200 m 앞 ' + d.name); Sound.soft(); }
-        if (r.dist >= s.next) { s.on = true; s.t0 = r.t - (r.dist - s.next) / Math.max(1, r.v); s.splits = []; s.pr = Store.d.prs[s.key] || null; this.toast(d.name + ' 시작!' + (s.pr ? ' (PR ' + fmtT1(s.pr.time) + ')' : ''), 'go'); Sound.start(); }
+        if (r.dist >= s.next) { s.on = true; s.t0 = r.t - (r.dist - s.next) / Math.max(1, r.v); s.splits = []; s.pr = Store.d.prs[s.key] || null; this.toast(d.name + ' 시작!' + (s.pr ? ' (PR ' + fmtT1(s.pr.time) + ')' : ''), 'go'); Sound.start(); Voice.say(d.name + ' 시작', 2); }
       } else {
         const prog = (r.dist - s.next) / d.len;
         while (s.splits.length < 9 && prog >= (s.splits.length + 1) / 10) s.splits.push(+(r.t - s.t0).toFixed(1));
@@ -128,6 +128,7 @@ const Game = {
           if (isPr) { Store.d.prs[s.key] = { time: +time.toFixed(2), splits: s.splits.slice(), date: dayStr() }; r.newPr++; r.xpBonus += 40; Sound.good(); this.toast('🏆 ' + (prev == null ? '첫 기록 ' : 'PR 갱신! ') + fmtT1(time) + (prev != null ? ' (−' + (prev - time).toFixed(1) + '초)' : ''), 'good'); }
           else { r.xpBonus += 15; this.toast(d.name + ' ' + fmtT1(time) + ' (PR +' + (time - prev).toFixed(1) + '초)'); Sound.tick(); }
           let rank = 0, of = 0; if (r.mode === 'race') { of = r.bots.length + 1; rank = 1 + (s.board || []).filter(x => x < time).length; this.toast((d.type === 'kom' ? '⛰️ ' : '⚡ ') + '구간 ' + rank + '위 / ' + of + '명', rank <= 3 ? 'good' : ''); if (rank === 1) r.xpBonus += 30; }
+          Voice.say('구간 기록 ' + Voice.dur(time) + (isPr ? (prev == null ? ', 첫 기록' : ', 개인 최고 기록') : '') + (rank ? ', 구간 ' + rank + '위' : ''), 2);
           r.segRes.push({ key: s.key, name: d.name, type: d.type, time, prev, isPr, lap: r.lap, rank, of });
           s.on = false; s.ann = false; s.next += rt.len;
         }
@@ -135,8 +136,8 @@ const Game = {
     }
 
     // 오르막 코치: 오르막에 들어설 때 한 번 알려 준다
-    if (r.coachT && !r.coachIn) { r.coachIn = true; if (r.t - r.coachAnn > 40) { r.coachAnn = r.t; this.toast('⛰️ 오르막 — 기어를 무겁게, ' + r.coachT + ' rpm 안팎으로'); Sound.soft(); } }
-    else if (!r.coachT && r.coachIn && grade < 0.02) { r.coachIn = false; if (r.t - r.coachAnn > 8 && r.t - r.coachAnn < 3600) this.toast('오르막 끝 — 기어를 가볍게 풀어요'); }
+    if (r.coachT && !r.coachIn) { r.coachIn = true; if (r.t - r.coachAnn > 40) { r.coachAnn = r.t; this.toast('⛰️ 오르막 — 기어를 무겁게, ' + r.coachT + ' rpm 안팎으로'); Sound.soft(); Voice.say('오르막이에요. 기어를 무겁게, 회전수 ' + r.coachT + ' 안팎으로'); } }
+    else if (!r.coachT && r.coachIn && grade < 0.02) { r.coachIn = false; if (r.t - r.coachAnn > 8 && r.t - r.coachAnn < 3600) { this.toast('오르막 끝 — 기어를 가볍게 풀어요'); Voice.say('오르막 끝. 기어를 가볍게 풀어요'); } }
 
     // 랩 · 결승
     const lapNow = Math.floor(r.dist / rt.len) + 1;
@@ -144,8 +145,8 @@ const Game = {
     if (r.total) {
       const left = r.total - r.dist;
       if (!r.flags.half && r.dist >= r.total / 2) { r.flags.half = true; this.toast('절반 지났어요! 💪'); }
-      if (!r.flags.last && left <= 1000 && r.total > 2500) { r.flags.last = true; this.toast('마지막 1 km!', 'go'); Sound.soft(); }
-      if (!r.flags.s300 && left <= 300 && left > 0) { r.flags.s300 = true; this.toast('결승까지 300 m — 전력 질주!', 'go'); Sound.start(); }
+      if (!r.flags.last && left <= 1000 && r.total > 2500) { r.flags.last = true; this.toast('마지막 1 km!', 'go'); Sound.soft(); Voice.say('마지막 1킬로미터'); }
+      if (!r.flags.s300 && left <= 300 && left > 0) { r.flags.s300 = true; this.toast('결승까지 300 m — 전력 질주!', 'go'); Sound.start(); Voice.say('결승까지 300미터, 전력 질주'); }
       if (left <= 0) { r.finT = r.t - (-left) / Math.max(1, r.v); this.finish(true); return; }
     }
 
@@ -156,6 +157,7 @@ const Game = {
       if (r.coachT && r.power > 30 && r.cad > 0) { r.coachN++; if (Math.abs(r.cad - r.coachT) <= COACH_BAND) r.coachOk++; }
       r.sp.push(Math.round(r.power)); r.sc.push(Math.round(r.cad)); r.sh.push(r.hr); r.sd.push(+r.dist.toFixed(1)); r.se.push(+elevAt(rt, r.dist).toFixed(1));
       if (r.sp.length % 2 === 0) r.rec.push(Math.round(r.dist));
+      Voice.coach(r);
       if (r.wo && !r.wo.done) this.woTick();
     }
   },
@@ -167,10 +169,11 @@ const Game = {
     if (w.def.ftpTest && st[1] >= 1) { w.tsum += r.power; w.tn++; }
     const left = st[0] - w.ts;
     if (left > 0 && left <= 3) Sound.tick();
+    if (left === 10 && st[0] >= 60 && w.def.steps[w.i + 1]) Voice.say('10초 뒤, ' + w.def.steps[w.i + 1][2]);      // 긴 단계가 끝나기 전에 미리 알려 준다
     if (left <= 0) {
       w.i++; w.ts = 0;
       if (w.i >= w.def.steps.length) { w.done = true; Sound.good(); this.finish(true); return; }
-      const nx = w.def.steps[w.i]; Sound.go(); this.toast(nx[2] + ' · ' + Math.round(nx[1] * r.ftp) + ' W · ' + fmtTime(nx[0]), 'go');
+      const nx = w.def.steps[w.i]; Sound.go(); Voice.say(Voice.step(nx, r.ftp, '다음, '), 2); this.toast(nx[2] + ' · ' + Math.round(nx[1] * r.ftp) + ' W · ' + fmtTime(nx[0]), 'go');
     }
   },
 
@@ -182,7 +185,7 @@ const Game = {
     const S = Store.d, n = r.sp.length, sum = a => a.reduce((x, y) => x + y, 0);
     const time = completed && r.mode === 'race' ? r.finT : r.t;
     const cadOn = r.sc.filter(x => x > 0), hrOn = r.sh.filter(x => x > 0);
-    const best = {}; for (const d of [5, 60, 300, 1200]) { if (n < d) { best[d] = 0; continue; } let s = 0, m = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= d) s -= r.sp[i - d]; if (i >= d - 1) m = Math.max(m, s / d); } best[d] = Math.round(m); }
+    const best = Train.curve(r.sp);      // 5초~60분 최고 평균 파워 (파워 커브)
     let np = 0; if (n >= 60) { let s = 0, q = 0, c = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= 30) s -= r.sp[i - 30]; if (i >= 29) { q += Math.pow(s / 30, 4); c++; } } np = Math.round(Math.pow(q / c, 0.25)); }
     const res = { date: Date.now(), day: dayStr(), route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
       avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
@@ -196,8 +199,10 @@ const Game = {
     }
     if (r.wo) { res.woScore = r.wo.work ? Math.round(r.wo.ok / r.wo.work * 100) : 0; if (r.wo.def.ftpTest && r.wo.tn >= 1100) res.newFtp = Math.round(r.wo.tsum / r.wo.tn * 0.95); }
 
+    Train.score(res, r.sp);      // IF·TSS, 새 최고 파워, FTP 올리기 제안
+
     if (r.dist >= 300) {
-      res.saved = true;
+      res.saved = true; Train.log(res);
       let xp = r.dist / 1000 * 30 + r.climbed * 1.0 + r.xpBonus + r.coachOk * 0.15;
       if (r.mode === 'race' && completed) xp += 80 + ([0, 60, 40, 20][res.place] || 0);
       if (r.wo && r.wo.done) xp += 100;
@@ -212,13 +217,13 @@ const Game = {
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps, g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; S.history.unshift(h); if (S.history.length > 40) S.history.length = 40;
     }
     Store.save();
     res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se };
     r.res = res;
     const show = () => { if (this.ride === r) { this.running = false; UI.showSummary(res); } };
-    if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); Sound.good(); setTimeout(show, 2600); } else show();
+    if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); Sound.good(); Voice.say(r.mode === 'race' ? '완주! ' + res.place + '위' : r.wo ? '워크아웃 완료. 수고했어요' : '라이드 완료', 2); setTimeout(show, 2600); } else { Voice.stop(); show(); }
   }
 };
 
