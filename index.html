@@ -232,6 +232,10 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .fit-chart { height:150px; margin-top:4px; } .pc-chart { height:180px; }
 .totals div.nb { outline:1px solid rgba(61,220,132,.55); } .totals div.nb small { color:var(--ok); }
 #ftpUpCard { border-color:rgba(255,178,36,.55); } #ftpUpCard h2 { color:var(--text); font-size:17px; } #ftpUpCard p { margin:0 0 12px; line-height:1.5; }
+/* 출발 준비 덮개 (도는 고리는 화면이 멈춰 있어도 돈다) */
+#prep { position:fixed; inset:0; z-index:90; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:#0d1420; color:#fff; } #prep.hidden { display:none; }
+#prep i { width:46px; height:46px; border-radius:50%; border:4px solid rgba(255,255,255,.16); border-top-color:#ffb224; animation:prepSpin 1s linear infinite; will-change:transform; margin-bottom:6px; } @keyframes prepSpin { to { transform:rotate(360deg); } }
+#prep b { font-size:20px; } #prep span { font-size:15px; } #prep small { font-size:13px; color:#9fb0c6; }
 </style>
 </head>
 <body>
@@ -357,6 +361,8 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
     <p class="foot">기록은 이 기기의 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 기기를 바꿀 때를 대비해 가끔 「기록 백업 파일 저장」을 눌러 두세요. 가민으로 동시에 기록하면 가민 커넥트에도 남아요.<br>크롬 메뉴(⋮)의 「홈 화면에 추가」로 설치하면 앱처럼 전체 화면으로 열리고, 인터넷이 없어도 실행돼요.</p>
   </div>
 </div>
+
+<div id="prep" class="hidden" role="status"><i></i><b>코스 준비 중…</b><span id="prepName"></span><small>처음 한 번은 조금 더 걸려요</small></div>
 
 <div id="ride" class="screen hidden">
   <canvas id="view"></canvas>
@@ -1876,14 +1882,15 @@ const T3_SKY_FS = 'uniform sampler2D tCloud; uniform vec3 uTop, uHor, uSun, uSun
   '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 // 구름 하늘을 그림 한 장으로 굽는다(코스를 켤 때 한 번): 가로 = 방위 한 바퀴, 세로 = 높이(지평선 쪽이 촘촘). r = 밝기, g = 지평선 안개에 묻힌 정도, a = 짙기
 // 먼 줄부터 가까운 줄까지 네 줄의 뭉게구름(밑은 평평하고 위는 몽글몽글) + 높은 새털구름. 해 쪽으로 몇 걸음 나가 보며 스스로 만드는 그늘을 넣는다
-const T3_CLOUD_FS = 'uniform vec3 uSun; uniform float uSeed, uCover, uOver; varying vec2 vUv;\n' +
+// 반복 횟수(uI: 겹 5, 이웃 1, 줄 4)를 유니폼으로 준다: 상수로 적으면 드라이버가 반복문을 모두 펼쳐 셰이더 준비에 3~4초가 걸린다
+const T3_CLOUD_FS = 'uniform ivec3 uI; uniform vec4 uRow[4]; uniform vec4 uHz; uniform vec3 uSun; uniform float uSeed, uCover, uOver; varying vec2 vUv;\n' +
   'float h1(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }\n' +
   'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
   '  return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
-  'float puff(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ float n = n3(p); s += a * mix(1.0 - abs(2.0 * n - 1.0), n * 1.12, k == 0 ? 1.0 : 0.35); p = p * 2.17 + 11.3; a *= 0.55; } return s; }\n' +
-  'float fb(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ s += a * n3(p); p = p * 2.03 + 7.7; a *= 0.5; } return s; }\n' +
+  'float puff(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < uI.x; k++){ float n = n3(p); s += a * mix(1.0 - abs(2.0 * n - 1.0), n * 1.12, k == 0 ? 1.0 : 0.35); p = p * 2.17 + 11.3; a *= 0.55; } return s; }\n' +
+  'float fb(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < uI.x; k++){ s += a * n3(p); p = p * 2.03 + 7.7; a *= 0.5; } return s; }\n' +
   'vec2 row(vec3 d, float k, float N, float base, float H, float fr){ float el = asin(clamp(d.y, -1.0, 1.0)), x = (atan(d.x, -d.z) / 6.283185 + 0.5) * N, i = floor(x), q = -9.0, hh = 0.0;\n' +      // (안쪽일수록 큰 값, 구름 안에서의 높이)
-  '  for (int m = -1; m <= 1; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
+  '  for (int m = -1; m <= uI.y; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
   '    float w = 0.42 + 0.62 * h1(c + 5.7), t = H * (0.55 + 0.85 * h1(c + 9.2)) * (0.6 + 0.4 * w), dx = (i + float(m) + 0.5 + (h1(c + 1.3) - 0.5) * 0.7 - x) / w, dy = (el - base * (0.85 + 0.3 * h1(c + 12.4))) / t;\n' +
   '    float v = 1.0 - dx * dx - (dy > 0.0 ? dy * dy : dy * dy * 40.0); if (v > q) { q = v; hh = dy; } }\n' +
   '  if (q < -1.2) return vec2(-1.0, 0.0); return vec2(q * 0.75 + (puff(d * fr + uSeed) - 0.56) * 1.9, hh); }\n' +
@@ -1891,9 +1898,10 @@ const T3_CLOUD_FS = 'uniform vec3 uSun; uniform float uSeed, uCover, uOver; vary
   '  vec3 t = normalize(uSun - d * dot(uSun, d) + vec3(0.0, 0.25, 0.0)); float L = 0.8, G = 0.0, A = 0.0;\n' +
   '  vec2 p = d.xz / (y + 0.13); p = mat2(0.86, 0.5, -0.5, 0.86) * p; float ci = fb(vec3(p.x * 0.55, p.y * 2.6, uSeed) + fb(vec3(p * 0.9, uSeed + 4.0)) * 1.4);\n' +
   '  A = smoothstep(0.50, 0.78, ci) * 0.42 * smoothstep(0.05, 0.3, y); L = 0.95;\n' +
-  '  for (int k = 0; k < 4; k++){ float N, b, H, fr, hz; if (k == 0) { N = 36.0; b = 0.030; H = 0.050; fr = 26.0; hz = 0.62; } else if (k == 1) { N = 21.0; b = 0.080; H = 0.085; fr = 15.0; hz = 0.36; } else if (k == 2) { N = 12.0; b = 0.175; H = 0.150; fr = 9.0; hz = 0.14; } else { N = 7.0; b = 0.36; H = 0.21; fr = 6.0; hz = 0.0; }\n' +
-  '    vec2 v = row(d, float(k), N, b, H, fr); float a = smoothstep(0.10, 0.42, v.x) * (1.0 - 0.9 * smoothstep(0.965, 0.99, dot(d, uSun))); if (a <= 0.001) continue;\n' +
-  '    float s = 0.0, v1 = 0.0; for (int j = 1; j <= 4; j++) { float q = row(normalize(d + t * H * 0.07 * float(j * j)), float(k), N, b, H, fr).x; if (j == 1) v1 = q; s += clamp(q, 0.0, 0.6); }\n' +
+  '  for (int k = 0; k < uI.z; k++){ vec4 q = uRow[k]; float hz = uHz[k], H = q.z, s = 0.0, v1 = 0.0, a = 0.0; vec2 v = vec2(0.0);\n' +
+  '    for (int j = 0; j <= uI.z; j++) { vec2 r = row(normalize(d + t * H * 0.07 * float(j * j)), float(k), q.x, q.y, H, q.w);      // 0 = 보는 곳, 1~4 = 해 쪽으로 가며 가려진 정도\n' +
+  '      if (j == 0) { v = r; a = smoothstep(0.10, 0.42, v.x) * (1.0 - 0.9 * smoothstep(0.965, 0.99, dot(d, uSun))); if (a <= 0.001) break; } else { if (j == 1) v1 = r.x; s += clamp(r.x, 0.0, 0.6); } }\n' +
+  '    if (a <= 0.001) continue;\n' +
   '    float l = 0.10 + 0.62 * exp(-s * 1.15) + clamp((v.x - v1) * 1.5 + 0.12, -0.12, 0.42) * smoothstep(0.0, 0.3, v.y); l = clamp(l * (0.55 + 0.45 * smoothstep(-0.02, 0.5, v.y)), 0.0, 1.0); float o = a + A * (1.0 - a); L = (l * a + L * A * (1.0 - a)) / o; G = (hz * a + G * A * (1.0 - a)) / o; A = o; }\n' +
   '  if (uOver > 0.0) { float o = fb(vec3(d.xz / (y + 0.2) * 1.3, uSeed)), g = fb(vec3(d.xz / (y + 0.2) * 3.1, uSeed + 9.0)); L = mix(L, 0.15 + 0.8 * smoothstep(0.3, 0.68, o * 0.65 + g * 0.35), uOver); A = mix(A, 0.96, uOver); G = mix(G, 0.75 * exp(-y * 9.0), uOver); }\n' +      // 흐린 날: 하늘을 덮은 구름층
   '  A *= 1.0 - smoothstep(0.62, 0.79, y) * (1.0 - uOver); gl_FragColor = vec4(L, G, 0.0, A); }';
@@ -1987,6 +1995,13 @@ const T3 = {
   init(canvas) {
     if (this.rd) return this.ok;
     if (typeof THREE === 'undefined') return false;
+    // 그림자 가장자리: 기본 거르기(17번 읽기)는 가까운 그림자가 계단처럼 각진다. 16번 읽어 부드럽게 잇는 것으로 바꾼다(3×3 칸 평균을 칸 사이에서 고르게 이음)
+    { const K = 'shadowmap_pars_fragment', s = THREE.ShaderChunk[K], a = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'); if (a > 0 && b > a) THREE.ShaderChunk[K] = s.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF )
+      vec2 ts = 1.0 / shadowMapSize, sp = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( sp ), sb = ( floor( sp ) + 0.5 ) * ts; vec4 sr;
+      #define T3S( i, j ) texture2DCompare( shadowMap, sb + vec2( i, j ) * ts, shadowCoord.z )
+      #define T3R( j ) ( ( 1.0 - sf.x ) * T3S( -1.0, j ) + T3S( 0.0, j ) + T3S( 1.0, j ) + sf.x * T3S( 2.0, j ) )
+      sr = vec4( T3R( -1.0 ), T3R( 0.0 ), T3R( 1.0 ), T3R( 2.0 ) ); shadow = ( ( 1.0 - sf.y ) * sr.x + sr.y + sr.z + sf.y * sr.w ) / 9.0;
+    ` + s.slice(b); }
     let rd; try { rd = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch (e) { return false; }
     if (!rd || !rd.getContext()) return false;
     this.rd = rd; this.canvas = canvas;
@@ -2078,7 +2093,7 @@ const T3 = {
   // 화면 단계 0~3: 0 = 다 켬(후처리·그림자 2048), 1 = 후처리 끔·그림자 1024, 2 = 해상도 0.75, 3 = 해상도 0.6·그림자 끔
   level(n) { this.lite = n > 0; this.quality(Math.max(0, n - 1)); },
   quality(q) {
-    this.q = q; if (!this.ok) return;
+    this.q = q; if (!this.ok) return; this.compiled = false;
     this.rd.shadowMap.enabled = q < 2; this.sun.castShadow = q < 2;
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; this.shFit(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
@@ -2134,10 +2149,11 @@ const T3 = {
   // 구름 하늘 굽기: 코스마다 다른 모양(씨앗), 흐린 날(비·안개)은 구름층으로 덮는다
   clouds(rt, P, sd, tod) {
     const w = this.mobile || this.lite ? 1024 : 2048, U = { uSun: { value: sd }, uSeed: { value: hashStr(rt.id) % 97 + 1 }, uCover: { value: P.cover || 0.42 }, uOver: { value: tod && tod.road ? 1 : tod && tod.fog[0] < 0.3 ? 0.85 : 0 } };
+    const m = this.cloudM || (this.cloudM = new THREE.ShaderMaterial({ uniforms: { uI: { value: new THREE.Vector3(5, 1, 4) }, uRow: { value: [[36, 0.030, 0.050, 26], [21, 0.080, 0.085, 15], [12, 0.175, 0.150, 9], [7, 0.36, 0.21, 6]].map(a => new THREE.Vector4(...a)) }, uHz: { value: new THREE.Vector4(0.62, 0.36, 0.14, 0) } }, vertexShader: T3_FS_VS, fragmentShader: T3_CLOUD_FS, depthTest: false, depthWrite: false })), old = this.fsQuad.material;      // 버리지 않고 두고 쓴다(코스마다 다시 준비하지 않게)
+    Object.assign(m.uniforms, U);
     if (this.cloudT && this.cloudT.width !== w) { this.cloudT.dispose(); this.cloudT = null; }
     if (!this.cloudT) this.cloudT = new THREE.WebGLRenderTarget(w, w / 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, depthBuffer: false });
-    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: T3_FS_VS, fragmentShader: T3_CLOUD_FS, depthTest: false, depthWrite: false }), old = this.fsQuad.material;
-    this.fsQuad.material = m; this.rd.setRenderTarget(this.cloudT); this.rd.render(this.fsScene, this.fsCam); this.rd.setRenderTarget(null); this.fsQuad.material = old; m.dispose(); this.skyU.tCloud.value = this.cloudT.texture;
+    this.fsQuad.material = m; this.rd.setRenderTarget(this.cloudT); this.rd.render(this.fsScene, this.fsCam); this.rd.setRenderTarget(null); this.fsQuad.material = old; this.skyU.tCloud.value = this.cloudT.texture;
   },
   setRoute(rt, th) {
     if (!this.ok) return;
@@ -2150,7 +2166,7 @@ const T3 = {
     }
     { const wet = !!(tod && tod.road); this.matR.color.setScalar(wet ? tod.road : 1); this.matR.specular.setScalar(wet ? 0.5 : th.night ? 0.2 : 0.11); this.matR.shininess = wet ? 90 : th.night ? 50 : 24;      // 비 오는 날은 젖은 길(어둡고 번들거린다)
       this.wetU.value = wet ? 0.55 : 0; this.wetC.value.set(th.sky[1]); this.cshU.value = th.night || P.night || (tod && (tod.road || tod.fog[0] < 0.3)) ? 0 : 0.24; }
-    this.P = P; this.tod = tod ? Store.d.settings.tod : '';
+    this.P = P; this.tod = tod ? Store.d.settings.tod : ''; this.compiled = false; T3Props.leafLit.value = P.night || th.night ? 0 : this.tod === 'rain' || this.tod === 'fog' ? 0.05 : 0.11;
     this.rt = rt; this.th = th; this.pc = this.path(rt); this.seed = hashStr(rt.id) % 977; this.wl = rt.minE - (P.water ? P.water.wl : 1);
     this.clear();
     { const hsl = {}, gr = C(th.grass[0]); gr.getHSL(hsl); gr.setHSL(hsl.h > 0.27 && hsl.h < 0.5 ? 0.27 + (hsl.h - 0.27) * 0.55 : hsl.h, hsl.s * 0.7, hsl.l);      // 풀색은 채도를 낮추고 청록보다 누런 초록 쪽으로 (형광빛이 돌지 않게)
@@ -2208,8 +2224,14 @@ const T3 = {
     for (const m of [-2.45, -0.95, 0.95, 2.45]) { const x0 = X(m - 0.38), x1 = X(m + 0.38), gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,' + (th.night ? 0.03 : 0.055) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x0, 0, x1 - x0, S); }   // 바퀴가 지나는 자리
     for (let i = 0; i < 30000; i++) { const v = r(); g.fillStyle = v < 0.5 ? 'rgba(255,255,255,' + (0.025 + r() * 0.07) + ')' : 'rgba(0,0,0,' + (0.04 + r() * 0.1) + ')'; g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }      // 골재 알갱이
     for (let i = 0; i < 30; i++) { g.strokeStyle = 'rgba(0,0,0,' + (0.05 + r() * 0.08) + ')'; g.lineWidth = 0.8 + r() * 1.4; g.beginPath(); let x = X(-3.3 + r() * 6.6), y = r() * S; g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (r() - 0.5) * 46; y += 10 + r() * 30; g.lineTo(x, y); } g.stroke(); }   // 잔금
-    for (let i = 0; i < 3; i++) { const x = X(-2.9 + r() * 5.8), amp = 6 + r() * 14, ph = r() * 6.3; g.strokeStyle = 'rgba(12,12,14,' + (0.24 + r() * 0.16) + ')'; g.lineWidth = 2 + r() * 2; g.lineCap = 'round'; g.beginPath();      // 타르로 메운 줄 (세로로 이어 붙게 한 바퀴 돌면 제자리)
-      for (let y = 0; y <= S; y += 16) { const px = x + Math.sin(y / S * 6.283 + ph) * amp + Math.sin(y / S * 6.283 * 3 + ph * 2) * amp * 0.35; y ? g.lineTo(px, y) : g.moveTo(px, y); } g.stroke(); }
+    // 타르로 메운 금: 길 전체로 이어지면 검은 줄이 끝없이 따라와 어색하다 → 4~9 m 짜리 몇 개만, 끝은 가늘게, 가끔 가지를 친다
+    g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const q = rng(41 + i * 7), x = X([-2.5, 1.9, -1.35, 2.75][i] + (q() - 0.5) * 0.5), y0 = (i * 0.27 + q() * 0.1) * S, L = (0.17 + q() * 0.2) * S, al = 0.13 + q() * 0.1, w = 1.6 + q() * 1.4, dr = (q() - 0.5) * 60, ph = q() * 6.3, n = 22;
+      const at = t => x + dr * t + Math.sin(t * 5 + ph) * 9 + Math.sin(t * 17 + ph * 2) * 3;
+      wrapY(o => { for (let k = 0; k < n; k++) { const t = k / n, t1 = (k + 1) / n; g.strokeStyle = 'rgba(12,12,14,' + al + ')'; g.lineWidth = w * Math.min(1, 0.35 + Math.min(t, 1 - t) * 5); g.beginPath(); g.moveTo(at(t), y0 + o + t * L); g.lineTo(at(t1), y0 + o + t1 * L); g.stroke(); }
+        if (i % 2) { const t = 0.45, bx = at(t), by = y0 + o + t * L; g.lineWidth = w * 0.6; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + 24, by + 22, bx + 34, by + 74); g.stroke(); } });
+    }
     for (const side of [-1, 1]) {      // 갓길(자갈)
       const x0 = X(side < 0 ? -4.42 : 3.72), w = X(-3.72) - X(-4.42); g.fillStyle = th.shoulder[0]; g.fillRect(x0, 0, w, S);
       for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,' + (0.05 + r() * 0.12) + ')' : 'rgba(0,0,0,' + (0.05 + r() * 0.14) + ')'; g.fillRect(x0 + r() * w, r() * S, 1 + r() * 3, 1 + r() * 3); }
@@ -3045,6 +3067,7 @@ const T3 = {
     const mp = this.at(me.z, pt), sx = mp.x - this.ox, sz = mp.z - this.oz, sd = this.sunDir, fd = (this.shR || 46) - 24, fx = Math.sin(this.yaw) * fd, fz = -Math.cos(this.yaw) * fd;
     this.sun.target.position.set(sx + fx, mp.y, sz + fz); this.sun.position.set(sx + fx + sd.x * 200, mp.y + sd.y * 200, sz + fz + sd.z * 200); this.sun.target.updateMatrixWorld();
     const rd = this.rd;
+    if (!this.compiled) { this.compiled = true; rd.setRenderTarget(this.fb || null); rd.compile(this.scene, cam); }      // 쓸 셰이더를 한꺼번에 맡긴다: 그리면서 하나씩 준비하면 차례로 기다려야 한다
     if (this.fb) {      // 장면 → 밝은 곳만 1/4 크기로 → 가로·세로 흐림 두 번 → 합쳐서 화면에
       rd.setRenderTarget(this.fb); rd.render(this.scene, cam); this.tris = rd.info.render.triangles; this.calls = rd.info.render.calls;
       const A = this.fbA, B = this.fbB; this.mBright.uniforms.uPx.value.set(1 / this.fb.width, 1 / this.fb.height); this.pass(this.mBright, this.fb, A);
@@ -3820,7 +3843,7 @@ const T3Props = (() => {
     return m;
   }
   // 덩이 하나를 넣는다. sh(p, n, ao) → [색, 법선] (ao: 0 골짜기 ~ 1 혹 끝), keep(p,q,r) false 면 그 면은 뺀다
-  function lump(b, m, rnd, sh, keep) {
+  function lump(b, m, rnd, sh, keep, cell) {
     const I = ico(m.d || 0), V = I.v, F = I.f, nv = V.length / 3, P = [], N = [], S = [], A = [], cy = Math.cos(m.yaw || 0), sy = Math.sin(m.yaw || 0), ct = Math.cos(m.tilt || 0), st = Math.sin(m.tilt || 0);
     for (let i = 0; i < nv; i++) {
       const vx = V[i * 3], vy0 = V[i * 3 + 1], vz0 = V[i * 3 + 2], vy = vy0 * ct - vz0 * st, vz = vy0 * st + vz0 * ct, ux = vx * cy + vz * sy, uy = vy, uz = vz * cy - vx * sy, r0 = m.rad(ux, uy, uz), dl = (rnd() - 0.5) * 2 * m.jit, r = r0 * (1 + dl) / (1 + m.jit);
@@ -3831,7 +3854,8 @@ const T3Props = (() => {
     for (let i = 0; i < F.length; i += 3) {
       const a = F[i], bb = F[i + 1], c = F[i + 2];
       if (keep && !keep(P[a], P[bb], P[c])) continue;
-      b.tri(P[a], P[bb], P[c], S[a][0], S[bb][0], S[c][0], S[a][1], S[bb][1], S[c][1]);
+      let U = []; if (cell !== undefined) { const t = i * 2.4; U = [0, 2.094, 4.189].map(o => { const q = CELL(cell, 0.5 + 0.4 * Math.cos(t + o), 0.5 + 0.4 * Math.sin(t + o)); return [q[0] + 2, q[1]]; }); }      // uv + 2: 무늬는 입히되 오려 내지 않는 면(수관의 속)
+      b.tri(P[a], P[bb], P[c], S[a][0], S[bb][0], S[c][0], S[a][1], S[bb][1], S[c][1], U[0], U[1], U[2]);
     }
   }
   /* 잎 덩이들을 한 수관으로 칠해 넣는다. M: 덩이들(+ pal, tint),
@@ -3849,7 +3873,7 @@ const T3Props = (() => {
         const n = nrm(mix(nl, nrm(sub(p, C)), sph)), h = (p[1] - y0) / (y1 - y0 || 1), k = 1 - dark * (1 - (0.84 + 0.16 * ao) * (1 - 0.32 * oc) * (n[1] < 0 ? 1 + 0.15 * n[1] : 1));
         return [mul(grad(pal, 0.52 + 0.13 * n[1] + 0.3 * (h - 0.5) + 0.34 * (ao - 0.5) - 0.3 * oc * dark + tint + (rnd() - 0.5) * 0.05), k * (P.dim || 1)), n];
       };
-      lump(b, m, rnd, sh, (p, q, r) => !(ins(p) && ins(q) && ins(r)) && !(P.floor !== undefined && p[1] < P.floor && q[1] < P.floor && r[1] < P.floor));
+      lump(b, m, rnd, sh, (p, q, r) => !(ins(p) && ins(q) && ins(r)) && !(P.floor !== undefined && p[1] < P.floor && q[1] < P.floor && r[1] < P.floor), P.cell);
     });
   }
   /* 잎 판: 덩이 겉에 얹는 네모 판. 잎 무늬(leafTex)의 빈 곳을 셰이더(leafy)가 오려 내서 잎이 하나하나 달린 것처럼 보인다.
@@ -3964,7 +3988,7 @@ const T3Props = (() => {
     const P = { c: [C[0], C[1] - ry * 0.3, C[2]], pal, rnd, dark: S.dark, sph: S.sph }, bk = mix(tc, hx('#8a7f72'), 0.16), F = [C[0] * 0.6, G.fork, C[2] * 0.6], end = [top.c[0], top.c[1] - top.r[1] * top.under * 0.45, top.c[2]];
     if (lod) {
       tube(b, [[0, -0.05, 0], [F[0], Math.max(G.fork, far[0].c[1] - far[0].r[1] * 0.4), F[2]]], [0.042 * tw, 0.026 * tw], 3, [mul(bk, 0.66), mul(bk, 0.9)]);
-      far.length = Math.min(2, far.length); far.forEach(m => { m.pal = pal; }); inner(far, 0.8); foliage(b, far, Object.assign({}, P, { dim: 0.8 })); far.forEach(m => { m.r = m.r.map(x => x / 0.8); }); cards(b, far, P, 14, cell, 0.72);      // 멀리서도 윤곽이 잎처럼 들쭉날쭉하게
+      far.length = Math.min(2, far.length); far.forEach(m => { m.pal = pal; }); inner(far, 0.8); foliage(b, far, Object.assign({}, P, { dim: 0.88, cell })); far.forEach(m => { m.r = m.r.map(x => x / 0.8); }); cards(b, far, P, 14, cell, 0.72);      // 멀리서도 윤곽이 잎처럼 들쭉날쭉하게
       return b;
     }
     // 줄기: 뿌리목 → 갈라지는 곳 → 맨 위 덩이 속까지. 껍질은 옆면마다 밝기가 달라 세로 결이 보인다
@@ -3976,23 +4000,19 @@ const T3Props = (() => {
       if (m.limb === 1) wood(b, [s, [s[0] + (e[0] - s[0]) * 0.55 + j(0.015), s[1] + (e[1] - s[1]) * 0.5 + G.arch, s[2] + (e[2] - s[2]) * 0.55 + j(0.015)], e], [0.022 * tw, 0.016 * tw, 0.008 * tw], 3, (i, k) => mul(bk, [0.85, 0.78, 0.5][i] * st[k]));
       else wood(b, [[s[0] + (e[0] - s[0]) * 0.3, s[1] + (e[1] - s[1]) * 0.25, s[2] + (e[2] - s[2]) * 0.3], e], [0.012 * tw, 0.005 * tw], 3, (i, k) => mul(bk, (i ? 0.55 : 0.78) * st[k]));
     }
-    inner(M, 0.84); foliage(b, M, Object.assign({}, P, { dim: cell === 1 ? 0.85 : 0.62 })); M.forEach(m => { m.r = m.r.map(x => x / 0.84); }); cards(b, M, P, G.cards || 15, cell, 0.62);
+    inner(M, 0.84); foliage(b, M, Object.assign({}, P, { dim: cell === 1 ? 0.92 : 0.7, cell })); M.forEach(m => { m.r = m.r.map(x => x / 0.84); }); cards(b, M, P, G.cards || 15, cell, 0.62);
     return b;
   }
 
   /* --- 바늘잎나무: 층층이 처진 가지. 가지 하나는 등줄기가 높고 양옆이 늘어진 연 꼴이고, 층 사이로 어두운 속이 보인다 --- */
   function pine(vr, lod, rnd, snow) {
-    const b = new Buf(!lod), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
+    const b = new Buf(true), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
     const dk = hx('#173d2b'), c1 = hx('#2f6338'), c2 = hx('#3d7340'), lt = hx('#6b9f55'), sn = hx('#f2f7fb'), sn2 = hx('#cfdeec'), tk = hx('#7a5a40'), yT = 0.9, gap = (yT - y0 - 0.05) / (nt - 1);
     const tierY = f => y0 + 0.05 + (yT - y0 - 0.05) * Math.pow(f, 0.94), tierR = f => R * (1 - 0.84 * Math.pow(f, 1.05));
-    if (lod) {      // 멀리서: 층마다 들쭉날쭉한 깔때기 하나
-      const n1 = 5, m = 6;
+    if (lod) {      // 멀리서: 나무 한 그루를 옆에서 본 무늬(7번 칸)를 세 방향으로 엇갈려 세운다
       tube(b, [[0, -0.05, 0], [0, y0 + 0.1, 0]], [0.034, 0.024], 3, [mul(tk, 0.6), mul(tk, 0.85)]);
-      for (let i = 0; i < n1; i++) {
-        const f = i / (n1 - 1), y = tierY(f), r = tierR(f) * (i === n1 - 1 ? 1.5 : 1), rot = rnd() * 6.28, ap = [0, i === n1 - 1 ? 1 : y + (yT - y0) / (n1 - 1) * 1.5, 0], tc = mix(c1, c2, rnd()), ring = [];
-        for (let k = 0; k < m; k++) { const a = rot + k / m * 6.2832, tip = k % 2 === 0, rr = r * (tip ? 1 : 0.7) * (1 + j(0.1)); ring.push([Math.cos(a) * rr, y - Math.max(r * P[3], gap * 0.6) * (tip ? 0.95 : 0.5), -Math.sin(a) * rr]); }
-        for (let k = 0; k < m; k++) { const A = ring[k], B = ring[(k + 1) % m], na = nrm([A[0], r * 0.9, A[2]]), nb = nrm([B[0], r * 0.9, B[2]]); const gr = mix(dk, tc, 0.6), ca = snow ? (k % 2 ? gr : sn) : mix(tc, lt, 0.45), cb = snow ? (k % 2 ? sn : gr) : ca; b.tri(A, B, ap, ca, cb, snow ? mix(sn2, tc, 0.35) : mix(dk, tc, 0.7), na, nb, [0, 1, 0]); }      // 눈은 가지 끝에, 가지 사이 골은 어둡게
-      }
+      const tc = mix(c1, c2, rnd()), cb = snow ? mix(tc, sn2, 0.62) : mix(dk, tc, 0.85), ct = snow ? sn : mix(tc, lt, 0.6), a0 = rnd() * 6.28, yb = y0 - 0.05, w = R * 1.12;
+      for (let k = 0; k < 3; k++) { const a = a0 + k * 1.0472, dx = Math.cos(a), dz = Math.sin(a), n = nrm([-dz * 0.35, 0.8, dx * 0.35]); card(b, [0, (1 + yb) / 2, 0], [dx * w, 0, dz * w], [0, (1 - yb) / 2, 0], n, 7, cb, ct); }
       return b;
     }
     const st = [1.1, 0.9, 1.04, 0.9, 1];
@@ -4051,7 +4071,7 @@ const T3Props = (() => {
     const P = { c: [0, 0.05, 0], pal, rnd, sph: 0.6, floor: -0.03, leaf: 0.15 };
     if (lod) { const m = bound(M, { under: 0.9, pal }); m.r[0] *= 0.9; m.r[2] *= 0.9; foliage(b, [m], P); return b; }
     if (dry) for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, d = 0.35 + rnd() * 0.5, h = 0.75 + rnd() * 0.2, tc = hx('#6b5a3a'); wood(b, [[Math.cos(a) * d * 0.3, 0.1, Math.sin(a) * d * 0.3 * 0.6], [Math.cos(a) * d, h, Math.sin(a) * d * 0.6]], [0.022, 0.006], 3, i => mul(tc, i ? 1.1 : 0.7)); }      // 마른 덤불: 삐죽 나온 빈 가지
-    inner(M, 0.82); foliage(b, M, Object.assign({}, P, { dim: 0.62 })); M.forEach(m => { m.r = m.r.map(x => x / 0.82); }); cards(b, M, P, dry ? 13 : 16, dry ? 3 : 0, 0.62);
+    inner(M, 0.82); foliage(b, M, Object.assign({}, P, { dim: 0.7, cell: dry ? 3 : 0 })); M.forEach(m => { m.r = m.r.map(x => x / 0.82); }); cards(b, M, P, dry ? 13 : 16, dry ? 3 : 0, 0.62);
     return b;
   }
 
@@ -4414,7 +4434,7 @@ const T3Props = (() => {
     g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  /* 잎 무늬 한 장(가로 4칸 × 세로 2칸): 0 넓은 잎, 1 벚꽃, 2 바늘잎 가지, 3 성긴 잎(단풍), 4·5 풀, 6 들꽃.
+  /* 잎 무늬 한 장(가로 4칸 × 세로 2칸): 0 넓은 잎, 1 벚꽃, 2 바늘잎 가지, 3 성긴 잎(단풍), 4·5 풀, 6 들꽃, 7 먼 침엽수 한 그루.
      빨강 = 밝기(1 배 = 128), 초록 = 채워진 곳, 파랑 = 꽃 자리(들꽃의 꽃잎만 인스턴스 색을 받는다). 빈 곳도 중간 밝기로 칠해 멀리서 가장자리가 검어지지 않는다 */
   function leafTex() {
     if (TEX.leaf) return TEX.leaf;
@@ -4433,14 +4453,20 @@ const T3Props = (() => {
     cell(4, () => blades(34, 6.5, 74)); cell(5, () => blades(24, 6, 110));
     cell(6, () => { blades(7, 4, 50); for (let i = 0; i < 13; i++) { const x = (r() - 0.5) * 120, tx = cl(x * 1.5 + (r() - 0.5) * 40, -104, 104), ty = -104 + r() * 150, q = 5.5 + r() * 3.5, a0 = r() * 6; g.strokeStyle = col(92); g.lineWidth = 4; g.beginPath(); g.moveTo(x * 0.6, 130); g.quadraticCurveTo(x, 40, tx, ty); g.stroke();
       const v = 118 + r() * 26; g.fillStyle = col(v, 1); for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(tx + Math.cos(a0 + k * 1.047) * q, ty + Math.sin(a0 + k * 1.047) * q * 0.8, q * 0.66, q * 0.5, a0 + k * 1.047, 0, 6.3); g.fill(); } g.fillStyle = col(150); g.beginPath(); g.arc(tx, ty, q * 0.45, 0, 6.3); g.fill(); } });
+    cell(7, () => { const N = 15; for (let i = N - 1; i >= 0; i--) {      // 멀리 있는 침엽수 한 그루: 아래층부터 위로 겹쳐 그린다. 층마다 위는 밝고 아래 그늘은 어둡다
+      const f = (i + 0.6) / N, y = -122 + f * 222, w = 10 + f * 100, dr = 9 + f * 17, n = Math.round(7 + f * 16);
+      for (const pass of [0, 1]) for (let k = 0; k < n; k++) { const u = (k + r() * 0.8) / (n - 0.2) * 2 - 1, x1 = u * w * (0.82 + r() * 0.24), y1 = y + dr * (0.5 + Math.abs(u) * 0.75 + r() * 0.35) + (pass ? 0 : 7), v = pass ? 104 + r() * 58 : 46 + r() * 16; g.strokeStyle = col(v); g.lineCap = 'round'; g.lineWidth = pass ? 6.5 + f * 3 : 11 + f * 5; g.beginPath(); g.moveTo(u * w * 0.12, y - 7); g.quadraticCurveTo(x1 * 0.6, y - 4 + (pass ? 0 : 7), x1, Math.min(y1, 124)); g.stroke(); } }
+      g.fillStyle = col(150); g.beginPath(); g.moveTo(0, -127); g.lineTo(5, -104); g.lineTo(-5, -104); g.fill(); });
     const t = new THREE.CanvasTexture(c); t.anisotropy = 2; return TEX.leaf = t;
   }
   // 잎 무늬를 오려 내는 셰이더를 붙인다 (Lambert 재질·그림자 깊이 재질 둘 다). flower: 안 주면 나무(거의 옆에서 보이는 판은 가는 줄로 늘어져 보여서 뺀다), false 풀, true 들꽃
+  const leafLit = { value: 0.1 };      // 잎을 통과해 비치는 빛: 해를 등진 수관이 시커멓게 죽지 않게 (밤 0)
   function leafy(sh, depth, flower) {
+    if (!depth && flower === undefined) { sh.uniforms.uT3g = leafLit; sh.fragmentShader = 'uniform float uT3g;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (vT3l.x > 0.0005) totalEmissiveRadiance += diffuseColor.rgb * uT3g;'); }
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
     sh.uniforms.tT3l = { value: leafTex() };
     sh.vertexShader = 'varying vec2 vT3l;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vT3l = uv;');
-    sh.fragmentShader = 'varying vec2 vT3l; uniform sampler2D tT3l;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n { vec4 t = texture2D(tT3l, vT3l); if (vT3l.x > 0.0005) { if (t.g < 0.45) discard;' + (depth || flower !== undefined ? '' : '\n#if defined(USE_FOG) && !defined(FOG_EXP2)\n if (vFogDepth > mix(fogNear, fogFar, 0.58 + 0.32 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))))) discard;\n#endif\n if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < 0.26) discard;') + (depth ? '' : (flower ? ' diffuseColor.rgb = mix(vec3(0.07, 0.17, 0.04), diffuseColor.rgb, step(0.5, t.b));' : '') + ' diffuseColor.rgb *= 0.2 + 1.6 * t.r;') + ' } }');
+    sh.fragmentShader = 'varying vec2 vT3l; uniform sampler2D tT3l;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n { float core = step(1.5, vT3l.x); vec4 t = texture2D(tT3l, vT3l - vec2(2.0 * core, 0.0)); if (core > 0.5) { ' + (depth ? '' : 'diffuseColor.rgb *= mix(0.62, 0.42 + 1.3 * t.r, smoothstep(0.2, 0.7, t.g));') + ' } else if (vT3l.x > 0.0005) { if (t.g < 0.45) discard;' + (depth || flower !== undefined ? '' : '\n#if defined(USE_FOG) && !defined(FOG_EXP2)\n if (vFogDepth > mix(fogNear, fogFar, 0.58 + 0.32 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))))) discard;\n#endif\n if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < 0.26) discard;') + (depth ? '' : (flower ? ' diffuseColor.rgb = mix(vec3(0.07, 0.17, 0.04), diffuseColor.rgb, step(0.5, t.b));' : '') + ' diffuseColor.rgb *= 0.2 + 1.6 * t.r;') + ' } }');
   }
   // 그림자에도 잎 모양이 나오게 한다
   function leafDepth() { if (MAT.leafD) return MAT.leafD; const m = MAT.leafD = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = sh => leafy(sh, true); m.customProgramCacheKey = () => 't3leafD'; return m; }
@@ -4518,7 +4544,7 @@ const T3Props = (() => {
   }
 
   return {
-    geo, mat, arch, sign, leafy, leafDepth, card: CELL, hasLeaf: k => LEAFY.test(k),
+    geo, mat, arch, sign, leafy, leafDepth, leafLit, card: CELL, hasLeaf: k => LEAFY.test(k),
     info: kind => INFO[kind] || null,
     kinds: Object.keys(INFO),
     tris: g => (g.index ? g.index.count : g.attributes.position.count) / 3
@@ -6313,7 +6339,7 @@ const Game = {
     if (mode === 'workout') { const def = WORKOUTS.find(w => w.id === s.workout) || WORKOUTS[0]; r.wo = { def, i: 0, ts: 0, ok: 0, work: 0, tsum: 0, tn: 0, done: false, total: def.steps.reduce((a, x) => a + x[0], 0), el: 0 }; }
     if (quiet) return;
     R.setRoute(rt); R.resize(); Profile.build(rt);
-    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.warm = 3; this.snapAt = Date.now();
+    this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.warm = 3; this.warmN = 0; this.snapAt = Date.now();
     this.toast('페달을 밟으면 출발해요');
     HUD.setup(r);
     if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); this.frame(ts); }; requestAnimationFrame(this._loop); }
@@ -6354,7 +6380,10 @@ const Game = {
   frame(ts) {
     const r = this.ride; if (!r || !this.running || this.hidT) return;
     Amb.tick(r);
-    const dtReal = this.warm > 0 ? (this.warm--, 0) : this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지). warm: 출발 뒤 첫 세 장은 화면을 준비하느라 오래 걸리므로 시간을 세지 않는다
+    const gap = this.last ? ts - this.last : 999; let dtReal = 0;
+    // 출발 준비(warm): 처음 몇 장은 셰이더를 준비하느라 오래 걸리고, 그 멈춤이 몇 장째에 올지는 기기마다 다르다 → 화면이 고르게 세 장 나올 때까지 시간을 세지 않는다(많아야 15장)
+    if (this.warm > 0) { this.warmN = (this.warmN || 0) + 1; if (gap < 120) this.warm--; if (this.warmN > 15) this.warm = 0; if (!this.warm) { this.warmN = 0; if (typeof UI !== 'undefined') UI.cover(false); } }
+    else dtReal = this.last ? clamp((ts - this.last) / 1000, 0, 1.5) : 0.016; this.last = ts;      // 잠깐 멈칫해도 시간은 실제대로 간다(1.5초까지)
     let dt = 0;
     if (r.done && r.res) { r.dist += r.v * dtReal; r.v *= (1 - 0.35 * dtReal); r.phase += 3 * dtReal; for (const b of r.bots) { b.pos += b.v * dtReal; b.phase += 8 * dtReal; } }
     if (dtReal > 0 && !r.paused && !r.done) dt = this.advance(r, dtReal);
@@ -6795,17 +6824,20 @@ const UI = {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.tour) { Tour.begin(b.dataset.tour); this.renderHome(); }
       else if (b.id === 'btnTourQuit') { if (confirm('투어를 그만둘까요? 지금까지의 스테이지 기록이 사라져요.')) { Tour.quit(); this.renderHome(); } }
-      else if (b.id === 'btnTourGo') { Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
+      else if (b.id === 'btnTourGo') { Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden') && !this.prep) Tour.pending = false; }
     });
     $('cardLive').addEventListener('click', e => {      // 중단된 라이드: 이어 타기 · 여기까지 저장 · 버리기
       const b = e.target.closest('[data-live]'); if (!b) return; const a = b.dataset.live;
       if (a === 'drop') { if (confirm('중단된 라이드를 버릴까요? 되돌릴 수 없어요.')) { Game.unsnap(); this.renderHome(); } return; }
       if (a === 'go' && !Sensors.ready()) { $('liveMsg').textContent = '먼저 아래에서 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('liveMsg').className = 'gpx-msg bad'; return; }
       if (a === 'save') { const res = Game.bank(); if (res) this.showSummary(res); else { Game.unsnap(); this.renderHome(); } return; }
+      const go = () => {
       this.setTrap(); $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.show('ride'); $('pause').classList.add('hidden');
       if (!Game.resume()) { this.show('home'); Game.unsnap(); this.renderHome(); return; }
       this.gfxLabel();
       this.keepAwake(true); Game.pause(true);      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
+      };
+      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { this.cover(true, ''); setTimeout(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }, 80); }
     });
     document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
@@ -6876,7 +6908,7 @@ const UI = {
     $('sumBody').addEventListener('click', e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'home') { this.renderHome(); this.show('home'); }
-      if (b.dataset.act === 'again') { if (this.lastRes && this.lastRes.tour && Tour.cur() && Tour.next() >= 0) Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
+      if (b.dataset.act === 'again') { if (this.lastRes && this.lastRes.tour && Tour.cur() && Tour.next() >= 0) Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden') && !this.prep) Tour.pending = false; }
       if (b.dataset.act === 'tcx') this.exportTcx();
       if (b.dataset.act === 'card') this.saveCard(b);
       if (b.dataset.act === 'ftp') { S.ftp = +b.dataset.v; $('inFtp').value = S.ftp; Store.save(); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
@@ -6911,13 +6943,18 @@ const UI = {
 
   setTrap() { if (this.trap) return; try { history.pushState({ ride: 1 }, ''); this.trap = true; } catch (e) { } },      // 뒤로 가기를 한 번 받아 낼 자리
 
-  startRide() {
+  // 출발 준비 덮개: 켜 두면 Game.frame 이 화면이 고르게 나오기 시작할 때 끈다(혹시 못 끄면 20초 뒤에 저절로)
+  cover(on, name) { const c = $('prep'); clearTimeout(this.covT); c.classList.toggle('hidden', !on); if (on) { $('prepName').textContent = name || ''; this.covT = setTimeout(() => c.classList.add('hidden'), 20000); } },
+
+  // now: 덮개를 띄운 뒤 다시 부를 때. 준비하는 사이 또 누른 것은 무시한다(두 번 출발하지 않게)
+  startRide(now) {
+    if (this.prep && !now) return;
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = '';
     const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
-    if (rt0 && rt0.len > 30000 && !this.prep) {      // 아주 긴 내 코스는 준비에 1초 넘게 걸린다 → 먼저 알리고 다음 화면에서 시작한다
-      this.prep = true; $('btnStart').textContent = '코스 준비 중… (' + Math.round(rt0.len / 1000) + ' km)';
-      setTimeout(() => { try { this.startRide(); } finally { this.prep = false; } }, 80); return;
+    if (!this.prep && ((rt0 && rt0.len > 30000) || (!this.warmed && Store.d.settings.gfx !== '2d'))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
+      this.prep = true; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어');
+      setTimeout(() => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }, 80); return;
     }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');

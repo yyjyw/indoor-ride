@@ -219,3 +219,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .fit-chart { height:150px; margin-top:4px; } .pc-chart { height:180px; }
 .totals div.nb { outline:1px solid rgba(61,220,132,.55); } .totals div.nb small { color:var(--ok); }
 #ftpUpCard { border-color:rgba(255,178,36,.55); } #ftpUpCard h2 { color:var(--text); font-size:17px; } #ftpUpCard p { margin:0 0 12px; line-height:1.5; }
+/* 출발 준비 덮개 (도는 고리는 화면이 멈춰 있어도 돈다) */
+#prep { position:fixed; inset:0; z-index:90; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:#0d1420; color:#fff; } #prep.hidden { display:none; }
+#prep i { width:46px; height:46px; border-radius:50%; border:4px solid rgba(255,255,255,.16); border-top-color:#ffb224; animation:prepSpin 1s linear infinite; will-change:transform; margin-bottom:6px; } @keyframes prepSpin { to { transform:rotate(360deg); } }
+#prep b { font-size:20px; } #prep span { font-size:15px; } #prep small { font-size:13px; color:#9fb0c6; }

@@ -35,14 +35,15 @@ const T3_SKY_FS = 'uniform sampler2D tCloud; uniform vec3 uTop, uHor, uSun, uSun
   '  gl_FragColor = vec4(col, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 // 구름 하늘을 그림 한 장으로 굽는다(코스를 켤 때 한 번): 가로 = 방위 한 바퀴, 세로 = 높이(지평선 쪽이 촘촘). r = 밝기, g = 지평선 안개에 묻힌 정도, a = 짙기
 // 먼 줄부터 가까운 줄까지 네 줄의 뭉게구름(밑은 평평하고 위는 몽글몽글) + 높은 새털구름. 해 쪽으로 몇 걸음 나가 보며 스스로 만드는 그늘을 넣는다
-const T3_CLOUD_FS = 'uniform vec3 uSun; uniform float uSeed, uCover, uOver; varying vec2 vUv;\n' +
+// 반복 횟수(uI: 겹 5, 이웃 1, 줄 4)를 유니폼으로 준다: 상수로 적으면 드라이버가 반복문을 모두 펼쳐 셰이더 준비에 3~4초가 걸린다
+const T3_CLOUD_FS = 'uniform ivec3 uI; uniform vec4 uRow[4]; uniform vec4 uHz; uniform vec3 uSun; uniform float uSeed, uCover, uOver; varying vec2 vUv;\n' +
   'float h1(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }\n' +
   'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
   '  return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
-  'float puff(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ float n = n3(p); s += a * mix(1.0 - abs(2.0 * n - 1.0), n * 1.12, k == 0 ? 1.0 : 0.35); p = p * 2.17 + 11.3; a *= 0.55; } return s; }\n' +
-  'float fb(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++){ s += a * n3(p); p = p * 2.03 + 7.7; a *= 0.5; } return s; }\n' +
+  'float puff(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < uI.x; k++){ float n = n3(p); s += a * mix(1.0 - abs(2.0 * n - 1.0), n * 1.12, k == 0 ? 1.0 : 0.35); p = p * 2.17 + 11.3; a *= 0.55; } return s; }\n' +
+  'float fb(vec3 p){ float a = 0.5, s = 0.0; for (int k = 0; k < uI.x; k++){ s += a * n3(p); p = p * 2.03 + 7.7; a *= 0.5; } return s; }\n' +
   'vec2 row(vec3 d, float k, float N, float base, float H, float fr){ float el = asin(clamp(d.y, -1.0, 1.0)), x = (atan(d.x, -d.z) / 6.283185 + 0.5) * N, i = floor(x), q = -9.0, hh = 0.0;\n' +      // (안쪽일수록 큰 값, 구름 안에서의 높이)
-  '  for (int m = -1; m <= 1; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
+  '  for (int m = -1; m <= uI.y; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
   '    float w = 0.42 + 0.62 * h1(c + 5.7), t = H * (0.55 + 0.85 * h1(c + 9.2)) * (0.6 + 0.4 * w), dx = (i + float(m) + 0.5 + (h1(c + 1.3) - 0.5) * 0.7 - x) / w, dy = (el - base * (0.85 + 0.3 * h1(c + 12.4))) / t;\n' +
   '    float v = 1.0 - dx * dx - (dy > 0.0 ? dy * dy : dy * dy * 40.0); if (v > q) { q = v; hh = dy; } }\n' +
   '  if (q < -1.2) return vec2(-1.0, 0.0); return vec2(q * 0.75 + (puff(d * fr + uSeed) - 0.56) * 1.9, hh); }\n' +
@@ -50,9 +51,10 @@ const T3_CLOUD_FS = 'uniform vec3 uSun; uniform float uSeed, uCover, uOver; vary
   '  vec3 t = normalize(uSun - d * dot(uSun, d) + vec3(0.0, 0.25, 0.0)); float L = 0.8, G = 0.0, A = 0.0;\n' +
   '  vec2 p = d.xz / (y + 0.13); p = mat2(0.86, 0.5, -0.5, 0.86) * p; float ci = fb(vec3(p.x * 0.55, p.y * 2.6, uSeed) + fb(vec3(p * 0.9, uSeed + 4.0)) * 1.4);\n' +
   '  A = smoothstep(0.50, 0.78, ci) * 0.42 * smoothstep(0.05, 0.3, y); L = 0.95;\n' +
-  '  for (int k = 0; k < 4; k++){ float N, b, H, fr, hz; if (k == 0) { N = 36.0; b = 0.030; H = 0.050; fr = 26.0; hz = 0.62; } else if (k == 1) { N = 21.0; b = 0.080; H = 0.085; fr = 15.0; hz = 0.36; } else if (k == 2) { N = 12.0; b = 0.175; H = 0.150; fr = 9.0; hz = 0.14; } else { N = 7.0; b = 0.36; H = 0.21; fr = 6.0; hz = 0.0; }\n' +
-  '    vec2 v = row(d, float(k), N, b, H, fr); float a = smoothstep(0.10, 0.42, v.x) * (1.0 - 0.9 * smoothstep(0.965, 0.99, dot(d, uSun))); if (a <= 0.001) continue;\n' +
-  '    float s = 0.0, v1 = 0.0; for (int j = 1; j <= 4; j++) { float q = row(normalize(d + t * H * 0.07 * float(j * j)), float(k), N, b, H, fr).x; if (j == 1) v1 = q; s += clamp(q, 0.0, 0.6); }\n' +
+  '  for (int k = 0; k < uI.z; k++){ vec4 q = uRow[k]; float hz = uHz[k], H = q.z, s = 0.0, v1 = 0.0, a = 0.0; vec2 v = vec2(0.0);\n' +
+  '    for (int j = 0; j <= uI.z; j++) { vec2 r = row(normalize(d + t * H * 0.07 * float(j * j)), float(k), q.x, q.y, H, q.w);      // 0 = 보는 곳, 1~4 = 해 쪽으로 가며 가려진 정도\n' +
+  '      if (j == 0) { v = r; a = smoothstep(0.10, 0.42, v.x) * (1.0 - 0.9 * smoothstep(0.965, 0.99, dot(d, uSun))); if (a <= 0.001) break; } else { if (j == 1) v1 = r.x; s += clamp(r.x, 0.0, 0.6); } }\n' +
+  '    if (a <= 0.001) continue;\n' +
   '    float l = 0.10 + 0.62 * exp(-s * 1.15) + clamp((v.x - v1) * 1.5 + 0.12, -0.12, 0.42) * smoothstep(0.0, 0.3, v.y); l = clamp(l * (0.55 + 0.45 * smoothstep(-0.02, 0.5, v.y)), 0.0, 1.0); float o = a + A * (1.0 - a); L = (l * a + L * A * (1.0 - a)) / o; G = (hz * a + G * A * (1.0 - a)) / o; A = o; }\n' +
   '  if (uOver > 0.0) { float o = fb(vec3(d.xz / (y + 0.2) * 1.3, uSeed)), g = fb(vec3(d.xz / (y + 0.2) * 3.1, uSeed + 9.0)); L = mix(L, 0.15 + 0.8 * smoothstep(0.3, 0.68, o * 0.65 + g * 0.35), uOver); A = mix(A, 0.96, uOver); G = mix(G, 0.75 * exp(-y * 9.0), uOver); }\n' +      // 흐린 날: 하늘을 덮은 구름층
   '  A *= 1.0 - smoothstep(0.62, 0.79, y) * (1.0 - uOver); gl_FragColor = vec4(L, G, 0.0, A); }';
@@ -146,6 +148,13 @@ const T3 = {
   init(canvas) {
     if (this.rd) return this.ok;
     if (typeof THREE === 'undefined') return false;
+    // 그림자 가장자리: 기본 거르기(17번 읽기)는 가까운 그림자가 계단처럼 각진다. 16번 읽어 부드럽게 잇는 것으로 바꾼다(3×3 칸 평균을 칸 사이에서 고르게 이음)
+    { const K = 'shadowmap_pars_fragment', s = THREE.ShaderChunk[K], a = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'); if (a > 0 && b > a) THREE.ShaderChunk[K] = s.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF )
+      vec2 ts = 1.0 / shadowMapSize, sp = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( sp ), sb = ( floor( sp ) + 0.5 ) * ts; vec4 sr;
+      #define T3S( i, j ) texture2DCompare( shadowMap, sb + vec2( i, j ) * ts, shadowCoord.z )
+      #define T3R( j ) ( ( 1.0 - sf.x ) * T3S( -1.0, j ) + T3S( 0.0, j ) + T3S( 1.0, j ) + sf.x * T3S( 2.0, j ) )
+      sr = vec4( T3R( -1.0 ), T3R( 0.0 ), T3R( 1.0 ), T3R( 2.0 ) ); shadow = ( ( 1.0 - sf.y ) * sr.x + sr.y + sr.z + sf.y * sr.w ) / 9.0;
+    ` + s.slice(b); }
     let rd; try { rd = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch (e) { return false; }
     if (!rd || !rd.getContext()) return false;
     this.rd = rd; this.canvas = canvas;
@@ -237,7 +246,7 @@ const T3 = {
   // 화면 단계 0~3: 0 = 다 켬(후처리·그림자 2048), 1 = 후처리 끔·그림자 1024, 2 = 해상도 0.75, 3 = 해상도 0.6·그림자 끔
   level(n) { this.lite = n > 0; this.quality(Math.max(0, n - 1)); },
   quality(q) {
-    this.q = q; if (!this.ok) return;
+    this.q = q; if (!this.ok) return; this.compiled = false;
     this.rd.shadowMap.enabled = q < 2; this.sun.castShadow = q < 2;
     const ms = q === 0 && !this.mobile && !this.lite ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     { const oc = this.sun.shadow.camera, sr = this.shR = ms === 2048 ? 46 : 34; oc.left = oc.bottom = -sr; oc.right = oc.top = sr; this.shFit(); }      // 그림자 지도가 작으면 범위를 좁혀(±34 m) 내 라이더 그림자가 거칠어지지 않게
@@ -293,10 +302,11 @@ const T3 = {
   // 구름 하늘 굽기: 코스마다 다른 모양(씨앗), 흐린 날(비·안개)은 구름층으로 덮는다
   clouds(rt, P, sd, tod) {
     const w = this.mobile || this.lite ? 1024 : 2048, U = { uSun: { value: sd }, uSeed: { value: hashStr(rt.id) % 97 + 1 }, uCover: { value: P.cover || 0.42 }, uOver: { value: tod && tod.road ? 1 : tod && tod.fog[0] < 0.3 ? 0.85 : 0 } };
+    const m = this.cloudM || (this.cloudM = new THREE.ShaderMaterial({ uniforms: { uI: { value: new THREE.Vector3(5, 1, 4) }, uRow: { value: [[36, 0.030, 0.050, 26], [21, 0.080, 0.085, 15], [12, 0.175, 0.150, 9], [7, 0.36, 0.21, 6]].map(a => new THREE.Vector4(...a)) }, uHz: { value: new THREE.Vector4(0.62, 0.36, 0.14, 0) } }, vertexShader: T3_FS_VS, fragmentShader: T3_CLOUD_FS, depthTest: false, depthWrite: false })), old = this.fsQuad.material;      // 버리지 않고 두고 쓴다(코스마다 다시 준비하지 않게)
+    Object.assign(m.uniforms, U);
     if (this.cloudT && this.cloudT.width !== w) { this.cloudT.dispose(); this.cloudT = null; }
     if (!this.cloudT) this.cloudT = new THREE.WebGLRenderTarget(w, w / 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, depthBuffer: false });
-    const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: T3_FS_VS, fragmentShader: T3_CLOUD_FS, depthTest: false, depthWrite: false }), old = this.fsQuad.material;
-    this.fsQuad.material = m; this.rd.setRenderTarget(this.cloudT); this.rd.render(this.fsScene, this.fsCam); this.rd.setRenderTarget(null); this.fsQuad.material = old; m.dispose(); this.skyU.tCloud.value = this.cloudT.texture;
+    this.fsQuad.material = m; this.rd.setRenderTarget(this.cloudT); this.rd.render(this.fsScene, this.fsCam); this.rd.setRenderTarget(null); this.fsQuad.material = old; this.skyU.tCloud.value = this.cloudT.texture;
   },
   setRoute(rt, th) {
     if (!this.ok) return;
@@ -309,7 +319,7 @@ const T3 = {
     }
     { const wet = !!(tod && tod.road); this.matR.color.setScalar(wet ? tod.road : 1); this.matR.specular.setScalar(wet ? 0.5 : th.night ? 0.2 : 0.11); this.matR.shininess = wet ? 90 : th.night ? 50 : 24;      // 비 오는 날은 젖은 길(어둡고 번들거린다)
       this.wetU.value = wet ? 0.55 : 0; this.wetC.value.set(th.sky[1]); this.cshU.value = th.night || P.night || (tod && (tod.road || tod.fog[0] < 0.3)) ? 0 : 0.24; }
-    this.P = P; this.tod = tod ? Store.d.settings.tod : '';
+    this.P = P; this.tod = tod ? Store.d.settings.tod : ''; this.compiled = false; T3Props.leafLit.value = P.night || th.night ? 0 : this.tod === 'rain' || this.tod === 'fog' ? 0.05 : 0.11;
     this.rt = rt; this.th = th; this.pc = this.path(rt); this.seed = hashStr(rt.id) % 977; this.wl = rt.minE - (P.water ? P.water.wl : 1);
     this.clear();
     { const hsl = {}, gr = C(th.grass[0]); gr.getHSL(hsl); gr.setHSL(hsl.h > 0.27 && hsl.h < 0.5 ? 0.27 + (hsl.h - 0.27) * 0.55 : hsl.h, hsl.s * 0.7, hsl.l);      // 풀색은 채도를 낮추고 청록보다 누런 초록 쪽으로 (형광빛이 돌지 않게)
@@ -367,8 +377,14 @@ const T3 = {
     for (const m of [-2.45, -0.95, 0.95, 2.45]) { const x0 = X(m - 0.38), x1 = X(m + 0.38), gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,' + (th.night ? 0.03 : 0.055) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x0, 0, x1 - x0, S); }   // 바퀴가 지나는 자리
     for (let i = 0; i < 30000; i++) { const v = r(); g.fillStyle = v < 0.5 ? 'rgba(255,255,255,' + (0.025 + r() * 0.07) + ')' : 'rgba(0,0,0,' + (0.04 + r() * 0.1) + ')'; g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }      // 골재 알갱이
     for (let i = 0; i < 30; i++) { g.strokeStyle = 'rgba(0,0,0,' + (0.05 + r() * 0.08) + ')'; g.lineWidth = 0.8 + r() * 1.4; g.beginPath(); let x = X(-3.3 + r() * 6.6), y = r() * S; g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (r() - 0.5) * 46; y += 10 + r() * 30; g.lineTo(x, y); } g.stroke(); }   // 잔금
-    for (let i = 0; i < 3; i++) { const x = X(-2.9 + r() * 5.8), amp = 6 + r() * 14, ph = r() * 6.3; g.strokeStyle = 'rgba(12,12,14,' + (0.24 + r() * 0.16) + ')'; g.lineWidth = 2 + r() * 2; g.lineCap = 'round'; g.beginPath();      // 타르로 메운 줄 (세로로 이어 붙게 한 바퀴 돌면 제자리)
-      for (let y = 0; y <= S; y += 16) { const px = x + Math.sin(y / S * 6.283 + ph) * amp + Math.sin(y / S * 6.283 * 3 + ph * 2) * amp * 0.35; y ? g.lineTo(px, y) : g.moveTo(px, y); } g.stroke(); }
+    // 타르로 메운 금: 길 전체로 이어지면 검은 줄이 끝없이 따라와 어색하다 → 4~9 m 짜리 몇 개만, 끝은 가늘게, 가끔 가지를 친다
+    g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const q = rng(41 + i * 7), x = X([-2.5, 1.9, -1.35, 2.75][i] + (q() - 0.5) * 0.5), y0 = (i * 0.27 + q() * 0.1) * S, L = (0.17 + q() * 0.2) * S, al = 0.13 + q() * 0.1, w = 1.6 + q() * 1.4, dr = (q() - 0.5) * 60, ph = q() * 6.3, n = 22;
+      const at = t => x + dr * t + Math.sin(t * 5 + ph) * 9 + Math.sin(t * 17 + ph * 2) * 3;
+      wrapY(o => { for (let k = 0; k < n; k++) { const t = k / n, t1 = (k + 1) / n; g.strokeStyle = 'rgba(12,12,14,' + al + ')'; g.lineWidth = w * Math.min(1, 0.35 + Math.min(t, 1 - t) * 5); g.beginPath(); g.moveTo(at(t), y0 + o + t * L); g.lineTo(at(t1), y0 + o + t1 * L); g.stroke(); }
+        if (i % 2) { const t = 0.45, bx = at(t), by = y0 + o + t * L; g.lineWidth = w * 0.6; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + 24, by + 22, bx + 34, by + 74); g.stroke(); } });
+    }
     for (const side of [-1, 1]) {      // 갓길(자갈)
       const x0 = X(side < 0 ? -4.42 : 3.72), w = X(-3.72) - X(-4.42); g.fillStyle = th.shoulder[0]; g.fillRect(x0, 0, w, S);
       for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,' + (0.05 + r() * 0.12) + ')' : 'rgba(0,0,0,' + (0.05 + r() * 0.14) + ')'; g.fillRect(x0 + r() * w, r() * S, 1 + r() * 3, 1 + r() * 3); }
@@ -1204,6 +1220,7 @@ const T3 = {
     const mp = this.at(me.z, pt), sx = mp.x - this.ox, sz = mp.z - this.oz, sd = this.sunDir, fd = (this.shR || 46) - 24, fx = Math.sin(this.yaw) * fd, fz = -Math.cos(this.yaw) * fd;
     this.sun.target.position.set(sx + fx, mp.y, sz + fz); this.sun.position.set(sx + fx + sd.x * 200, mp.y + sd.y * 200, sz + fz + sd.z * 200); this.sun.target.updateMatrixWorld();
     const rd = this.rd;
+    if (!this.compiled) { this.compiled = true; rd.setRenderTarget(this.fb || null); rd.compile(this.scene, cam); }      // 쓸 셰이더를 한꺼번에 맡긴다: 그리면서 하나씩 준비하면 차례로 기다려야 한다
     if (this.fb) {      // 장면 → 밝은 곳만 1/4 크기로 → 가로·세로 흐림 두 번 → 합쳐서 화면에
       rd.setRenderTarget(this.fb); rd.render(this.scene, cam); this.tris = rd.info.render.triangles; this.calls = rd.info.render.calls;
       const A = this.fbA, B = this.fbB; this.mBright.uniforms.uPx.value.set(1 / this.fb.width, 1 / this.fb.height); this.pass(this.mBright, this.fb, A);

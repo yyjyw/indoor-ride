@@ -163,7 +163,7 @@ const T3Props = (() => {
     return m;
   }
   // 덩이 하나를 넣는다. sh(p, n, ao) → [색, 법선] (ao: 0 골짜기 ~ 1 혹 끝), keep(p,q,r) false 면 그 면은 뺀다
-  function lump(b, m, rnd, sh, keep) {
+  function lump(b, m, rnd, sh, keep, cell) {
     const I = ico(m.d || 0), V = I.v, F = I.f, nv = V.length / 3, P = [], N = [], S = [], A = [], cy = Math.cos(m.yaw || 0), sy = Math.sin(m.yaw || 0), ct = Math.cos(m.tilt || 0), st = Math.sin(m.tilt || 0);
     for (let i = 0; i < nv; i++) {
       const vx = V[i * 3], vy0 = V[i * 3 + 1], vz0 = V[i * 3 + 2], vy = vy0 * ct - vz0 * st, vz = vy0 * st + vz0 * ct, ux = vx * cy + vz * sy, uy = vy, uz = vz * cy - vx * sy, r0 = m.rad(ux, uy, uz), dl = (rnd() - 0.5) * 2 * m.jit, r = r0 * (1 + dl) / (1 + m.jit);
@@ -174,7 +174,8 @@ const T3Props = (() => {
     for (let i = 0; i < F.length; i += 3) {
       const a = F[i], bb = F[i + 1], c = F[i + 2];
       if (keep && !keep(P[a], P[bb], P[c])) continue;
-      b.tri(P[a], P[bb], P[c], S[a][0], S[bb][0], S[c][0], S[a][1], S[bb][1], S[c][1]);
+      let U = []; if (cell !== undefined) { const t = i * 2.4; U = [0, 2.094, 4.189].map(o => { const q = CELL(cell, 0.5 + 0.4 * Math.cos(t + o), 0.5 + 0.4 * Math.sin(t + o)); return [q[0] + 2, q[1]]; }); }      // uv + 2: 무늬는 입히되 오려 내지 않는 면(수관의 속)
+      b.tri(P[a], P[bb], P[c], S[a][0], S[bb][0], S[c][0], S[a][1], S[bb][1], S[c][1], U[0], U[1], U[2]);
     }
   }
   /* 잎 덩이들을 한 수관으로 칠해 넣는다. M: 덩이들(+ pal, tint),
@@ -192,7 +193,7 @@ const T3Props = (() => {
         const n = nrm(mix(nl, nrm(sub(p, C)), sph)), h = (p[1] - y0) / (y1 - y0 || 1), k = 1 - dark * (1 - (0.84 + 0.16 * ao) * (1 - 0.32 * oc) * (n[1] < 0 ? 1 + 0.15 * n[1] : 1));
         return [mul(grad(pal, 0.52 + 0.13 * n[1] + 0.3 * (h - 0.5) + 0.34 * (ao - 0.5) - 0.3 * oc * dark + tint + (rnd() - 0.5) * 0.05), k * (P.dim || 1)), n];
       };
-      lump(b, m, rnd, sh, (p, q, r) => !(ins(p) && ins(q) && ins(r)) && !(P.floor !== undefined && p[1] < P.floor && q[1] < P.floor && r[1] < P.floor));
+      lump(b, m, rnd, sh, (p, q, r) => !(ins(p) && ins(q) && ins(r)) && !(P.floor !== undefined && p[1] < P.floor && q[1] < P.floor && r[1] < P.floor), P.cell);
     });
   }
   /* 잎 판: 덩이 겉에 얹는 네모 판. 잎 무늬(leafTex)의 빈 곳을 셰이더(leafy)가 오려 내서 잎이 하나하나 달린 것처럼 보인다.
@@ -307,7 +308,7 @@ const T3Props = (() => {
     const P = { c: [C[0], C[1] - ry * 0.3, C[2]], pal, rnd, dark: S.dark, sph: S.sph }, bk = mix(tc, hx('#8a7f72'), 0.16), F = [C[0] * 0.6, G.fork, C[2] * 0.6], end = [top.c[0], top.c[1] - top.r[1] * top.under * 0.45, top.c[2]];
     if (lod) {
       tube(b, [[0, -0.05, 0], [F[0], Math.max(G.fork, far[0].c[1] - far[0].r[1] * 0.4), F[2]]], [0.042 * tw, 0.026 * tw], 3, [mul(bk, 0.66), mul(bk, 0.9)]);
-      far.length = Math.min(2, far.length); far.forEach(m => { m.pal = pal; }); inner(far, 0.8); foliage(b, far, Object.assign({}, P, { dim: 0.8 })); far.forEach(m => { m.r = m.r.map(x => x / 0.8); }); cards(b, far, P, 14, cell, 0.72);      // 멀리서도 윤곽이 잎처럼 들쭉날쭉하게
+      far.length = Math.min(2, far.length); far.forEach(m => { m.pal = pal; }); inner(far, 0.8); foliage(b, far, Object.assign({}, P, { dim: 0.88, cell })); far.forEach(m => { m.r = m.r.map(x => x / 0.8); }); cards(b, far, P, 14, cell, 0.72);      // 멀리서도 윤곽이 잎처럼 들쭉날쭉하게
       return b;
     }
     // 줄기: 뿌리목 → 갈라지는 곳 → 맨 위 덩이 속까지. 껍질은 옆면마다 밝기가 달라 세로 결이 보인다
@@ -319,23 +320,19 @@ const T3Props = (() => {
       if (m.limb === 1) wood(b, [s, [s[0] + (e[0] - s[0]) * 0.55 + j(0.015), s[1] + (e[1] - s[1]) * 0.5 + G.arch, s[2] + (e[2] - s[2]) * 0.55 + j(0.015)], e], [0.022 * tw, 0.016 * tw, 0.008 * tw], 3, (i, k) => mul(bk, [0.85, 0.78, 0.5][i] * st[k]));
       else wood(b, [[s[0] + (e[0] - s[0]) * 0.3, s[1] + (e[1] - s[1]) * 0.25, s[2] + (e[2] - s[2]) * 0.3], e], [0.012 * tw, 0.005 * tw], 3, (i, k) => mul(bk, (i ? 0.55 : 0.78) * st[k]));
     }
-    inner(M, 0.84); foliage(b, M, Object.assign({}, P, { dim: cell === 1 ? 0.85 : 0.62 })); M.forEach(m => { m.r = m.r.map(x => x / 0.84); }); cards(b, M, P, G.cards || 15, cell, 0.62);
+    inner(M, 0.84); foliage(b, M, Object.assign({}, P, { dim: cell === 1 ? 0.92 : 0.7, cell })); M.forEach(m => { m.r = m.r.map(x => x / 0.84); }); cards(b, M, P, G.cards || 15, cell, 0.62);
     return b;
   }
 
   /* --- 바늘잎나무: 층층이 처진 가지. 가지 하나는 등줄기가 높고 양옆이 늘어진 연 꼴이고, 층 사이로 어두운 속이 보인다 --- */
   function pine(vr, lod, rnd, snow) {
-    const b = new Buf(!lod), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
+    const b = new Buf(true), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
     const dk = hx('#173d2b'), c1 = hx('#2f6338'), c2 = hx('#3d7340'), lt = hx('#6b9f55'), sn = hx('#f2f7fb'), sn2 = hx('#cfdeec'), tk = hx('#7a5a40'), yT = 0.9, gap = (yT - y0 - 0.05) / (nt - 1);
     const tierY = f => y0 + 0.05 + (yT - y0 - 0.05) * Math.pow(f, 0.94), tierR = f => R * (1 - 0.84 * Math.pow(f, 1.05));
-    if (lod) {      // 멀리서: 층마다 들쭉날쭉한 깔때기 하나
-      const n1 = 5, m = 6;
+    if (lod) {      // 멀리서: 나무 한 그루를 옆에서 본 무늬(7번 칸)를 세 방향으로 엇갈려 세운다
       tube(b, [[0, -0.05, 0], [0, y0 + 0.1, 0]], [0.034, 0.024], 3, [mul(tk, 0.6), mul(tk, 0.85)]);
-      for (let i = 0; i < n1; i++) {
-        const f = i / (n1 - 1), y = tierY(f), r = tierR(f) * (i === n1 - 1 ? 1.5 : 1), rot = rnd() * 6.28, ap = [0, i === n1 - 1 ? 1 : y + (yT - y0) / (n1 - 1) * 1.5, 0], tc = mix(c1, c2, rnd()), ring = [];
-        for (let k = 0; k < m; k++) { const a = rot + k / m * 6.2832, tip = k % 2 === 0, rr = r * (tip ? 1 : 0.7) * (1 + j(0.1)); ring.push([Math.cos(a) * rr, y - Math.max(r * P[3], gap * 0.6) * (tip ? 0.95 : 0.5), -Math.sin(a) * rr]); }
-        for (let k = 0; k < m; k++) { const A = ring[k], B = ring[(k + 1) % m], na = nrm([A[0], r * 0.9, A[2]]), nb = nrm([B[0], r * 0.9, B[2]]); const gr = mix(dk, tc, 0.6), ca = snow ? (k % 2 ? gr : sn) : mix(tc, lt, 0.45), cb = snow ? (k % 2 ? sn : gr) : ca; b.tri(A, B, ap, ca, cb, snow ? mix(sn2, tc, 0.35) : mix(dk, tc, 0.7), na, nb, [0, 1, 0]); }      // 눈은 가지 끝에, 가지 사이 골은 어둡게
-      }
+      const tc = mix(c1, c2, rnd()), cb = snow ? mix(tc, sn2, 0.62) : mix(dk, tc, 0.85), ct = snow ? sn : mix(tc, lt, 0.6), a0 = rnd() * 6.28, yb = y0 - 0.05, w = R * 1.12;
+      for (let k = 0; k < 3; k++) { const a = a0 + k * 1.0472, dx = Math.cos(a), dz = Math.sin(a), n = nrm([-dz * 0.35, 0.8, dx * 0.35]); card(b, [0, (1 + yb) / 2, 0], [dx * w, 0, dz * w], [0, (1 - yb) / 2, 0], n, 7, cb, ct); }
       return b;
     }
     const st = [1.1, 0.9, 1.04, 0.9, 1];
@@ -394,7 +391,7 @@ const T3Props = (() => {
     const P = { c: [0, 0.05, 0], pal, rnd, sph: 0.6, floor: -0.03, leaf: 0.15 };
     if (lod) { const m = bound(M, { under: 0.9, pal }); m.r[0] *= 0.9; m.r[2] *= 0.9; foliage(b, [m], P); return b; }
     if (dry) for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, d = 0.35 + rnd() * 0.5, h = 0.75 + rnd() * 0.2, tc = hx('#6b5a3a'); wood(b, [[Math.cos(a) * d * 0.3, 0.1, Math.sin(a) * d * 0.3 * 0.6], [Math.cos(a) * d, h, Math.sin(a) * d * 0.6]], [0.022, 0.006], 3, i => mul(tc, i ? 1.1 : 0.7)); }      // 마른 덤불: 삐죽 나온 빈 가지
-    inner(M, 0.82); foliage(b, M, Object.assign({}, P, { dim: 0.62 })); M.forEach(m => { m.r = m.r.map(x => x / 0.82); }); cards(b, M, P, dry ? 13 : 16, dry ? 3 : 0, 0.62);
+    inner(M, 0.82); foliage(b, M, Object.assign({}, P, { dim: 0.7, cell: dry ? 3 : 0 })); M.forEach(m => { m.r = m.r.map(x => x / 0.82); }); cards(b, M, P, dry ? 13 : 16, dry ? 3 : 0, 0.62);
     return b;
   }
 
@@ -757,7 +754,7 @@ const T3Props = (() => {
     g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  /* 잎 무늬 한 장(가로 4칸 × 세로 2칸): 0 넓은 잎, 1 벚꽃, 2 바늘잎 가지, 3 성긴 잎(단풍), 4·5 풀, 6 들꽃.
+  /* 잎 무늬 한 장(가로 4칸 × 세로 2칸): 0 넓은 잎, 1 벚꽃, 2 바늘잎 가지, 3 성긴 잎(단풍), 4·5 풀, 6 들꽃, 7 먼 침엽수 한 그루.
      빨강 = 밝기(1 배 = 128), 초록 = 채워진 곳, 파랑 = 꽃 자리(들꽃의 꽃잎만 인스턴스 색을 받는다). 빈 곳도 중간 밝기로 칠해 멀리서 가장자리가 검어지지 않는다 */
   function leafTex() {
     if (TEX.leaf) return TEX.leaf;
@@ -776,14 +773,20 @@ const T3Props = (() => {
     cell(4, () => blades(34, 6.5, 74)); cell(5, () => blades(24, 6, 110));
     cell(6, () => { blades(7, 4, 50); for (let i = 0; i < 13; i++) { const x = (r() - 0.5) * 120, tx = cl(x * 1.5 + (r() - 0.5) * 40, -104, 104), ty = -104 + r() * 150, q = 5.5 + r() * 3.5, a0 = r() * 6; g.strokeStyle = col(92); g.lineWidth = 4; g.beginPath(); g.moveTo(x * 0.6, 130); g.quadraticCurveTo(x, 40, tx, ty); g.stroke();
       const v = 118 + r() * 26; g.fillStyle = col(v, 1); for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(tx + Math.cos(a0 + k * 1.047) * q, ty + Math.sin(a0 + k * 1.047) * q * 0.8, q * 0.66, q * 0.5, a0 + k * 1.047, 0, 6.3); g.fill(); } g.fillStyle = col(150); g.beginPath(); g.arc(tx, ty, q * 0.45, 0, 6.3); g.fill(); } });
+    cell(7, () => { const N = 15; for (let i = N - 1; i >= 0; i--) {      // 멀리 있는 침엽수 한 그루: 아래층부터 위로 겹쳐 그린다. 층마다 위는 밝고 아래 그늘은 어둡다
+      const f = (i + 0.6) / N, y = -122 + f * 222, w = 10 + f * 100, dr = 9 + f * 17, n = Math.round(7 + f * 16);
+      for (const pass of [0, 1]) for (let k = 0; k < n; k++) { const u = (k + r() * 0.8) / (n - 0.2) * 2 - 1, x1 = u * w * (0.82 + r() * 0.24), y1 = y + dr * (0.5 + Math.abs(u) * 0.75 + r() * 0.35) + (pass ? 0 : 7), v = pass ? 104 + r() * 58 : 46 + r() * 16; g.strokeStyle = col(v); g.lineCap = 'round'; g.lineWidth = pass ? 6.5 + f * 3 : 11 + f * 5; g.beginPath(); g.moveTo(u * w * 0.12, y - 7); g.quadraticCurveTo(x1 * 0.6, y - 4 + (pass ? 0 : 7), x1, Math.min(y1, 124)); g.stroke(); } }
+      g.fillStyle = col(150); g.beginPath(); g.moveTo(0, -127); g.lineTo(5, -104); g.lineTo(-5, -104); g.fill(); });
     const t = new THREE.CanvasTexture(c); t.anisotropy = 2; return TEX.leaf = t;
   }
   // 잎 무늬를 오려 내는 셰이더를 붙인다 (Lambert 재질·그림자 깊이 재질 둘 다). flower: 안 주면 나무(거의 옆에서 보이는 판은 가는 줄로 늘어져 보여서 뺀다), false 풀, true 들꽃
+  const leafLit = { value: 0.1 };      // 잎을 통과해 비치는 빛: 해를 등진 수관이 시커멓게 죽지 않게 (밤 0)
   function leafy(sh, depth, flower) {
+    if (!depth && flower === undefined) { sh.uniforms.uT3g = leafLit; sh.fragmentShader = 'uniform float uT3g;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (vT3l.x > 0.0005) totalEmissiveRadiance += diffuseColor.rgb * uT3g;'); }
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
     sh.uniforms.tT3l = { value: leafTex() };
     sh.vertexShader = 'varying vec2 vT3l;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vT3l = uv;');
-    sh.fragmentShader = 'varying vec2 vT3l; uniform sampler2D tT3l;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n { vec4 t = texture2D(tT3l, vT3l); if (vT3l.x > 0.0005) { if (t.g < 0.45) discard;' + (depth || flower !== undefined ? '' : '\n#if defined(USE_FOG) && !defined(FOG_EXP2)\n if (vFogDepth > mix(fogNear, fogFar, 0.58 + 0.32 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))))) discard;\n#endif\n if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < 0.26) discard;') + (depth ? '' : (flower ? ' diffuseColor.rgb = mix(vec3(0.07, 0.17, 0.04), diffuseColor.rgb, step(0.5, t.b));' : '') + ' diffuseColor.rgb *= 0.2 + 1.6 * t.r;') + ' } }');
+    sh.fragmentShader = 'varying vec2 vT3l; uniform sampler2D tT3l;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n { float core = step(1.5, vT3l.x); vec4 t = texture2D(tT3l, vT3l - vec2(2.0 * core, 0.0)); if (core > 0.5) { ' + (depth ? '' : 'diffuseColor.rgb *= mix(0.62, 0.42 + 1.3 * t.r, smoothstep(0.2, 0.7, t.g));') + ' } else if (vT3l.x > 0.0005) { if (t.g < 0.45) discard;' + (depth || flower !== undefined ? '' : '\n#if defined(USE_FOG) && !defined(FOG_EXP2)\n if (vFogDepth > mix(fogNear, fogFar, 0.58 + 0.32 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))))) discard;\n#endif\n if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < 0.26) discard;') + (depth ? '' : (flower ? ' diffuseColor.rgb = mix(vec3(0.07, 0.17, 0.04), diffuseColor.rgb, step(0.5, t.b));' : '') + ' diffuseColor.rgb *= 0.2 + 1.6 * t.r;') + ' } }');
   }
   // 그림자에도 잎 모양이 나오게 한다
   function leafDepth() { if (MAT.leafD) return MAT.leafD; const m = MAT.leafD = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = sh => leafy(sh, true); m.customProgramCacheKey = () => 't3leafD'; return m; }
@@ -861,7 +864,7 @@ const T3Props = (() => {
   }
 
   return {
-    geo, mat, arch, sign, leafy, leafDepth, card: CELL, hasLeaf: k => LEAFY.test(k),
+    geo, mat, arch, sign, leafy, leafDepth, leafLit, card: CELL, hasLeaf: k => LEAFY.test(k),
     info: kind => INFO[kind] || null,
     kinds: Object.keys(INFO),
     tris: g => (g.index ? g.index.count : g.attributes.position.count) / 3

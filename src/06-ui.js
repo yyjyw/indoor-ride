@@ -65,17 +65,20 @@ const UI = {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.tour) { Tour.begin(b.dataset.tour); this.renderHome(); }
       else if (b.id === 'btnTourQuit') { if (confirm('투어를 그만둘까요? 지금까지의 스테이지 기록이 사라져요.')) { Tour.quit(); this.renderHome(); } }
-      else if (b.id === 'btnTourGo') { Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
+      else if (b.id === 'btnTourGo') { Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden') && !this.prep) Tour.pending = false; }
     });
     $('cardLive').addEventListener('click', e => {      // 중단된 라이드: 이어 타기 · 여기까지 저장 · 버리기
       const b = e.target.closest('[data-live]'); if (!b) return; const a = b.dataset.live;
       if (a === 'drop') { if (confirm('중단된 라이드를 버릴까요? 되돌릴 수 없어요.')) { Game.unsnap(); this.renderHome(); } return; }
       if (a === 'go' && !Sensors.ready()) { $('liveMsg').textContent = '먼저 아래에서 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('liveMsg').className = 'gpx-msg bad'; return; }
       if (a === 'save') { const res = Game.bank(); if (res) this.showSummary(res); else { Game.unsnap(); this.renderHome(); } return; }
+      const go = () => {
       this.setTrap(); $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.show('ride'); $('pause').classList.add('hidden');
       if (!Game.resume()) { this.show('home'); Game.unsnap(); this.renderHome(); return; }
       this.gfxLabel();
       this.keepAwake(true); Game.pause(true);      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
+      };
+      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { this.cover(true, ''); setTimeout(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }, 80); }
     });
     document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
@@ -146,7 +149,7 @@ const UI = {
     $('sumBody').addEventListener('click', e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       if (b.dataset.act === 'home') { this.renderHome(); this.show('home'); }
-      if (b.dataset.act === 'again') { if (this.lastRes && this.lastRes.tour && Tour.cur() && Tour.next() >= 0) Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden')) Tour.pending = false; }
+      if (b.dataset.act === 'again') { if (this.lastRes && this.lastRes.tour && Tour.cur() && Tour.next() >= 0) Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden') && !this.prep) Tour.pending = false; }
       if (b.dataset.act === 'tcx') this.exportTcx();
       if (b.dataset.act === 'card') this.saveCard(b);
       if (b.dataset.act === 'ftp') { S.ftp = +b.dataset.v; $('inFtp').value = S.ftp; Store.save(); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
@@ -181,13 +184,18 @@ const UI = {
 
   setTrap() { if (this.trap) return; try { history.pushState({ ride: 1 }, ''); this.trap = true; } catch (e) { } },      // 뒤로 가기를 한 번 받아 낼 자리
 
-  startRide() {
+  // 출발 준비 덮개: 켜 두면 Game.frame 이 화면이 고르게 나오기 시작할 때 끈다(혹시 못 끄면 20초 뒤에 저절로)
+  cover(on, name) { const c = $('prep'); clearTimeout(this.covT); c.classList.toggle('hidden', !on); if (on) { $('prepName').textContent = name || ''; this.covT = setTimeout(() => c.classList.add('hidden'), 20000); } },
+
+  // now: 덮개를 띄운 뒤 다시 부를 때. 준비하는 사이 또 누른 것은 무시한다(두 번 출발하지 않게)
+  startRide(now) {
+    if (this.prep && !now) return;
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = '';
     const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
-    if (rt0 && rt0.len > 30000 && !this.prep) {      // 아주 긴 내 코스는 준비에 1초 넘게 걸린다 → 먼저 알리고 다음 화면에서 시작한다
-      this.prep = true; $('btnStart').textContent = '코스 준비 중… (' + Math.round(rt0.len / 1000) + ' km)';
-      setTimeout(() => { try { this.startRide(); } finally { this.prep = false; } }, 80); return;
+    if (!this.prep && ((rt0 && rt0.len > 30000) || (!this.warmed && Store.d.settings.gfx !== '2d'))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
+      this.prep = true; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어');
+      setTimeout(() => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }, 80); return;
     }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');

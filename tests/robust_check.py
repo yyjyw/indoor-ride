@@ -91,6 +91,7 @@ async def main():
         async def flow():
             pg = await page(); ev = pg.evaluate; await pg.click('#btnPower'); await ev("__b.feed(200); 0"); await go(pg, 'free', sim=False); await pg.wait_for_timeout(1200); await ev("__hide(true); 0"); a = await ev("Game.ride.t"); await pg.wait_for_timeout(4300); c = await ev("Game.ride.t"); await ev("__hide(false); 0"); await pg.wait_for_timeout(300); d = await ev("Game.ride.t")
             check('가려진 동안에도 달리기가 이어진다(실제 센서)', 3 <= c - a <= 4.6 and d >= c and d - a < 5.2, (a, c, d))
+            check('첫 출발의 「코스 준비 중」 덮개가 화면이 나온 뒤 걷힌다', await ev("UI.warmed === true && document.getElementById('prep').classList.contains('hidden') && document.getElementById('prepName').textContent.length > 1"))
             await pg.go_back(); await pg.wait_for_timeout(200); check('뒤로 가기: 나가지 않고 일시정지 메뉴', await pg.is_visible('#pause') and await ev("Game.ride.paused")); await pg.click('#btnResume'); await pg.wait_for_timeout(200); await pg.go_back(); await pg.wait_for_timeout(200); check('뒤로 가기: 계속 타기 뒤에도 또 막아 준다', await pg.is_visible('#pause'))
             t0 = await ev("Game.ride.t"); await pg.wait_for_timeout(4200); await pg.click('#btnResume'); await pg.wait_for_timeout(2300); g = await ev("Game.ride.gaps"); check('멈췄던 시간이 내보내기 시각에 반영된다', g and 4000 <= g[-1][1] <= 8000 and await ev("trackAt({ t0: 0, gaps: Game.ride.gaps }, Game.ride.sp.length - 1) > Game.ride.sp.length * 1000 + 3500"), g)
             await ev("Game.ride.dist += 400; 0"); await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.go_back(); await pg.wait_for_timeout(200); check('뒤로 가기: 결과 화면에서는 홈으로', await pg.is_visible('#home'))
@@ -101,6 +102,13 @@ async def main():
             await pg.click('[data-tour="mini"]'); await pg.click('[data-mode="free"]'); await pg.click('#btnTourGo'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_function("Game.ride.t > 100"); await ev("Game.timeScale = 1; Game.snap(); 0"); L = await ev("[Store.d.settings.laps, Store.d.settings.mode]"); await reload(pg); await pg.click('#btnSim'); await pg.click('[data-live="go"]'); await pg.click('#btnResume')
             check('투어를 이어 타도 내 설정은 그대로', await ev("[Store.d.settings.laps, Store.d.settings.mode]") == L and await ev("!!Game.ride.tour && Game.ride.rt.id === 'crit'"), L)
             await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.click('[data-act="again"]'); check('투어 결과의 「한 번 더」는 같은 스테이지', await ev("!!Game.ride.tour && Game.ride.tour.i === 0 && Game.ride.mode === 'race'")); check('흐름: 오류 없음', not pg.errs, pg.errs[:3]); await pg.context.close()
+
+        async def first():      # 앱을 켜고 첫 출발(덮개가 뜨는 때)이 투어·이어 타기인 경우, 두 번 누른 경우
+            pg = await page(fake=False, gfx='3d'); ev = pg.evaluate; await pg.click('#btnSim'); await pg.click('[data-tour="mini"]'); await pg.click('[data-mode="free"]'); await pg.click('#btnTourGo')
+            check('첫 출발: 누르자마자 덮개가 뜬다', await ev("!document.getElementById('prep').classList.contains('hidden')")); await ev("document.getElementById('btnStart').click(); 0"); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_function("Game.warm === 0", timeout=20000)
+            check('첫 출발이 투어여도 투어 스테이지로 출발한다(두 번 눌러도 한 번만)', await ev("!!Game.ride.tour && Game.ride.mode === 'race' && Game.ride.rt.id === 'crit' && !Tour.pending && !UI.prep")); await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_function("Game.ride.t > 100"); await ev("Game.timeScale = 1; Game.snap(); 0")
+            await reload(pg); await pg.click('#btnSim'); await pg.click('[data-live="go"]'); a = await ev("!document.getElementById('prep').classList.contains('hidden')"); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_function("Game.warm === 0", timeout=20000)
+            check('새로 연 앱에서 이어 타기: 덮개가 떴다 걷히고 일시정지로 열린다', a and await ev("Game.ride.paused && Game.ride.t > 100 && !!Game.ride.tour && document.getElementById('prep').classList.contains('hidden')")); check('첫 출발: 오류 없음', not pg.errs, pg.errs[:3]); await pg.context.close()
 
         async def screen():
             pg = await page(fake=False, gfx='3d', w=780, h=360); ev = pg.evaluate; await go(pg, 'free', 'river'); await pg.wait_for_timeout(1200)
@@ -121,7 +129,7 @@ async def main():
             await ev("R.qH = 3; R.lv0 = 1; T3.level(3); Object.defineProperty(R, 'fint', { get: () => 33.3, set() { }, configurable: true }); 0"); await pg.wait_for_function("R.cap30 === true", timeout=15000); check('자동 화질: 초당 30장으로 묶인 화면이면 원래 단계로 되돌린다', await ev("R.qH === 1 && Store.d.settings.t3lv === 1 && R.t3"), await ev("[R.qH, Store.d.settings.t3lv]"))
             check('화면: 오류 없음', not pg.errs, pg.errs[:3]); await pg.context.close()
 
-        G = {'sensors': sensors, 'storage': storage, 'broken': broken, 'flow': flow, 'screen': screen}; want = [a for a in sys.argv[1:] if a in G] or list(G)
+        G = {'sensors': sensors, 'storage': storage, 'broken': broken, 'flow': flow, 'first': first, 'screen': screen}; want = [a for a in sys.argv[1:] if a in G] or list(G)
         for n, r in zip(want, await asyncio.gather(*[G[k]() for k in want], return_exceptions=True)):
             if isinstance(r, Exception): check(n + ' 묶음이 끝까지 돌았다', False, repr(r))
         await b.close()
