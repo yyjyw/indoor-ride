@@ -17,6 +17,7 @@ const T3Life = (() => {
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const neg = a => [-a[0], -a[1], -a[2]];
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -391,15 +392,27 @@ const T3Life = (() => {
     return b;
   }
   const TENTC = ['#f4f5f6', '#2f6fd0', '#d8343a'];
-  function tent(vr) {          // 행사 천막 3 × 3 m. 뒤(-X)는 막혀 있고 길 쪽이 열려 있다
-    const b = new Buf(), c = hx(TENTC[vr]), in_ = mul(mix(c, WHITE, 0.3), 0.72), leg = hx('#d5dae0'), va = vr ? mix(c, WHITE, 0.82) : hx('#2f6fd0'), E = 1.5, y0 = 2.05;
-    for (const x of [-1, 1]) for (const z of [-1, 1]) tube(b, [[x * 1.44, 0, z * 1.44], [x * 1.44, y0, z * 1.44]], [0.03, 0.03], 3, leg);
-    cone(b, [0, y0, 0], E * Math.SQRT2, 0.95, 4, k => mul(c, k % 2 ? 0.93 : 1), in_, PI / 4);
+  function tent(vr) {          // 행사 천막 3 × 3 m. 줄무늬 지붕, 색 띠가 있는 뒷벽(-X), 반쯤 내린 옆벽. 길 쪽(+X)이 열려 있고 탁자에 상자·물병이 놓였다
+    const b = new Buf(), c = hx(TENTC[vr]), w = hx('#eef0f2'), pale = mix(c, WHITE, 0.8), leg = hx('#c3c9d1'), E = 1.5, y0 = 2.05, ap = [0, y0 + 0.95, 0], r = rng(57 + vr);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) tube(b, [[x * 1.44, 0, z * 1.44], [x * 1.44, y0, z * 1.44]], [0.03, 0.03], 4, leg);
     const P = [[-E, E], [E, E], [E, -E], [-E, -E]];
-    for (let k = 0; k < 4; k++) { const p = P[k], q = P[(k + 1) % 4]; b.quad2([p[0], y0 - 0.28, p[1]], [q[0], y0 - 0.28, q[1]], [q[0], y0, q[1]], [p[0], y0, p[1]], va, mul(va, 0.75)); }
-    b.quad2([-1.46, 0.05, -1.44], [-1.46, 0.05, 1.44], [-1.46, y0 - 0.28, 1.44], [-1.46, y0 - 0.28, -1.44], mix(c, WHITE, 0.5), in_);     // 뒷벽
-    box(b, -0.1, 0.7, -1.1, 0.6, 0.75, 1.1, { side: hx('#e9ebee'), top: hx('#fafafa') }, { nb: 1 });                                         // 탁자
-    b.quad2([0.6, 0.12, -1.1], [0.6, 0.12, 1.1], [0.6, 0.7, 1.1], [0.6, 0.7, -1.1], va === c ? in_ : va);                                    // 탁자 보
+    for (let k = 0; k < 4; k++) {
+      const p = P[k], q = P[(k + 1) % 4], at = (t, y) => [p[0] + (q[0] - p[0]) * t, y, p[1] + (q[1] - p[1]) * t], N = 5, lo = mul(c, 0.62);
+      for (let i = 0; i < N; i++) {      // 지붕 한 면을 다섯 줄로: 천이 처져서 가운데가 조금 꺼진다. 아래 드림은 물결 모양
+        const t0 = i / N, t1 = (i + 1) / N, col = i % 2 ? pale : c, m = t => { const e = at(t, y0); return [e[0] * 0.52, y0 + 0.40, e[2] * 0.52]; };
+        b.quad(at(t0, y0), at(t1, y0), m(t1), m(t0), col); b.tri(m(t0), m(t1), ap, col);
+        const d0 = y0 - 0.2, dm = y0 - 0.32, a0 = at(t0, y0), a1 = at(t1, y0); b.quad(at(t0, d0), at(t1, d0), a1, a0, col); b.tri(at(t0, d0), at((t0 + t1) / 2, dm), at(t1, d0), col);
+      }
+      b.tri(at(1, y0), at(0, y0), [0, y0 + 0.7, 0], lo); b.quad(at(1, y0 - 0.2), at(0, y0 - 0.2), at(0, y0), at(1, y0), lo);      // 안쪽 면
+    }
+    const back = (y1, y2, col) => b.quad2([-1.46, y1, -1.44], [-1.46, y1, 1.44], [-1.46, y2, 1.44], [-1.46, y2, -1.44], mul(col, 0.8), mul(col, 0.72));
+    back(0.05, 0.62, c); back(0.62, 1.3, w); back(1.3, y0 - 0.2, c);
+    for (let i = 0; i < 4; i++) { const z = -1.08 + i * 0.72, col = mul([c, hx('#2f3a55')][i % 2], 0.85); fx(b, -1.45, z + 0.2, 0.82, z - 0.2, 1.1, col); }      // 뒷벽 흰 띠의 네모 무늬
+    for (const s of [-1, 1]) b.quad2([-1.46, 0.05, s * 1.45], [-0.1, 0.05, s * 1.45], [-0.1, 1.0, s * 1.45], [-1.46, 1.0, s * 1.45], mul(pale, 0.9), mul(pale, 0.7));      // 옆벽은 뒤쪽 반만
+    box(b, -0.1, 0.7, -1.1, 0.6, 0.75, 1.1, { side: hx('#d9dce0'), top: hx('#f4f4f2') }, { nb: 1 });      // 탁자와 탁자 보(아래로 조금 퍼진다)
+    b.quad2([0.66, 0.06, -1.14], [0.66, 0.06, 1.14], [0.6, 0.72, 1.1], [0.6, 0.72, -1.1], c, mul(c, 0.6)); b.quad2([0.665, 0.26, -0.7], [0.665, 0.26, 0.7], [0.635, 0.52, 0.7], [0.635, 0.52, -0.7], w, w);
+    box(b, 0.0, 0.75, 0.45, 0.36, 1.0, 0.95, { side: hx('#b98d5a'), top: hx('#cba372') }, { nb: 1 }); box(b, -1.2, 0, -1.1, -0.75, 0.42, -0.4, { side: hx('#b98d5a'), top: hx('#cba372') }, { nb: 1 }); box(b, -1.15, 0.42, -1.0, -0.8, 0.74, -0.55, { side: hx('#2f6fd0'), top: hx('#f4f5f6') }, { nb: 1 });      // 종이 상자, 아이스박스
+    for (let i = 0; i < 5; i++) { const x = 0.12 + (i % 2) * 0.16 + r() * 0.05, z = -0.95 + i * 0.17; tube(b, [[x, 0.75, z], [x, 0.98, z]], [0.04, 0.03], 4, hx(['#58b4e6', '#ff8a1f', '#7ed957'][i % 3]), { cap: 1 }); }      // 물병
     return b;
   }
   function stage(vr) {         // 시상대(1·2·3위 단) + 뒤 배경 벽. 길이 5 m(Z), 앞 = +X
@@ -618,8 +631,8 @@ const T3Life = (() => {
   const BEAST = {
     cow: { wh: 1.3, len: 1.6, ry: 0.43, rz: 0.36, leg: 0.066, kn: 0.33, hk: 0.37, hb: 0.055, nk: 0.4, na: 0.12, nr: [0.3, 0.18], hd: -0.7, hl: 0.5, hs: [[0.1, 0.11], [0.13, 0.125], [0.095, 0.1], [0.085, 0.095]], eye: 0.024,
       body: [[-0.5, 0.78, 0.74, 0.12], [-0.3, 0.98, 0.98, 0.02], [0, 1.06, 1.1, -0.05], [0.3, 1.0, 0.95, -0.01], [0.5, 0.8, 0.66, 0.02]],
-      c: ['#f1efe9', '#a9652f'], c2: ['#26221f', '#f3ede2'], mz: ['#d8b2a6', '#e3c3a2'], hoof: '#3a2c22', byVar: 1, patch: [[57, 48, 2, 51], [4, 46, 5, 12]], ear: 'side', earL: 0.17, horn: 1, tail: 'thin' },
-    horse: { wh: 1.24, len: 1.32, ry: 0.29, rz: 0.26, leg: 0.045, kn: 0.4, hk: 0.44, hb: 0.085, nk: 0.6, na: 0.92, arch: 0.07, nr: [0.2, 0.12], hd: -0.95, hl: 0.5, hs: [[0.085, 0.075], [0.115, 0.085], [0.07, 0.06], [0.06, 0.055]], eye: 0.018,
+      c: ['#f1efe9', '#a9652f'], c2: ['#26221f', '#f3ede2'], mz: ['#d8b2a6', '#e3c3a2'], hoof: '#3a2c22', byVar: 1, patch: 1, ear: 'side', earL: 0.17, horn: 1, tail: 'thin' },
+    horse: { wh: 1.24, len: 1.32, ry: 0.29, rz: 0.26, leg: 0.05, kn: 0.4, hk: 0.44, hb: 0.085, nk: 0.6, na: 0.92, arch: 0.07, nr: [0.2, 0.12], hd: -0.95, hl: 0.5, hs: [[0.085, 0.075], [0.115, 0.085], [0.07, 0.06], [0.06, 0.055]], eye: 0.018,
       body: [[-0.5, 0.62, 0.62, 0.12], [-0.28, 0.98, 1.0, 0.03], [0.02, 0.9, 1.02, 0.07], [0.3, 1.06, 0.95, -0.02], [0.5, 0.7, 0.6, 0.06]],
       c: ['#7b4a2b', '#ece6da'], c2: ['#2a1c14', '#cfc8bb'], mz: ['#3a2a20', '#b9b0a4'], hoof: '#2a2420', ear: 'up', earL: 0.11, mane: ['#2a1c14', '#cfc8bb'], tail: 'thick' },
     sheep: { wh: 0.72, len: 0.95, ry: 0.27, rz: 0.24, leg: 0.03, nk: 0.22, na: 0.55, nr: [0.1, 0.08], hd: -0.65, hl: 0.24, hs: [[0.06, 0.06], [0.07, 0.065], [0.05, 0.045], [0.04, 0.04]], eye: 0.011,
@@ -631,55 +644,63 @@ const T3Life = (() => {
   function beast(kind, vr, lod, rnd) {
     const b = new Buf(), S = BEAST[kind], graze = vr % 2 === 1, ci = (S.byVar ? vr : vr >> 1) % S.c.length, pk = v => Array.isArray(v) ? v[ci] : v;
     const c = hx(pk(S.c)), c2 = hx(pk(S.c2)), mz = hx(pk(S.mz)), hoof = S.hoof === 'c2' ? mul(c2, 0.9) : hx(S.hoof), eye = hx('#14110f'), nose = mul(mz, 0.45);
-    const { wh, len, ry, rz, leg, hl, hs } = S, yb = wh - ry, h2 = len / 2, cow = !!S.patch, dark = cow && !ci ? c2 : c, lite = cow && !ci ? c : cow ? c2 : c;     // 소: 짙은 쪽(목·머리)과 흰 쪽(얼굴 줄·발목)
-    const patch = cow ? (i, k) => (S.patch[ci][i] >> k) & 1 ? c2 : c : () => c, sock = cow ? lite : S.wool ? c2 : kind === 'horse' || ci ? c2 : c;
+    const { wh, len, ry, rz, leg, hl, hs } = S, yb = wh - ry, h2 = len / 2, cow = !!S.patch, holst = cow && !ci, dark = holst ? c2 : c, lite = holst ? c : cow ? c2 : c;     // 소: 0 = 얼룩소(흰 바탕에 짙은 얼룩), 1 = 누렁소
+    const sock = cow ? (holst ? lite : mix(c, c2, 0.18)) : S.wool ? c2 : kind === 'horse' || ci ? c2 : c;
+    // 얼룩은 자리로 정한다(가까운 모양과 먼 모양이 같은 자리에 얼룩을 갖는다). 배와 다리 안쪽은 어둡게 구워 둔다
+    const spot = (x, a) => holst && Math.sin(x * 4.3 + 0.6 + 1.5 * Math.sin(a + 0.8)) + Math.sin(a * 2 + x * 2.4 + 2.1) > 0.25 ? c2 : c, lit = a => 0.74 + 0.26 * cl(Math.cos(a) * 0.8 + 0.75, 0, 1);
     // 목과 머리: 풀 뜯을 때는 주둥이가 땅 가까이 오도록 목 각도를 푼다
     const nb = [h2 - 0.1 * len, yb + ry * (graze ? 0.15 : 0.38), 0], nk = S.nk * (graze ? 1.2 : 1), hd = graze ? -1.35 : S.hd;
     const na = graze ? -Math.asin(Math.max(-0.3, Math.min(0.97, (nb[1] - 0.05 - hl * Math.sin(1.35)) / nk))) : S.na;
     const nd = [Math.cos(na), Math.sin(na), 0], nu = [-nd[1], nd[0], 0], ne = add(nb, mul(nd, nk)), hdir = [Math.cos(hd), Math.sin(hd), 0], up = [-hdir[1], hdir[0], 0], hp = t => add(ne, mul(hdir, hl * t));
     const lx = [h2 - 0.12 * len, -h2 + 0.14 * len], lz = rz * 0.62, headC = S.wool ? c2 : dark;
-    if (lod) {               // 멀리서: 몸통 4각 대롱, 목·머리 한 줄, 곧은 다리
-      if (S.wool) blob(b, { c: [0, yb, 0], r: [h2 * 1.08, ry, rz], col: c });
-      else if (cow) tube(b, [[-h2, yb + 0.08 * ry, 0], [-0.17 * len, yb, 0], [0.17 * len, yb, 0], [h2, yb + 0.02 * ry, 0]], [[ry * 0.9, rz * 0.9], [ry * 1.2, rz * 1.25], [ry * 1.2, rz * 1.25], [ry * 0.9, rz * 0.8]], 4, dark, { cap: 1, cap0: 1, rot: PI / 4, colf: (i, k) => i === 1 || k === 1 ? lite : dark });      // 얼룩은 가운데 흰 띠로 줄인다
-      else tube(b, [[-h2, yb + 0.06 * ry, 0], [0, yb, 0], [h2, yb + 0.04 * ry, 0]], [[ry * 0.72, rz * 0.72], [ry * 1.2, rz * 1.25], [ry * 0.8, rz * 0.75]], 4, c, { cap: 1, cap0: 1, rot: PI / 4 });
-      tube(b, [nb, ne, hp(1)], [S.nr[0] * 0.85, hs[1][0] * 1.15, hs[3][0] * 1.1], 3, headC, { seg: [S.wool ? c2 : dark, headC], cap: 1, capc: mz });
+    // 몸통 고리: 표의 다섯 고리 사이를 부드럽게 잇고(step 마다 하나), 엉덩이와 가슴 끝은 둥글게 오므린다
+    const torso = (step, sides) => {
+      const B = S.body, at = (t, q) => { const k = Math.min(B.length - 2, Math.floor(t)), u = t - k, p = d => B[Math.max(0, Math.min(B.length - 1, k + d))][q], a = p(-1), e = p(0), g = p(1), h = p(2); return 0.5 * (2 * e + (g - a) * u + (2 * a - 5 * e + 4 * g - h) * u * u + (3 * e - a - 3 * g + h) * u * u * u); };
+      const R = []; for (let t = 0; t <= B.length - 1 + 1e-6; t += step) R.push([0, 1, 2, 3].map(q => at(t, q)));
+      const e0 = R[0], e1 = R[R.length - 1]; if (sides > 6) { R.unshift([e0[0] - 0.03, e0[1] * 0.8, e0[2] * 0.8, e0[3]]); R.push([e1[0] + 0.035, e1[1] * 0.8, e1[2] * 0.8, e1[3]]); } R.unshift([e0[0] - 0.052, e0[1] * 0.45, e0[2] * 0.45, e0[3]]); R.push([e1[0] + 0.062, e1[1] * 0.45, e1[2] * 0.45, e1[3]]); if (sides > 6) { R.unshift([e0[0] - 0.06, 0, 0, e0[3]]); R.push([e1[0] + 0.074, 0, 0, e1[3]]); }
+      const ang = k => (k + 0.5) / sides * 2 * PI;
+      tube(b, R.map(q => [q[0] * len, yb + q[3] * ry, 0]), R.map(q => [ry * q[1], rz * q[2]]), sides, c, { cap: sides < 7, cap0: sides < 7, sl: 1, colf: (i, k) => mul(spot((R[i][0] + R[i + 1][0]) / 2 * len, ang(k)), lit(ang(k))), capc: mul(spot(h2, 1.6), 0.9), capc0: mul(spot(-h2, 1.6), 0.9) });
+    };
+    if (lod) {               // 멀리서: 몸통 6각 대롱, 목·머리 한 줄, 곧은 다리
+      if (S.wool) blob(b, { c: [0, yb, 0], r: [h2 * 1.08, ry, rz], col: c }); else torso(cow ? 1 : 2, 6);
+      tube(b, [nb, ne, hp(1)], [S.nr[0] * 0.95, hs[1][0] * 1.15, hs[3][0] * 1.1], 4, headC, { seg: [S.wool ? c2 : dark, headC], cap: 1, capc: mz });
       for (const x of lx) for (const s of [-1, 1]) tube(b, [[x, yb - ry * 0.3, s * lz], [x, 0, s * lz]], [leg * 1.6, leg * 1.05], 3, sock, { seg: [S.wool || kind === 'horse' ? sock : c] });
       if (S.tail === 'thick') b.tri2([-h2, yb + ry * 0.5, 0], [-h2 - 0.2, yb - 0.02, 0], [-h2 - 0.22, yb - 0.6, 0], hx(pk(S.mane)));
       return b;
     }
-    if (S.wool) blob(b, { c: [0, yb + 0.02, 0], r: [h2 * 1.1, ry * 1.08, rz * 1.1], d: 1, amp: 0.09, flat: 0.55, fj: 0.05, rnd, fcol: fn => fn[1] < -0.5 ? mul(c, 0.82) : c });
-    else tube(b, S.body.map(q => [q[0] * len, yb + q[3] * ry, 0]), S.body.map(q => [ry * q[1], rz * q[2]]), 6, c, { cap: 1, cap0: 1, rot: PI / 6, colf: patch, capc: patch(3, 0), capc0: patch(0, 5) });
-    // 다리: 앞다리는 무릎이 살짝 앞으로, 뒷다리는 뒷무릎(비절)이 뒤로 꺾인다. 맨 아래 마디는 발굽
+    if (S.wool) for (const [x, y, rx, k] of [[-0.24, 0.01, 0.31, 1.04], [0.02, 0.03, 0.30, 1.08], [0.27, 0.02, 0.27, 0.98]]) blob(b, { c: [x * len, yb + y, 0], r: [rx * len, ry * k, rz * k * 1.08], d: 1, amp: 0.08, flat: 0.2, fj: 0.04, rnd, fcol: fn => mul(c, 0.72 + 0.28 * cl(fn[1] * 0.8 + 0.8, 0, 1)) });      // 양털: 뭉게뭉게한 덩이 셋
+    else torso(0.5, 10);
+    // 다리: 허벅지·어깨는 몸통에서 굵게 나와 무릎에서 가늘어지고, 발목이 살짝 굵다가 발굽으로 퍼진다. 앞무릎은 앞으로, 뒷무릎(비절)은 뒤로 꺾인다
     lx.forEach((x, hind) => { for (const s of [-1, 1]) {
-      const z = s * lz, k = wh, top = cow ? patch(hind ? 0 : 3, s > 0 ? 1 : 3) : c;
-      if (S.wool) tube(b, [[x, yb - ry * 0.5, z], [x, 0.1 * k, z], [x + 0.01, 0, z]], [leg * 1.35, leg, leg * 1.15], 4, c2, { seg: [c2, hoof] });
-      else if (hind) tube(b, [[x + 0.02 * k, yb - ry * 0.1, z * 0.92], [x - S.hb * k, S.hk * k, z], [x - S.hb * 0.5 * k, 0.085 * k, z], [x - S.hb * 0.25 * k, 0, z]], [[leg * 2.7, leg * 1.7], leg * 1.05, leg * 0.82, leg * 1.15], 4, c, { seg: [top, sock, hoof] });
-      else tube(b, [[x, yb - ry * 0.2, z * 0.92], [x + 0.015 * k, S.kn * k, z], [x, 0.085 * k, z], [x + 0.02 * k, 0, z]], [[leg * 2.0, leg * 1.5], leg * 1.1, leg * 0.85, leg * 1.15], 4, c, { seg: [top, sock, hoof] });
+      const z = s * lz, k = wh, top = mul(cow ? spot(x, s > 0 ? 1.9 : 4.4) : c, 0.92), L = leg;
+      if (S.wool) tube(b, [[x * 0.92, yb - ry * 0.2, z * 0.8], [x + (hind ? -0.02 : 0.005), 0.42 * k, z], [x, 0.09 * k, z], [x + 0.012, 0, z]], [L * 1.7, L * 1.1, L * 0.95, L * 1.35], 5, c2, { seg: [c2, c2, hoof], cap: 1 });
+      else if (hind) tube(b, [[x + 0.03 * k, yb + ry * 0.35, z * 0.45], [x + 0.035 * k, yb - ry * 0.7, z * 0.9], [x - S.hb * k, S.hk * k, z], [x - S.hb * 0.6 * k, 0.1 * k, z], [x - S.hb * 0.35 * k, 0.062 * k, z], [x - S.hb * 0.15 * k, 0, z]], [[L * 3.6, L * 1.2], [L * 2.9, L * 1.6], [L * 1.3, L * 1.0], L * 0.86, L * 0.98, L * 1.35], 5, c, { seg: [top, top, sock, sock, hoof], cap: 1, sl: 1 });
+      else tube(b, [[x - 0.01 * k, yb + ry * 0.2, z * 0.4], [x - 0.01 * k, yb - ry * 0.8, z * 0.88], [x + 0.015 * k, S.kn * k, z], [x + 0.004 * k, 0.1 * k, z], [x + 0.018 * k, 0.062 * k, z], [x + 0.03 * k, 0, z]], [[L * 2.8, L * 1.1], [L * 2.0, L * 1.45], [L * 1.18, L * 1.08], L * 0.86, L * 0.98, L * 1.35], 5, c, { seg: [top, top, sock, sock, hoof], cap: 1, sl: 1 });
     } });
-    // 목(마름모 단면)과 머리(네모 단면: 이마·뺨·턱이 평평하다)
-    if (!S.wool) tube(b, [add(nb, mul(nd, -0.15 * nk)), add(add(nb, mul(nd, nk * 0.5)), mul(nu, (S.arch || 0) * (graze ? 0.3 : 1))), ne], [S.nr, [(S.nr[0] + hs[0][0] * 1.5) / 2, (S.nr[1] + hs[0][1] * 1.3) / 2], [hs[0][0] * 1.5, hs[0][1] * 1.3]], 4, dark);
-    else tube(b, [nb, ne], [S.nr, [hs[0][0] * 1.3, hs[0][1] * 1.2]], 4, c);
-    const R2 = Math.SQRT2;
-    tube(b, [hp(-0.16), hp(0.22), hp(0.68), hp(1)], hs.map(q => [q[0] * R2, q[1] * R2]), 4, headC, { rot: PI / 4, flat: 1, cap: 1, capc: nose, colf: (i, k) => i === 2 ? mz : cow && k === 3 ? lite : headC });
-    const ez = hs[1][1] * 0.92 + 0.004, ec = add(hp(0.3), mul(up, hs[1][0] * 0.3));
+    // 목(밑동은 가슴 속으로 퍼진다)과 머리(뒤통수 → 뺨 → 콧등 → 주둥이)
+    const arch = (S.arch || 0) * (graze ? 0.3 : 1), nm = t => [S.nr[0] + (hs[0][0] * 1.12 - S.nr[0]) * t, S.nr[1] + (hs[0][1] * 1.05 - S.nr[1]) * t], crest = t => add(add(nb, mul(nd, nk * t)), mul(nu, arch * 4 * t * (1 - t)));
+    if (S.wool) tube(b, [nb, ne], [S.nr, [hs[0][0] * 1.3, hs[0][1] * 1.2]], 6, c);
+    else tube(b, [[h2 - 0.24 * len, yb + ry * 0.12, 0], crest(0.12), crest(0.5), crest(0.86), ne], [mul([S.nr[0], S.nr[1], 0], 1.15).slice(0, 2), nm(0.08), nm(0.5), nm(0.9), nm(1)], 8, dark, { sl: 1, colf: (i, k) => mul(dark, 0.84 + 0.16 * cl(Math.cos((k + 0.5) / 8 * 2 * PI) + 0.8, 0, 1)) });
+    const hq = [hs[0], hs[1], [(hs[1][0] + hs[2][0]) / 2, (hs[1][1] + hs[2][1]) / 2], hs[2], [hs[3][0] * 1.04, hs[3][1] * 1.06], [hs[3][0] * 0.7, hs[3][1] * 0.72]], ht = [-0.16, 0.2, 0.46, 0.7, 0.94, 1.02];
+    tube(b, ht.map(hp), hq.map(q => [q[0] * 1.1, q[1] * 1.08]), 8, headC, { sl: 1, cap: 1, capc: nose, colf: (i, k) => i >= 3 ? mz : holst && (k === 0 || k === 7) ? lite : headC });
     for (const s of [-1, 1]) {
-      sq(b, s, ez, ec[0] - S.eye, ec[1] - S.eye, ec[0] + S.eye, ec[1] + S.eye, eye);
-      const e0 = add(hp(0.02), add(mul(up, hs[1][0] * 0.75), [0, 0, s * hs[1][1] * 0.75])), ew = S.earL * 0.3;
-      if (S.ear === 'up') b.tri2(add(e0, mul(hdir, -ew)), add(e0, mul(hdir, ew)), add(e0, add(mul(up, S.earL), [0, 0, s * 0.012])), mul(headC, 0.8));
-      else b.tri2(add(e0, mul(hdir, -ew)), add(e0, mul(hdir, ew)), add(e0, add(mul(up, -0.02), [-0.02, 0, s * S.earL])), mul(headC, 0.8));
-      if (S.horn) tube(b, [add(e0, mul(up, 0.02)), add(e0, add(mul(up, 0.13), [0.03, 0, s * 0.09]))], [0.028, 0], 3, hx('#e9dfc8'));
+      const ec = add(hp(0.24), mul(up, hs[1][0] * 0.38)); blob(b, { c: [ec[0], ec[1], s * hs[1][1] * 0.98], r: [S.eye, S.eye, S.eye * 0.7], col: eye });
+      const np = add(hp(0.95), mul(up, hs[3][0] * 0.35)); if (!S.collar && !S.wool) sq(b, s, hs[3][1] * 1.02, np[0] - S.eye * 0.5, np[1] - S.eye * 0.45, np[0] + S.eye * 0.5, np[1] + S.eye * 0.45, nose);      // 콧구멍
+      const e0 = add(hp(0.0), add(mul(up, hs[0][0] * 0.66), [0, 0, s * hs[0][1] * 0.62])), ew = S.earL * 0.3, ear = mul(headC, 0.82), tip = S.ear === 'up' ? add(mul(up, S.earL), [0, 0, s * 0.015]) : add(mul(up, -0.025), [-0.02, 0, s * S.earL]), mid = add(e0, mul(tip, 0.45));
+      b.tri2(e0, add(mid, mul(hdir, -ew)), add(e0, tip), ear); b.tri2(e0, add(e0, tip), add(mid, mul(hdir, ew)), ear);      // 귀: 가운데가 넓은 잎 모양
+      if (S.horn) tube(b, [add(e0, mul(up, 0.02)), add(e0, add(mul(up, 0.07), [0.01, 0, s * 0.08])), add(e0, add(mul(up, 0.16), [0.05, 0, s * 0.09]))], [0.028, 0.02, 0], 4, hx('#e9dfc8'));
     }
     const rump = [-h2 - 0.01, yb + ry * 0.55, 0];
-    if (S.tail === 'thin') tube(b, [rump, [-h2 - 0.1, yb + 0.05, 0], [-h2 - 0.12, wh * 0.36, 0]], [0.03, 0.022, 0.045], 3, c, { seg: [patch(0, 5), hx('#2a2420')] });
-    if (S.tail === 'thick') {    // 꼬리와 갈기
-      const m = hx(pk(S.mane)), q = t => add(add(nb, mul(nd, nk * t)), mul(nu, (t > 0.9 ? hs[0][0] * 1.5 : t > 0.4 ? (S.nr[0] + hs[0][0] * 1.5) / 2 + S.arch * (graze ? 0.3 : 1) : S.nr[0] * 0.9) - 0.01));
-      tube(b, [rump, [-h2 - 0.17, yb + 0.03, 0], [-h2 - 0.22, yb - 0.62, 0]], [0.045, 0.07, 0.03], 3, m);
-      [[0.05, 0.5], [0.5, 1]].forEach(g => b.quad2(q(g[0]), q(g[1]), add(q(g[1]), mul(nu, 0.07)), add(q(g[0]), mul(nu, 0.07)), m));
-      b.tri2(add(hp(-0.1), mul(up, hs[0][0])), add(hp(0.3), mul(up, hs[1][0] + 0.004)), add(hp(-0.05), mul(up, hs[0][0] + 0.07)), m);      // 앞머리
+    if (S.tail === 'thin') tube(b, [rump, [-h2 - 0.1, yb + 0.05, 0], [-h2 - 0.1, wh * 0.42, 0], [-h2 - 0.12, wh * 0.3, 0], [-h2 - 0.12, wh * 0.2, 0]], [0.032, 0.022, 0.018, 0.048, 0], 4, c, { seg: [dark, dark, hx('#2a2420'), hx('#2a2420')] });
+    if (S.tail === 'thick') {    // 꼬리와 갈기: 갈기는 목덜미에서 양옆으로 늘어진다
+      const m = hx(pk(S.mane)), T = 5, top = t => add(crest(t), mul(nu, nm(t)[0] * 0.98 + 0.03)), low = (t, s, k) => add(add(crest(t), mul(nu, nm(t)[0] * (0.1 - 0.35 * (k % 2)))), [-0.03, 0, s * (nm(t)[1] + 0.018)]);
+      tube(b, [rump, [-h2 - 0.13, yb + 0.1, 0], [-h2 - 0.2, yb - 0.25, 0], [-h2 - 0.2, yb - 0.6, 0], [-h2 - 0.17, yb - 0.72, 0]], [0.04, 0.07, 0.085, 0.05, 0], 5, m, { sl: 1 });
+      for (let k = 0; k < T; k++) { const t0 = 0.1 + 0.9 * k / T, t1 = 0.1 + 0.9 * (k + 1) / T; for (const s of [-1, 1]) b.quad2(top(t0), top(t1), low(t1, s, k + 1), low(t0, s, k), mul(m, k % 2 ? 0.86 : 1.06)); }
+      b.tri2(add(hp(-0.1), mul(up, hs[0][0])), add(hp(0.36), mul(up, hs[1][0] * 1.1 + 0.006)), add(hp(-0.05), mul(up, hs[0][0] + 0.08)), m);      // 앞머리
     }
-    if (S.tail === 'curl') tube(b, [[-h2, yb + ry * 0.5, 0], [-h2 - 0.085, yb + ry + 0.07, 0], [-h2 - 0.05, yb + ry + 0.18, 0], [-h2 + 0.04, yb + ry + 0.15, 0]], [0.036, 0.036, 0.03, 0.012], 3, c);      // 등 위로 말린 꼬리
-    if (S.tail === 'stub') tube(b, [[-h2 * 1.02, yb + 0.05, 0], [-h2 * 1.02 - 0.09, yb - 0.08, 0]], [0.045, 0.02], 3, c, { cap: 1 });
-    if (S.collar) { const p = add(nb, mul(nd, nk * 0.72)), r = [(S.nr[0] + hs[0][0] * 1.5) / 2 + 0.006, (S.nr[1] + hs[0][1] * 1.3) / 2 + 0.006]; tube(b, [add(p, mul(nd, -0.018)), add(p, mul(nd, 0.018))], [r, r], 4, hx(pk(S.collar))); }
+    if (S.tail === 'curl') tube(b, [[-h2, yb + ry * 0.5, 0], [-h2 - 0.085, yb + ry + 0.07, 0], [-h2 - 0.05, yb + ry + 0.18, 0], [-h2 + 0.04, yb + ry + 0.15, 0]], [0.036, 0.04, 0.036, 0.012], 5, c);      // 등 위로 말린 꼬리
+    if (S.tail === 'stub') tube(b, [[-h2 * 1.02, yb + 0.05, 0], [-h2 * 1.02 - 0.09, yb - 0.08, 0]], [0.045, 0.02], 4, c, { cap: 1 });
+    if (S.collar) { const p = crest(0.6), r = nm(0.6).map(q => q + 0.007); tube(b, [add(p, mul(nd, -0.018)), add(p, mul(nd, 0.018))], [r, r], 8, hx(pk(S.collar))); }
     return b;
   }
 

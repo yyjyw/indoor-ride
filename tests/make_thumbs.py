@@ -18,7 +18,7 @@ async def main():
             mode, t = SPOTS[rid][:2]; at = SPOTS[rid][2] if len(SPOTS[rid]) > 2 else None
             pg = await b.new_page(viewport={'width': 1280, 'height': 800})
             await pg.goto((ROOT / 'index.html').as_uri()); await pg.wait_for_timeout(400)
-            await pg.evaluate("Sensors.simAuto = true; R.lock3d = true; Store.d.settings.sound = false; Store.d.settings.gfx = '3d'; 0")
+            await pg.evaluate("Sensors.simAuto = true; R.lock3d = true; T3.liveOff = true; Store.d.settings.sound = false; Store.d.settings.gfx = '3d'; 0")
             await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{rid}"]')
             if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
             await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.evaluate('Game.timeScale = 12; 0')

@@ -432,13 +432,13 @@ const T3Props = (() => {
     // 덩이 하나: 가운데 (x, z), 반지름 sx·sz, 높이 sy, 자르는 평면 수
     const one = (x, z, sx, sy, sz, np, np1) => {
       const rr = rng(Math.floor(rnd() * 4e9)), j = a => (rr() - 0.5) * 2 * a;      // 돌마다 따로 난수를 써서, 멀리서 쓰는 모양도 같은 평면으로 시작한다
-      const c = [x, sy * 0.36, z], r = [sx, sy * 0.64, sz], a0 = rr() * 6.28, x0 = x - sx, x1 = x + sx, y0 = -0.05 * sy, y1 = sy, z0 = z - sz, z1 = z + sz;
+      const c = [x, sy * 0.36, z], r = [sx, sy * 0.64, sz], a0 = rr() * 6.28, tl = 0.28 + rr() * 0.34, ta = rr() * 6.28, x0 = x - sx, x1 = x + sx, y0 = -0.05 * sy, y1 = sy, z0 = z - sz, z1 = z + sz;
       const P8 = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], q = (i, k, l, m, n) => ({ p: [P8[i], P8[k], P8[l], P8[m]], n, s: 0 });
       let F = [q(4, 5, 6, 7, [0, 0, 1]), q(1, 0, 3, 2, [0, 0, -1]), q(5, 1, 2, 6, [1, 0, 0]), q(0, 4, 7, 3, [-1, 0, 0]), q(7, 6, 2, 3, [0, 1, 0]), q(0, 1, 5, 4, [0, -1, 0])];
       const all = lod ? np1 : np;
-      for (let k = 0; k < np; k++) {      // 0: 윗면, 1~4: 네 옆면(큰 꼴), 5: 크게 쪼개진 면, 그 뒤: 모서리를 치는 작은 면들. 멀리서는 앞의 여섯만 쓴다(큰 꼴이 같다)
-        const y = k === 0 ? 1 : k < 5 ? 0.12 + j(0.3) : rr() * 1.15 - 0.2, a = k < 5 ? a0 + k * 1.5708 + j(0.4) : rr() * 6.28, h = Math.sqrt(Math.max(0.03, 1 - y * y)), n = k === 0 ? nrm([j(0.28), 1, j(0.28)]) : nrm([Math.cos(a) * h, y, Math.sin(a) * h]);
-        const sb = Math.abs(n[0]) * r[0] + Math.abs(n[1]) * r[1] + Math.abs(n[2]) * r[2], se = Math.hypot(n[0] * r[0], n[1] * r[1], n[2] * r[2]), dd = dot(n, c) + (se + (sb - se) * (1 - round)) * (k === 0 ? 1 : k === 5 ? 0.66 + rr() * 0.1 : k < 5 ? 0.84 + rr() * 0.16 : 0.78 + rr() * 0.17);
+      for (let k = 0; k < np; k++) {      // 0: 윗면, 1~4: 네 옆면(큰 꼴), 5: 윗면 반대쪽 어깨를 치는 큰 면(윗면이 책상처럼 납작하지 않고 능선이 선다), 그 뒤: 모서리를 치는 작은 면들. 멀리서는 앞의 여섯만 쓴다(큰 꼴이 같다)
+        const y = k === 0 ? 1 : k < 5 ? 0.12 + j(0.3) : rr() * 1.15 - 0.2, a = k < 5 ? a0 + k * 1.5708 + j(0.4) : rr() * 6.28, h = Math.sqrt(Math.max(0.03, 1 - y * y)), n = k === 0 ? nrm([Math.cos(ta) * tl, 1, Math.sin(ta) * tl]) : k === 5 ? nrm([-Math.cos(ta + j(0.5)) * 1.1, 1, -Math.sin(ta + j(0.5)) * 1.1]) : nrm([Math.cos(a) * h, y, Math.sin(a) * h]);
+        const sb = Math.abs(n[0]) * r[0] + Math.abs(n[1]) * r[1] + Math.abs(n[2]) * r[2], se = Math.hypot(n[0] * r[0], n[1] * r[1], n[2] * r[2]), dd = dot(n, c) + (se + (sb - se) * (1 - round)) * (k === 0 ? 1 : k === 5 ? 0.70 + rr() * 0.1 : k < 5 ? 0.84 + rr() * 0.16 : 0.78 + rr() * 0.17);
         if (k < all) F = clip(F, n, dd, true);
       }
       if (strata && !lod) { const n = nrm([0.14 + j(0.1), 1, 0.1 + j(0.1)]); for (const t of [0.24, 0.5, 0.74]) { const d = dot(n, [x, sy * (t + j(0.04)), z]), lo = clip(F, n, d, false), hi = clip(F, [-n[0], -n[1], -n[2]], -d, false); for (const f of hi) f.s++; F = lo.concat(hi); } }
@@ -458,7 +458,7 @@ const T3Props = (() => {
       }
     };
     if (v === 0) one(0, 0, dark ? 1.05 : 1.0, 1, dark ? 0.86 : 0.8, 18, 5);
-    else if (v === 1) { one(-0.24, 0, 0.82, 1, 0.72, strata ? 7 : 12, 2); one(0.72, 0.14, 0.5, 0.55, 0.46, strata ? 6 : 8, 0); }
+    else if (v === 1) { one(-0.24, 0, 0.82, 1, 0.72, strata ? 6 : 12, 2); one(0.72, 0.14, 0.5, 0.55, 0.46, strata ? 6 : 8, 0); }
     else { one(0.12, 0, 0.7, 1, 0.64, 11, 2); one(-0.62, -0.1, 0.52, 0.6, 0.5, 8, 0); if (!lod) one(0.38, 0.54, 0.36, 0.36, 0.32, 6, 0); }
     return b;
   }

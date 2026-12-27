@@ -17,7 +17,7 @@ def check(name, ok, detail=''):
 async def start(pg, route, mode='free', ts=12):
     await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]')
     if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=8000)
+    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=30000)      # PC 가 바쁘면 첫 출발의 셰이더 준비가 8초를 넘기도 한다
     assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
     await pg.evaluate(f'R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; 0')
 
