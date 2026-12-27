@@ -11,10 +11,15 @@ const UI = {
     Sensors.checkEnv();
     const S = Store.d.settings;
     // 입력칸
-    const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; Store.save(); setTimeout(() => this.renderHome(), 350); }); };
-    bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFtp', 'ftp', 60, 500); bind('inGoal', 'weeklyGoal', 5, 1000);
+    const bind = (id, key, min, max) => { const el = $(id); el.value = S[key]; el.addEventListener('change', () => { const v = clamp(parseFloat(el.value) || S[key], min, max); S[key] = v; el.value = v; if (!S.ftpSet) { S.ftp = estFtp(S); $('inFtp').value = S.ftp; } Store.save(); setTimeout(() => this.renderHome(), 350); }); };
+    bind('inWeight', 'weight', 30, 150); bind('inBike', 'bike', 5, 25); bind('inFlat', 'flat', 8, 50); bind('inGoal', 'weeklyGoal', 5, 1000);
+    { const el = $('inFtp'); el.value = S.ftp; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); this.setFtp(v > 0 ? clamp(v, 40, 500) : 0); }); }      // 비우면 평지 평균 속도로 어림한 값으로 돌아간다
     { const el = $('inHrMax'); el.value = S.hrMax || ''; el.addEventListener('change', () => { const v = Math.round(parseFloat(el.value) || 0); S.hrMax = v >= 100 && v <= 230 ? v : 0; el.value = S.hrMax || ''; Store.save(); this.renderHome(); }); }      // 최대 심박: 비우면 0(모름) → 기록의 최고 심박을 쓴다
-    $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => { S.double = e.target.checked; Store.save(); });
+    $('optDouble').checked = S.double; $('optDouble').addEventListener('change', e => this.setMeter({ double: e.target.checked }));
+    $('inLeg').addEventListener('change', e => { const v = Math.round(parseFloat(e.target.value) || 50); this.setMeter({ legL: clamp(v, 10, 90) }); });
+    $('btnLeg').addEventListener('click', () => { if (!Leg.open()) { $('legInfo').textContent = '먼저 위에서 파워미터를 연결해 주세요.'; $('legInfo').className = 'gpx-msg bad'; } }); $('leg').addEventListener('click', e => Leg.click(e));
+    $('btnFtpFix').addEventListener('click', () => this.setFtp(clamp(Math.round(S.ftp * (S.ftpQ || 1)), 40, 500)));
+    $('easeRow').addEventListener('click', e => { const b = e.target.closest('[data-ease]'); if (!b) return; S.ease = +b.dataset.ease; Store.save(); this.renderHome(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
     $('btnCam').addEventListener('click', () => this.nextCam()); $('btnCamQ').addEventListener('click', () => this.nextCam());
@@ -152,10 +157,24 @@ const UI = {
       if (b.dataset.act === 'again') { if (this.lastRes && this.lastRes.tour && Tour.cur() && Tour.next() >= 0) Tour.pending = true; this.startRide(); if ($('ride').classList.contains('hidden') && !this.prep) Tour.pending = false; }
       if (b.dataset.act === 'tcx') this.exportTcx();
       if (b.dataset.act === 'card') this.saveCard(b);
-      if (b.dataset.act === 'ftp') { S.ftp = +b.dataset.v; $('inFtp').value = S.ftp; Store.save(); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
+      if (b.dataset.act === 'ftp') { this.setFtp(+b.dataset.v); b.textContent = 'FTP ' + S.ftp + ' W로 저장됨'; b.disabled = true; }
     });
     setInterval(() => this.renderLive(), 500);
     this.renderHome(); this.renderSensors(); this.show('home');
+  },
+
+  // FTP 를 정한다. 0 이면 모르는 것으로 보고 평지 평균 속도로 어림한다
+  setFtp(v) { const S = Store.d.settings; S.ftpSet = v > 0; S.ftp = v > 0 ? v : estFtp(S); S.ftpQ = 1; $('inFtp').value = S.ftp; Store.save(); this.renderHome(); },
+  // 파워미터 값을 읽는 방법(두 배·왼발 비율)을 바꾼다. 지금까지의 최고 파워는 새 배율로 고쳐 앞으로의 기록과 견줄 수 있게 하고, FTP 는 이 파워미터로 쟀는지 알 수 없으므로 물어본다(ftpQ)
+  setMeter(o) {
+    const D = Store.d, S = D.settings, k0 = Sensors.k(); Object.assign(S, o); const q = Sensors.k() / k0;
+    if (Math.abs(q - 1) > 0.001) { for (const d in D.best) D.best[d] = Math.round(D.best[d] * q); if (S.ftpSet) S.ftpQ = +((S.ftpQ || 1) * q).toFixed(4); }
+    Store.save(); this.renderHome(); this.renderLive();
+  },
+  renderMeter() {
+    const S = Store.d.settings, p = S.legL || 50, q = S.ftpSet ? S.ftpQ || 1 : 1, off = Math.abs(q - 1) > 0.02; $('optDouble').checked = !!S.double; $('inLeg').value = p; $('legInfo').className = 'gpx-msg';
+    $('legInfo').textContent = p === 50 ? '두 발의 힘이 같으면 50%. 차이가 크면 전체 파워가 틀리게 나오니 재서 맞추세요.' : '전체 파워 = 왼발 × ' + (100 / p).toFixed(2) + ' (왼발×2보다 ' + Math.abs(Math.round((50 / p - 1) * 100)) + '% ' + (p < 50 ? '높게' : '낮게') + ')';
+    $('ftpFix').classList.toggle('hidden', !off); if (off) { const v = clamp(Math.round(S.ftp * q), 40, 500); $('ftpFixTxt').textContent = 'FTP ' + S.ftp + ' W를 이 파워미터로 쟀다면, 새 비율로는 ' + v + ' W예요.'; $('btnFtpFix').textContent = 'FTP도 ' + v + ' W로'; }
   },
 
   // 홈 화면: 파워미터에서 지금 들어오는 값 (가민 숫자와 비교해 연결·두 배 설정을 확인하는 용도)
@@ -163,9 +182,9 @@ const UI = {
     const el = $('sensorLive'), on = Sensors.pConn && Sensors.src === 'ble' && !$('home').classList.contains('hidden');
     el.classList.toggle('hidden', !on); if (!on) return;
     if (!Sensors.pkts) { el.innerHTML = '연결은 됐는데 아직 데이터가 안 왔어요. 페달을 돌려 보세요.'; return; }
-    const stale = Date.now() - Sensors.tData > 3000, dbl = Store.d.settings.double;
+    const stale = Date.now() - Sensors.tData > 3000, dbl = Store.d.settings.double, leg = Store.d.settings.legL || 50, one = Sensors.raw * (dbl ? 1 : 0.5);      // one: 왼발이 낸 파워
     el.innerHTML = '지금 받는 값 <b>' + Math.round(Sensors.power()) + '</b> W · <b>' + Math.round(Sensors.cadence()) + '</b> rpm'
-      + '<small>' + (stale ? '3초 넘게 새 데이터가 없어요. 페달을 돌려 보세요.' : (dbl ? '×2 적용 중 (파워미터가 보낸 값 ' + Math.round(Sensors.raw) + ' W). ' : '') + '가민 530의 파워 숫자와 비슷한지 비교해 보세요.') + '</small>';
+      + '<small>' + (stale ? '3초 넘게 새 데이터가 없어요. 페달을 돌려 보세요.' : leg !== 50 ? '왼발 ' + Math.round(one) + ' W가 전체의 ' + leg + '%라고 보고 계산한 값이에요. 가민에는 왼발×2인 ' + Math.round(one * 2) + ' W쯤으로 떠야 맞아요.' : (dbl ? '×2 적용 중 (파워미터가 보낸 값 ' + Math.round(Sensors.raw) + ' W). ' : '') + '가민 530의 파워 숫자와 비슷한지 비교해 보세요.') + '</small>';
   },
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
@@ -252,12 +271,12 @@ const UI = {
     const nx = ps ? ps.items.findIndex(i => !i.done) : -1;
     $('planList').innerHTML = ps ? ps.items.map((it, i) => '<button class="plan-item' + (it.done ? ' done' : i === nx ? ' next' : '') + '" data-pi="' + i + '"><span class="ck">' + (it.done ? '✓' : '') + '</span><b>' + esc(it.label) + '</b><em>' + (it.done ? '완료' : i === nx ? '다음 훈련' : '') + '</em></button>').join('') : '';
     for (const el of $('modeTabs').children) el.classList.toggle('on', el.dataset.mode === S.mode);
-    $('modeDesc').textContent = { race: '봇 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
+    $('modeDesc').textContent = { race: '실력이 비슷한 선수 8명과 결승선까지 경쟁해요. 이전 최고 기록은 고스트로 함께 달려요.', free: '시간·거리 제한 없이 마음껏. 동행 라이더 3명이 곁에서 같이 달리고, 구간 기록도 측정돼요.', workout: '화면이 알려 주는 목표 파워를 따라가는 구조화 훈련이에요.' }[S.mode];
     const few = S.mode === 'workout' && !this.allRt; let rtList = ROUTE_DEFS;
     if (few) { rtList = ROUTE_DEFS.slice(0, 4); if (!rtList.some(d => d.id === S.route)) rtList[3] = ROUTE_DEFS.find(d => d.id === S.route) || rtList[3]; }
     $('rtMore').textContent = few ? '코스 ' + (ROUTE_DEFS.length - 4) + '개 더 보기' : '접기'; $('rtMore').classList.toggle('hidden', S.mode !== 'workout');
     $('routes').innerHTML = rtList.map(d => {
-      const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps];
+      const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps + easeTag(S.ease)];
       return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + (d.custom ? ({ river: 'river', hills: 'hills', forest: 'bugak', alpine: 'alpine' }[d.theme] || 'hills') : d.id) + '.jpg),var(--g)">' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
@@ -265,6 +284,9 @@ const UI = {
     $('lapRow').classList.toggle('hidden', S.mode !== 'race'); $('diffRow').classList.toggle('hidden', S.mode !== 'race'); $('workouts').classList.toggle('hidden', S.mode !== 'workout'); $('myWoRow').classList.toggle('hidden', S.mode !== 'workout'); if (S.mode !== 'workout') $('myWoEdit').classList.add('hidden'); $('coachRow').classList.toggle('hidden', S.mode === 'workout');
     for (const el of $('lapRow').querySelectorAll('[data-laps]')) el.classList.toggle('on', +el.dataset.laps === S.laps);
     for (const el of $('diffRow').querySelectorAll('[data-diff]')) el.classList.toggle('on', +el.dataset.diff === S.difficulty);
+    { const p = Pack.base(D, Sensors.src === 'sim'); $('diffTxt').textContent = '평소 파워 ' + Math.round(p.w) + ' W에 맞춰요 (' + (p.n ? '최근 라이드 ' + p.n + '번' : S.ftpSet ? 'FTP의 75%' : '평지 시속 ' + S.flat + ' km') + ' 기준). 달리는 동안에도 내 힘에 맞춰 조금씩 달라져요.'; }
+    for (const el of $('easeRow').querySelectorAll('[data-ease]')) el.classList.toggle('on', +el.dataset.ease === S.ease); $('easeRow').classList.toggle('hidden', S.mode === 'workout');
+    $('easeTxt').textContent = S.ease >= 100 ? '실제 자전거처럼 오르막에서 느려져요.' : '오르막에서 느려지는 정도를 실제의 ' + S.ease + '%로 줄여요. 다른 선수에게도 똑같이 적용되고, 기록은 따로 남아요.';
     for (const el of $('gqRow').querySelectorAll('[data-gq]')) el.classList.toggle('on', el.dataset.gq === (S.gq || '')); $('gqRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
     { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
@@ -278,7 +300,9 @@ const UI = {
       const bars = w.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('');
       return '<button class="wo-card' + (S.workout === w.id ? ' on' : '') + '" data-wo="' + w.id + '"><b>' + esc(w.name) + '</b><div class="wo-bars">' + bars + '</div><small>' + w.desc + '</small>' + (w.custom ? '<span class="r-del" data-wdel="' + w.id + '">지우기</span>' : '') + '</button>';
     }).join('');
-    $('riderSum').textContent = S.weight + ' kg · FTP ' + S.ftp + ' W' + (S.hrMax ? ' · 최대 심박 ' + S.hrMax : '');
+    this.renderMeter();
+    $('riderHint').textContent = S.ftpSet ? 'FTP는 1시간 버틸 수 있는 파워예요. 파워 존과 워크아웃의 목표가 여기에 맞춰져요. 칸을 비우면 평지 평균 속도로 어림한 값을 써요.' : 'FTP(1시간 버틸 수 있는 파워)는 평지 평균 속도로 어림한 값이에요. 파워 존과 워크아웃의 목표가 여기에 맞춰져요. 몸이 풀리면 워크아웃의 「램프 테스트」로 재 보세요.';
+    $('riderSum').textContent = S.weight + ' kg · FTP ' + S.ftp + ' W' + (S.ftpSet ? '' : '(어림)') + (S.hrMax ? ' · 최대 심박 ' + S.hrMax : '');
     $('setSum').textContent = [S.gfx === '2d' ? '2D' : S.gfx === 'lite' ? '가벼운 3D' : '화질 ' + ({ best: '선명하게', smooth: '부드럽게', light: '가볍게' }[S.gq] || '자동'), S.voice === false ? '음성 끔' : '음성 켬', S.quest === false ? '퀘스트 끔' : '퀘스트 켬'].join(' · ');
     $('jerseys').innerHTML = JERSEYS.map((j, i) => '<button data-j="' + i + '" class="jersey' + (S.jersey === i ? ' on' : '') + '"' + (lv < j.lv ? ' disabled' : '') + ' title="' + j.name + '"><i style="background:' + j.c + '"></i><small>' + (lv < j.lv ? 'Lv.' + j.lv : j.name) + '</small></button>').join('');
     const rt = ROUTES[S.route], est = S.mode === 'race' ? ' · ' + (rt.len * S.laps / 1000).toFixed(1) + ' km' : S.mode === 'workout' ? ' · ' + (WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]).name : '';

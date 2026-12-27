@@ -33,7 +33,7 @@ const Voice = {
     else if (q >= 0.85 && r.bLow) { r.bLow = false; this.say('배터리가 다시 찼어요'); }
   },
   coach(r) {
-    if (!r.coachT || r.cad <= 0 || r.power < 30) { r.cvS = ''; r.cvN = 0; if (!r.coachT) r.cvSaid = ''; return; }
+    if (!r.coachT || r.cad <= 0 || r.power < 20) { r.cvS = ''; r.cvN = 0; if (!r.coachT) r.cvSaid = ''; return; }
     const d = r.cad - r.coachT, s = Math.abs(d) <= COACH_BAND ? 'ok' : d > 0 ? 'hv' : 'lt';
     if (s !== r.cvS) { r.cvS = s; r.cvN = 0; } r.cvN++;
     if (r.cvN >= 4 && s !== r.cvSaid && r.t - (r.cvT == null ? -99 : r.cvT) > 15 && r.t - r.coachAnn > 6) { r.cvSaid = s; if (s === 'ok') { if (r.t - (r.cvOk == null ? -999 : r.cvOk) < 120) return; r.cvOk = r.t; }      // 칭찬은 2분에 한 번만
@@ -159,8 +159,8 @@ const PC_LBL = { 5: '5초', 15: '15초', 30: '30초', 60: '1분', 120: '2분', 3
 const Train = {
   // 1초 간격 파워 기록에서 d초 최고 평균
   /* 무산소 배터리(W′): FTP 보다 세게 밟을 때 쓰고, 약하게 밟으면 다시 차는 에너지(J).
-     용량은 몸무게 1 kg 에 250 J 로 잡고(70 kg → 17.5 kJ), 2·5·10분 최고 기록이 그보다 많이 썼으면 그 값으로 키운다. */
-  wcap(D) { const b = D.best || {}, f = D.settings.ftp || 200; let w = 0; for (const d of [120, 300, 600]) if (b[d] > f) w = Math.max(w, (b[d] - f) * d); const base = clamp((D.settings.weight || 70) * 250, 12000, 24000); return { w: Math.round(clamp(Math.max(w, base), 12000, 36000)), est: w <= base }; },
+     용량은 몸무게 1 kg 에 250 J 로 잡고(70 kg → 17.5 kJ, FTP 가 낮으면 FTP × 110초까지만), 2·5·10분 최고 기록이 그보다 많이 썼으면 그 값으로 키운다. */
+  wcap(D) { const b = D.best || {}, f = D.settings.ftp || 200; let w = 0; for (const d of [120, 300, 600]) if (b[d] > f) w = Math.max(w, (b[d] - f) * d); const base = clamp(Math.min((D.settings.weight || 70) * 250, f * 110), 6000, 24000); return { w: Math.round(clamp(Math.max(w, base), 6000, 36000)), est: w <= base }; },
   // 1초 지난 뒤의 배터리: FTP 위는 그대로 빠지고, 아래는 비어 있는 만큼 빨리 찬다 (Skiba 의 미분식)
   wstep(bal, cap, p, cp) { return p > cp ? bal - (p - cp) : Math.min(cap, bal + (cp - p) * (cap - bal) / cap); },
   bestOf(sp, d) { const n = sp.length; if (n < d) return 0; let s = 0, m = 0; for (let i = 0; i < n; i++) { s += sp[i]; if (i >= d) s -= sp[i - d]; if (i >= d - 1) m = Math.max(m, s / d); } return Math.round(m); },

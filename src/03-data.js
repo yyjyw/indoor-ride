@@ -121,6 +121,10 @@ function stepSpeed(v, power, grade, mass, cda, dt) {
   return clamp(v, 0, 21);
 }
 const CDA = 0.35;
+// 평지를 시속 kmh 로 꾸준히 달릴 때 드는 파워(W). stepSpeed 와 같은 식이라, 바람·신호·노면이 있는 실제 길에서는 이보다 더 든다
+function flatPower(kmh, mass) { const v = kmh / 3.6; return (mass * 9.81 * 0.005 + 0.5 * 1.2 * CDA * v * v) * v / 0.975; }
+// FTP 를 모를 때: 평지 평균 속도를 내는 파워가 FTP 의 75% 쯤이라고 보고 어림한다
+function estFtp(S) { return clamp(Math.round(flatPower(S.flat || 20, S.weight + S.bike) / 0.75 / 5) * 5, 40, 500); }
 
 /* --- 파워 존 (FTP 대비) --- */
 const ZONES = [
@@ -134,6 +138,8 @@ const COACH_BAND = 7;
 function coachCadence(gradePct) { return gradePct >= 3 ? Math.round(clamp(82 - (gradePct - 3) * 2.6, 62, 82)) : 0; }
 
 /* --- 워크아웃: [초, FTP 비율, 이름] --- */
+// 목표를 지켰다고 볼 폭: ±10%, 낮은 목표에서는 적어도 ±8 W (파워미터 값이 그만큼은 늘 흔들린다)
+function woTol(w) { return Math.max(w * 0.1, 8); }
 // 단계 이름에 적힌 목표 회전수: 「110 rpm 이상」→ 110~, 「60–70 rpm」→ 60~70, 「90 rpm」→ 85~95. 없으면 null
 function woRpm(label) { const m = /(\d{2,3})\s*(?:[–~-]\s*(\d{2,3}))?\s*rpm(\s*이상)?/.exec(label || ''); if (!m) return null; const a = +m[1]; return m[2] ? { lo: a, hi: +m[2] } : m[3] ? { lo: a, hi: 250 } : { lo: a - 5, hi: a + 5 }; }
 const WO_CATS = [['all', '전체'], ['base', '지구력·회복'], ['tempo', '템포·스윗스팟'], ['thr', '역치'], ['vo2', 'VO2·무산소'], ['skill', '회전수·자세'], ['test', '테스트'], ['my', '내 워크아웃']];
@@ -195,7 +201,8 @@ const CHALLENGES = [
   { id: 'time120', icon: '⏱️', text: '이번 주에 2시간 타기', goal: 120, unit: '분', val: a => a.reduce((s, h) => s + (h.time || 0) / 60, 0) },
   { id: 'quest10', icon: '🎯', text: '주행 중 퀘스트 10개 성공', goal: 10, unit: '개', val: a => a.reduce((s, h) => s + (h.quest ? h.quest.ok : 0), 0) },
   { id: 'wo2', icon: '📋', text: '워크아웃 2개 끝까지 하기', goal: 2, unit: '개', val: a => a.filter(h => h.mode === 'workout' && h.completed).length },
-  { id: 'kj1200', icon: '🔥', text: '이번 주에 1,200 kJ 쓰기', goal: 1200, unit: 'kJ', val: a => a.reduce((s, h) => s + (h.kj || 0), 0) },
+  { id: 'kj1200', icon: '🔥', text: '이번 주에 1200 kJ 쓰기', goal: 1200, goalOf: S => Math.max(200, Math.round(S.ftp * 6 / 50) * 50), unit: 'kJ',      // FTP 200 W 면 1200 kJ. 힘에 맞춰 달라진다
+    val: a => a.reduce((s, h) => s + (h.kj || 0), 0) },
   { id: 'pr2', icon: '⚡', text: '구간 기록(PR) 2개 세우기', goal: 2, unit: '개', val: a => a.reduce((s, h) => s + (h.newPr || 0), 0) }
 ];
 // extra: 아직 기록에 넣지 않은 이번 라이드(결과 계산 중일 때). { week, list: [{ c, v, done, paid }] }
@@ -203,7 +210,7 @@ function chalStatus(D, extra) {
   const wk = weekStart(), rides = D.history.filter(h => h.date >= wk); if (extra) rides.unshift(extra);
   const r = rng(Math.floor(wk / 864e5) + 17), pool = CHALLENGES.slice(), pick = []; while (pick.length < 3) pick.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   const paid = D.chal && D.chal.week === wk ? D.chal.done : {};
-  return { week: wk, list: pick.map(c => { const v = c.val(rides); return { c, v: Math.min(v, c.goal), done: v >= c.goal, paid: !!paid[c.id] }; }) };
+  return { week: wk, list: pick.map(c => { if (c.goalOf) { const g = c.goalOf(D.settings); c = Object.assign({}, c, { goal: g, text: c.text.replace('1200', g) }); } const v = c.val(rides); return { c, v: Math.min(v, c.goal), done: v >= c.goal, paid: !!paid[c.id] }; }) };
 }
 function planStatus(D) {
   const S = D.settings, plan = PLANS.find(p => p.id === S.plan); if (!plan) return null;
@@ -216,12 +223,12 @@ function planStatus(D) {
   return { plan, items, done: items.filter(i => i.done).length, week: wk + 1, rest };
 }
 
-/* --- 봇 --- */
+/* --- 다른 선수들 --- f: 내 기준 파워(05-pack.js 의 r.pace.ref)에 대한 비율. 나와 비슷하거나 아주 조금 세다. k: 성격(Pack.KIND) */
 const BOTS = [
-  { name: '느긋이', f: 0.52, c: '#8ecae6' }, { name: '산책러', f: 0.60, c: '#b8e986' }, { name: '꾸준이', f: 0.67, c: '#f6c453' }, { name: '바람돌이', f: 0.74, c: '#f28482' },
-  { name: '언덕왕', f: 0.81, c: '#a78bfa' }, { name: '새벽반', f: 0.88, c: '#5eead4' }, { name: '다크호스', f: 0.96, c: '#e5e7eb' }, { name: '번개', f: 1.04, c: '#fb7185' }
+  { name: '느긋이', f: 0.97, k: 'all', c: '#8ecae6' }, { name: '산책러', f: 0.98, k: 'climb', c: '#b8e986' }, { name: '꾸준이', f: 0.99, k: 'all', c: '#f6c453' }, { name: '바람돌이', f: 1.00, k: 'sprint', c: '#f28482' },
+  { name: '언덕왕', f: 1.01, k: 'climb', c: '#a78bfa' }, { name: '새벽반', f: 1.02, k: 'all', c: '#5eead4' }, { name: '다크호스', f: 1.035, k: 'wild', c: '#e5e7eb' }, { name: '번개', f: 1.05, k: 'sprint', c: '#fb7185' }
 ];
-const DIFFS = [{ name: '쉬움', d: -0.08 }, { name: '보통', d: 0 }, { name: '어려움', d: 0.08 }];
+const DIFFS = [{ name: '쉬움', d: -0.06 }, { name: '보통', d: 0 }, { name: '어려움', d: 0.06 }];
 
 /* --- 저지 --- */
 const JERSEYS = [

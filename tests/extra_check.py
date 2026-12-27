@@ -15,7 +15,7 @@ async def main():
         pg.on('console', lambda m: errs.append(m.text[:200]) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
         ev = pg.evaluate
         await pg.goto((ROOT / 'index.html').as_uri()); await pg.wait_for_timeout(500)
-        await ev("window.said = []; Voice.say = t => said.push(t); R.lock3d = true; Store.d.settings.gfx = '2d'; Store.d.settings.sound = false; Store.d.settings.ftp = 200; Store.d.settings.weight = 70; 0")
+        await ev("window.said = []; Voice.say = t => said.push(t); R.lock3d = true; Store.d.settings.gfx = '2d'; Store.d.settings.sound = false; Store.d.settings.ftp = 200; Store.d.settings.ftpSet = true; Store.d.settings.weight = 70; 0")
 
         # --- 무산소 배터리 ---
         w = await ev("(() => { let b = 17500; for (let i = 0; i < 60; i++) b = Train.wstep(b, 17500, 300, 200); const lo = b; for (let i = 0; i < 600; i++) b = Train.wstep(b, 17500, 100, 200); const mid = b; for (let i = 0; i < 6000; i++) b = Train.wstep(b, 17500, 0, 200); return [lo, mid, b]; })()")

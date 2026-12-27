@@ -17,7 +17,7 @@ async def main():
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         ev = pg.evaluate
         await pg.goto((ROOT / 'index.html').as_uri()); await ev('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(400)
-        await ev("R.lock3d = true; Store.d.settings.gfx = '2d'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.quest = false; Store.d.settings.ftp = 200; 0")
+        await ev("R.lock3d = true; Store.d.settings.gfx = '2d'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.quest = false; Store.d.settings.ftp = 200; Store.d.settings.ftpSet = true; 0")
         await pg.click('[data-mode="free"]'); await pg.click('[data-route="river"]')
         if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
         check('투어가 없을 때 두 가지 투어를 고를 수 있음', await ev("document.querySelectorAll('#tourBox [data-tour]').length") == 2)
@@ -28,12 +28,13 @@ async def main():
             await pg.click('#btnTourGo'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev("Sensors.simAuto = false; 0")
         async def finish():
             await pg.wait_for_selector('#summary:not(.hidden)', timeout=120000); return await ev("Game.ride.res")
-        # --- 스테이지 1: 세게 밟아 우승 ---
+        async def last700(w): await pg.wait_for_function('Game.ride.total - Game.ride.dist < 700', timeout=120000); await ev(f'Sensors.simTarget = {w}; 0')      # 상대는 내 파워를 따라오므로 순위는 막판에 갈린다
+        # --- 스테이지 1: 막판에 세게 밟아 우승 ---
         await go()
         r = await ev("({ rt: Game.ride.rt.id, laps: Game.ride.laps, mode: Game.ride.mode, tour: Game.ride.tour, f: Game.ride.bots.map(b => b.f), sm: Store.d.settings.mode, sr: Store.d.settings.route, jersey: Game.ride.jersey.c })")
         check('스테이지 1: 정해진 코스·바퀴 수의 레이스로 출발하고 내 설정은 그대로', r['rt'] == 'crit' and r['laps'] == 4 and r['mode'] == 'race' and r['tour']['i'] == 0 and r['sm'] == 'free' and r['sr'] == 'river', r)
-        check('평지 스테이지: 스프린터(번개)는 세지고 클라이머(언덕왕)는 약해짐', 1.04 <= r['f'][7] <= 1.10 and 0.75 <= r['f'][4] <= 0.81, r['f'])
-        await ev("Sensors.simTarget = 340; Game.timeScale = 40; 0"); res = await finish(); T = res.get('tour') or {}
+        check('평지 스테이지: 스프린터(번개)는 세지고 클라이머(언덕왕)는 약해짐', 1.05 <= r['f'][7] <= 1.08 and 0.98 <= r['f'][4] <= 1.01, r['f'])
+        await ev("Sensors.simTarget = 200; Game.timeScale = 40; 0"); await last700(420); res = await finish(); T = res.get('tour') or {}
         st = await ev("Store.d.tour.st")
         check('스테이지 1 우승: 순위·보너스 10초·포인트 25점 이상이 기록됨', T.get('place') == 1 and len(st) == 1 and abs(st[0]['tm'][8] - (res['time'] - 10)) < 0.2 and st[0]['pt'][8] >= 25 and T.get('gcPlace') == 1, [T, st, res['time']])
         check('봇 8명의 시간도 모두 기록됨', all(x > 0 for x in st[0]['tm']) and sum(st[0]['pt']) >= 25 + 20 + 16 + 13 + 10 + 8 + 6 + 4 + 2, st)
@@ -53,8 +54,8 @@ async def main():
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); res = await finish()
         check('완주하지 않으면 스테이지가 기록되지 않음', (res.get('tour') or {}).get('fail') is True and await ev("Store.d.tour.st.length") == 1 and '완주해야' in await pg.inner_text('#summary'), res.get('tour'))
         await pg.click('[data-act="home"]')
-        # --- 스테이지 2: 천천히 달려 꼴찌 ---
-        await go(); await ev("Sensors.simTarget = 90; Game.timeScale = 40; 0"); res = await finish(); T = res.get('tour') or {}
+        # --- 스테이지 2: 막판에 힘이 다해 꼴찌 ---
+        await go(); await ev("Sensors.simTarget = 200; Game.timeScale = 40; 0"); await last700(25); res = await finish(); T = res.get('tour') or {}
         st = await ev("Store.d.tour.st")
         check('스테이지 2 꼴찌: 9위로 기록되고 구간 점수는 봇들이 나눠 가짐', T.get('place') == 9 and len(st) == 2 and st[1]['pt'][8] == 2 and (sum(st[1]['pt']) > 104 or sum(st[1]['km']) > 0), [T, st[1]])
         s = await ev("Tour.standings()")
@@ -63,7 +64,7 @@ async def main():
         # --- 스테이지 3·4: 끝 가까이 옮겨서 빨리 끝낸다 ---
         for k in (3, 4):
             await go(); typ = await ev("Game.ride.tour.type")
-            if k == 4: check('산악 스테이지: 클라이머(언덕왕)가 세짐', typ == 'mountain' and 0.83 <= await ev("Game.ride.bots[4].f") <= 0.89, [typ, await ev("Game.ride.bots[4].f")])
+            if k == 4: check('산악 스테이지: 클라이머(언덕왕)가 세짐', typ == 'mountain' and 1.02 <= await ev("Game.ride.bots[4].f") <= 1.05, [typ, await ev("Game.ride.bots[4].f")])
             await ev("Sensors.simTarget = 300; Game.timeScale = 30; 0"); await pg.wait_for_function("Game.ride.started && Game.ride.t > 5", timeout=20000)
             await ev("(() => { const r = Game.ride, z = r.total - 500; r.dist = z; r.bots.forEach((b, i) => { b.pos = z - 20 - i * 12; }); })()")
             res = await finish(); T = res.get('tour') or {}

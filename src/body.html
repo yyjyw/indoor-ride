@@ -19,6 +19,8 @@
       <div id="sensorState" class="sensor-state"></div>
       <div id="sensorLive" class="sensor-live hidden"></div>
       <label class="check"><input type="checkbox" id="optDouble"><span>외발 파워 ×2 <small>가민에 뜨는 숫자의 절반으로 나올 때만 켜세요.</small></span></label>
+      <div id="legRow" class="opt-row"><span>왼발 비율</span><label class="num"><input id="inLeg" type="number" inputmode="numeric" min="10" max="90" step="1" aria-label="왼발 비율(%)"><i>%</i></label><button type="button" id="btnLeg">재 보기</button><small id="legInfo" class="gpx-msg"></small></div>
+      <div id="ftpFix" class="opt-row hidden"><small class="gpx-msg" id="ftpFixTxt"></small><button type="button" id="btnFtpFix"></button></div>
       <details><summary>연결 기록</summary><pre id="sensorLog"></pre></details>
     </section>
 
@@ -27,10 +29,11 @@
       <div class="fields">
         <label>체중<span><input id="inWeight" type="number" inputmode="decimal" min="30" max="150" step="0.5"><i>kg</i></span></label>
         <label>자전거<span><input id="inBike" type="number" inputmode="decimal" min="5" max="25" step="0.5"><i>kg</i></span></label>
-        <label>FTP<span><input id="inFtp" type="number" inputmode="numeric" min="60" max="500" step="5"><i>W</i></span></label>
+        <label title="바람 없는 평지를 혼자 꾸준히 달릴 때의 평균 속도예요.">평지 평균 속도<span><input id="inFlat" type="number" inputmode="decimal" min="8" max="50" step="0.5"><i>km/h</i></span></label>
+        <label>FTP<span><input id="inFtp" type="number" inputmode="numeric" min="40" max="500" step="1" placeholder="모름"><i>W</i></span></label>
         <label title="심박 존을 나누는 기준이에요. 비워 두면 지금까지 기록의 최고 심박을 써요.">최대 심박<span><input id="inHrMax" type="number" inputmode="numeric" min="100" max="230" step="1" placeholder="모름"><i>bpm</i></span></label>
       </div>
-      <p class="hint">FTP는 1시간 버틸 수 있는 파워예요. 모르면 워크아웃의 「FTP 테스트」로 잴 수 있어요. 봇의 실력과 파워 존이 FTP에 맞춰져요.</p>
+      <p class="hint" id="riderHint"></p>
       <div id="jerseys" class="jerseys"></div>
     </details>
 
@@ -60,7 +63,8 @@
       <button type="button" id="rtMore" class="more hidden"></button>
       <div id="gpxRow" class="opt-row"><span>내 코스</span><label class="gpx-btn">GPX 불러오기<input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream" hidden></label><small id="gpxMsg" class="gpx-msg">스트라바·가민에서 내보낸 GPX 파일로 실제 길을 코스로 만들어요. (5개까지)</small></div>
       <div id="lapRow" class="opt-row"><span>바퀴 수</span><button data-laps="1">1</button><button data-laps="2">2</button><button data-laps="3">3</button><button data-laps="5">5</button></div>
-      <div id="diffRow" class="opt-row"><span>봇 난이도</span><button data-diff="0">쉬움</button><button data-diff="1">보통</button><button data-diff="2">어려움</button></div>
+      <div id="diffRow" class="opt-row"><span>다른 선수</span><button data-diff="0">약하게</button><button data-diff="1">비슷하게</button><button data-diff="2">세게</button><small id="diffTxt" class="gpx-msg"></small></div>
+      <div id="easeRow" class="opt-row"><span>오르막 부담</span><button data-ease="40">가볍게</button><button data-ease="70">중간</button><button data-ease="100">실제대로</button><small id="easeTxt" class="gpx-msg"></small></div>
       <div id="woCats" class="wo-cats"></div>
       <div id="workouts" class="workouts"></div>
       <button type="button" id="woMore" class="more hidden"></button>
@@ -193,5 +197,7 @@
     </div>
   </div>
 </div>
+
+<div id="leg" class="hidden" role="dialog" aria-label="왼발 비율 재기"></div>
 
 <div id="summary" class="screen hidden"><div class="wrap" id="sumBody"></div></div>

@@ -133,6 +133,11 @@ const T3_TOD = {
   rain:    { name: '비', sky: ['#56636f', '#98a4ae'], haze: '#a3aeb7', cloud: '#7e8a95', sun3: '#c8d0d6', el: 48, sunC: '#c9d3dc', sunI: 1.2, hemi: ['#c2ccd6', '#5f6a5a', 2.1], fog: [0.36, 0.5], road: 0.72, air: { n: 1500, col: '#e6eef5', size: 0.55, fall: 15, wind: [2.2, 0.6], lit: 1.15, rain: 1 } },
   sunset:  { name: '노을', sky: ['#e8743f', '#ffdca3'], haze: '#ffdcb0', cloud: '#ffd9c2', sun3: '#fff1c4', el: 12, sunC: '#ffc98a', sunI: 3.1, hemi: ['#dcd2e6', '#7a6a48', 1.75], fog: [0.85, 0.96] }
 };
+// 봇의 한 덩이 모델(T3.bake·bot): 페달 한 바퀴를 T3_POSES 장으로 구워 두고, 이웃한 두 장 사이와 앉기 ↔ 일어서기 사이를 꼭짓점 셰이더에서 이어 준다. 바퀴는 구운 자세에 돌아간 각도를 더한다(축과 가운데는 자세마다 다르다)
+const T3_POSES = 12;
+const T3_BOT_VS = { head: 'attribute vec3 aP2, aP3, aP4;\nattribute vec2 aWh;\nuniform float uMix, uSt, uWr;\nuniform vec3 uC1, uC2, uAx;\nvarying float vRg;\nvec3 whR(vec3 v) { return v * cos(uWr) + cross(uAx, v) * sin(uWr) + uAx * dot(uAx, v) * (1. - cos(uWr)); }\n',
+  nh: 'attribute vec3 aN2, aN3, aN4;\n', nor: '#include <beginnormal_vertex>\n objectNormal = mix(mix(normal, aN2, uMix), mix(aN3, aN4, uMix), uSt); if (aWh.x > .5) objectNormal = whR(objectNormal);\n',
+  pos: '#include <begin_vertex>\n vRg = aWh.y; transformed = mix(mix(position, aP2, uMix), mix(aP3, aP4, uMix), uSt); if (aWh.x > .5) { vec3 wc = aWh.x > 1.5 ? uC2 : uC1; transformed = wc + whR(transformed - wc); }\n' };      // aWh: 몇 번 바퀴인지, 거칠기(자세한 모델에서 옷·자전거·헬멧의 광택이 다르다)
 const T3_CAMS = [
   { name: '기본', back: CAM_BACK, h: CAM_H, ahead: 16, hide: 3.6 },
   { name: '가까이', back: 3.7, h: 1.75, ahead: 14, ty: 1.0, hide: 1.2 },
@@ -256,7 +261,7 @@ const T3 = {
       this.airU = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uSize: { value: 0.1 }, uFall: { value: 1 }, uScale: { value: 500 }, uWind: { value: new THREE.Vector2() }, uCol: { value: new THREE.Color() }, uAmt: { value: 1 }, uRain: { value: 0 }, uParty: { value: 0 } };
       this.air = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.airU, vertexShader: T3_AIR_VS, fragmentShader: T3_AIR_FS, transparent: true, depthWrite: false, fog: false })); this.air.frustumCulled = false; this.air.visible = false; this.air.renderOrder = 5; sc.add(this.air); }
     this.matP = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3(); this.pt = { x: 0, y: 0, z: 0, h: 0, g: 0 }; this.hq = { x: 0, z: 0 }; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.e3 = new THREE.Euler();
+    this.cyc = [null, null]; this.fadeP = [null, null]; this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.v3 = new THREE.Vector3(); this.pt = { x: 0, y: 0, z: 0, h: 0, g: 0 }; this.hq = { x: 0, z: 0 }; this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.e3 = new THREE.Euler();
     this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.fsScene = new THREE.Scene();
     this.fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); this.fsQuad.frustumCulled = false; this.fsScene.add(this.fsQuad);
     const sm = (fs, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: T3_FS_VS, fragmentShader: fs, depthTest: false, depthWrite: false, fog: false });
@@ -1069,7 +1074,7 @@ const T3 = {
     const S = this.lv, pt = this.pt, me = v.riders[0], night = !!this.P.night, lit = night || this.tod === 'rain' || this.tod === 'fog', BA = this.mvBlob.instanceMatrix.array; let nb = 0, nl = 0, np = 0;
     // 라이더 밑의 접지 그림자: 바퀴가 길에 닿은 느낌을 준다. 해 그림자를 끈 단계(3)에서는 더 넓게
     { const off = !this.rd.shadowMap.enabled, RA = this.rdBlob.instanceMatrix.array; let rn = 0;
-      for (let k = 0; k < v.riders.length; k++) { const q = v.riders[k], o = this.riders[k], rel = q.z - me.z; if (q.ghost || !o || rel < -6 || rel > 60) continue;
+      for (let k = 0; k < v.riders.length; k++) { const q = v.riders[k], o = this.riders[k], rel = q.z - me.z; if (q.ghost || !o || o.fd <= 0 || rel > 60) continue;
         const c = this.at(q.z, pt), lx = o.lx == null ? q.x * ROAD_W : o.lx; rn = this.blobPut(RA, rn, c.x + Math.cos(c.h) * lx - this.ox, c.y + 0.03, c.z + Math.sin(c.h) * lx - this.oz, c.h, c.g, off ? 1.25 : 0.7, off ? 2.6 : 2.3); }
       this.rdBlob.count = rn; if (rn) this.rdBlob.instanceMatrix.needsUpdate = true; }
     if (this.liveOff) { this.carL.visible = false; this.carP.count = this.mvBlob.count = this.wakeM.count = 0; if (this.wkM) this.wkM.count = 0; if (this.dynB) for (const b of this.dynB) b.mesh.count = 0; return; }      // (검사용: T3.liveOff = true 로 움직이는 것들을 끄고 그리기 호출·삼각형 수를 견준다)
@@ -1238,28 +1243,56 @@ const T3 = {
       o.obj.group.rotation.order = 'YXZ'; this.riderG.add(o.obj.group); this.riders[k] = o;
     }
     if (o.key !== want) {      // 색이 바뀌었거나(순서가 당겨짐) 고스트 여부가 바뀜
-      o.key = want; this.unsnap(o);
+      o.key = want;
       try { o.obj.setColors({ jersey: r.color, helmet: r.helmet || (k === 0 ? '#f4f4f4' : '#22262c'), ghost: r.ghost ? '#bfe2ff' : null }); o.obj.setOpacity(r.ghost ? 0.4 : 1); } catch (e) { }
+      o.colors = { jersey: r.color, helmet: r.helmet || '#22262c' }; if (o.fm) for (let L = 0; L < 2; L++) if (o.fm[L]) this.botColor(o, L);
     }
     return o;
   },
-  // 조금 떨어진 봇은 한 덩이 모델로 그린다(부품 17개를 따로 그리면 그리기 호출이 봇마다 34번). 페달 자세 10장을 미리 구워 두고 돌려 가며 보여 준다
-  snap(o, pose) {
-    const g = o.obj.group, pos = [], nor = [], col = [], v = this.v1, nm = new THREE.Matrix3(); let mat = null;
-    const px = g.position.x, py = g.position.y, pz = g.position.z, rx = g.rotation.x, ry = g.rotation.y;
-    o.obj.update({ phase: (pose + 0.5) / 10 * 6.2832, lean: 0, stand: 0, effort: 0.6, wheel: pose * 0.4, steer: 0, dt: 0 });
-    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
-    g.traverse(m => {
-      if (!m.isMesh) return; const ge = m.geometry, P = ge.attributes.position, N = ge.attributes.normal, C = ge.attributes.color, ix = ge.index, cnt = ix ? ix.count : P.count; if (!N) return; mat = mat || m.material; nm.getNormalMatrix(m.matrixWorld);
-      for (let k = 0; k < cnt; k++) { const i = ix ? ix.getX(k) : k; v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); if (C) col.push(C.getX(i), C.getY(i), C.getZ(i)); else col.push(0.5, 0.5, 0.5); }
-    });
-    g.position.set(px, py, pz); g.rotation.set(rx, ry, 0);
-    const ge = new THREE.BufferGeometry(), free = function () { this.array = null; };      // 올린 뒤에는 PC 쪽 사본을 버린다
-    ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3).onUpload(free)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3).onUpload(free)); ge.setAttribute('color', new THREE.Float32BufferAttribute(col, 3).onUpload(free)); ge.computeBoundingSphere();      // (사본을 버리기 전에 크기를 재 둔다. 그리는 쪽이 순서를 정할 때 쓴다)
-    if (!o.far) { const m = o.far = new THREE.Mesh(ge, mat && mat.vertexColors ? mat : this.matP); m.rotation.order = 'YXZ'; m.frustumCulled = false; m.castShadow = true; this.riderG.add(m); }
-    return ge;
+  // 봇은 한 덩이 모델로 그린다. 부품 17개를 따로 그리면 그리기 호출이 봇마다 34번인데(그림자까지), 무리는 끝까지 내 곁에서 달린다.
+  // 앉아서·일어서서 페달을 돌리는 한 바퀴를 한 번만 구워 모든 봇이 함께 쓰고(모양이 같다) 색만 저마다 갖는다. L: 0 자세한 모델(가까이, 단계 0·PC 만), 1 단순한 모델
+  bake(R, L) {
+    const g = R.group, v = this.v1, nm = new THREE.Matrix3(), ms = [], W = R.wheels || [], keep = [g.position.clone(), g.rotation.clone(), g.parent]; g.traverse(m => { if (m.isMesh && m.geometry.attributes.normal) ms.push(m); });
+    if (g.parent) g.parent.remove(g); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); let n = 0, ni = 0; for (const m of ms) { n += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+    const ix = new (n > 65535 ? Uint32Array : Uint16Array)(ni), wh = new Float32Array(n * 2), C = { n, k: [[], []] };
+    { let a = 0, b = 0; for (const m of ms) { const I = m.geometry.index, c = m.geometry.attributes.position.count, w = W.indexOf(m) + 1, ro = m.material.roughness == null ? 1 : m.material.roughness; for (let i = 0; i < I.count; i++) ix[b++] = I.getX(i) + a; for (let i = 0; i < c; i++, a++) { wh[a * 2] = w; wh[a * 2 + 1] = ro; } } }
+    for (let st = 0; st < 2; st++) for (let k = 0; k < T3_POSES; k++) {
+      R.update({ phase: k / T3_POSES * 6.2831853, lean: 0, stand: st, effort: 0.6, wheel: 0, steer: 0, dt: 0 }); g.updateMatrixWorld(true); const P = new Float32Array(n * 3), N = new Int8Array(n * 4); let a = 0;
+      for (const m of ms) { const p = m.geometry.attributes.position, q = m.geometry.attributes.normal; nm.getNormalMatrix(m.matrixWorld);
+        for (let i = 0; i < p.count; i++, a++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); P[a * 3] = v.x; P[a * 3 + 1] = v.y; P[a * 3 + 2] = v.z; v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); N[a * 4] = Math.round(v.x * 127); N[a * 4 + 1] = Math.round(v.y * 127); N[a * 4 + 2] = Math.round(v.z * 127); } }
+      const c = i => new THREE.Vector3().setFromMatrixPosition((W[i] || g).matrixWorld);
+      C.k[st].push({ p: new THREE.BufferAttribute(P, 3), n: new THREE.BufferAttribute(N, 4, true), c1: c(0), c2: c(1), ax: new THREE.Vector3().setFromMatrixColumn((W[0] || g).matrixWorld, 0).normalize() });
+    }
+    C.ix = new THREE.BufferAttribute(ix, 1); C.wh = new THREE.BufferAttribute(wh, 2); g.position.copy(keep[0]); g.rotation.copy(keep[1]); if (keep[2]) keep[2].add(g);
+    return this.cyc[L] = C;
   },
-  unsnap(o) { if (o.far) { this.riderG.remove(o.far); o.far = null; } if (o.poses) for (const g of o.poses) if (g) g.dispose(); o.poses = null; },
+  // 봇의 색을 한 덩이 모델에 옮긴다(부품을 구울 때와 같은 순서). 자세한 모델은 색을 입혀 볼 부품 모델 하나(donor)를 모두 함께 쓴다
+  botColor(o, L) {
+    const R = L ? o.obj : this.donor, c = o.fm[L].mesh.geometry.attributes.color; let a = 0; if (!L) R.setColors(o.colors);
+    R.group.traverse(m => { if (!m.isMesh || !m.geometry.attributes.normal) return; const C = m.geometry.attributes.color, n = m.geometry.attributes.position.count; for (let i = 0; i < n; i++, a++) { if (C) c.setXYZ(a, C.getX(i), C.getY(i), C.getZ(i)); else c.setXYZ(a, 0.5, 0.5, 0.5); } }); c.needsUpdate = true;
+  },
+  bot(o, r, fade, L) {
+    if (!L && !this.donor) this.donor = T3Rider.make({ lod: 0 }); const C = this.cyc[L] || this.bake(L ? o.obj : this.donor, L), N = T3_POSES, fm = o.fm || (o.fm = [null, null]); let F = fm[L];
+    if (!F) {
+      const ge = new THREE.BufferGeometry(), U = { uMix: { value: 0 }, uSt: { value: 0 }, uWr: { value: 0 }, uC1: { value: new THREE.Vector3() }, uC2: { value: new THREE.Vector3() }, uAx: { value: new THREE.Vector3(1, 0, 0) } };
+      const mk = (m, dep) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = T3_BOT_VS.head + (dep ? '' : T3_BOT_VS.nh) + s.vertexShader.replace('#include <begin_vertex>', T3_BOT_VS.pos); if (!dep) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', T3_BOT_VS.nor); if (!dep && !L) s.fragmentShader = 'varying float vRg;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vRg;'); }; m.customProgramCacheKey = () => dep ? 'botd' : 'bot' + L; return m; };
+      const M = o => L ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial(Object.assign({ metalness: 0 }, o));
+      ge.setIndex(C.ix); ge.setAttribute('aWh', C.wh); ge.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C.n * 3), 3)); ge.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.45);
+      F = fm[L] = { U, ps: -1, A: mk(M({ vertexColors: true })), F: mk(M({ vertexColors: true, alphaHash: true })) }; const m = F.mesh = new THREE.Mesh(ge, F.A);
+      m.customDepthMaterial = mk(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 1); m.rotation.order = 'YXZ'; m.castShadow = true; this.riderG.add(m); this.botColor(o, L);
+      if (!this.fadeP[L]) { const q = this.fadeP[L] = new THREE.Mesh(ge, F.F); q.visible = false; this.riderG.add(q); this.compiled = false; }      // 흩어지며 사라지는 재질을 미리 준비시키는 안 보이는 도형(달리는 중에 셰이더를 만들며 멈칫하지 않게)
+    }
+    const u = (((r.phase || 0) / 6.2831853) % 1 + 1) % 1 * N, i = Math.floor(u) % N, j = (i + 1) % N, f = u - Math.floor(u), s = r.stand > 0.99 ? 1 : r.stand > 0.01 ? r.stand : 0, A = C.k[s === 1 ? 1 : 0], B = C.k[s > 0 ? 1 : 0], U = F.U, ps = i + (s === 1 ? 200 : s > 0 ? 100 : 0);
+    if (F.ps !== ps) { F.ps = ps; const g = F.mesh.geometry; g.setAttribute('position', A[i].p); g.setAttribute('aP2', A[j].p); g.setAttribute('aP3', B[i].p); g.setAttribute('aP4', B[j].p); g.setAttribute('normal', A[i].n); g.setAttribute('aN2', A[j].n); g.setAttribute('aN3', B[i].n); g.setAttribute('aN4', B[j].n); }
+    const at = (t, c) => t.copy(A[i][c]).lerp(A[j][c], f).lerp(this.v2.copy(B[i][c]).lerp(B[j][c], f), U.uSt.value);
+    U.uMix.value = f; U.uSt.value = s === 1 ? 0 : s; U.uWr.value = -((r.z / (T3Rider.WHEEL_R || 0.34)) % 6.2831853); at(U.uC1.value, 'c1'); at(U.uC2.value, 'c2'); at(U.uAx.value, 'ax').normalize();
+    F.mesh.material = fade < 1 ? F.F : F.A; F.F.opacity = Math.max(0.02, fade); if (fm[1 - L]) fm[1 - L].mesh.visible = false; F.mesh.visible = true; return F.mesh;
+  },
+  botHide(o) { if (o.fm) for (const F of o.fm) if (F) F.mesh.visible = false; },
+  unsnap(o) {      // 한 덩이 모델을 버린다. 함께 쓰는 모양은 남긴다
+    if (o.fm) for (let L = 0; L < 2; L++) { const F = o.fm[L]; if (!F) continue; const m = F.mesh, g = m.geometry; this.riderG.remove(m); if (this.fadeP[L] && this.fadeP[L].geometry === g) { this.riderG.remove(this.fadeP[L]); this.fadeP[L] = null; } for (const a of Object.keys(g.attributes)) if (a !== 'color') g.deleteAttribute(a); g.setIndex(null); g.dispose(); F.A.dispose(); F.F.dispose(); m.customDepthMaterial.dispose(); }
+    o.fm = null;
+  },
 
   /* --- 한 프레임 --- */
   draw(v, hyFrac, f) {
@@ -1298,13 +1331,14 @@ const T3 = {
     for (let k = 0; k < v.riders.length; k++) {
       const r = v.riders[k], o = this.rider(k, r), g = o.obj.group, rel = r.z - me.z;
       { const want = this.carNear(r.z) ? 1 : 0, cur = o.sq || 0; o.sq = clamp(cur + clamp(want - cur, -0.45 * ldt, 0.9 * ldt), 0, 1); o.lx = this.sqz(r.x * ROAD_W, o.sq); }      // 차가 다가오면 1초쯤 걸려 오른쪽으로 붙고, 지나가면 천천히 제자리로
-      if (rel < -CM.hide || rel > 450) { g.visible = false; if (o.far) o.far.visible = false; continue; }      // 카메라(6.2 m 뒤) 바로 앞을 가리는 라이더는 그리지 않는다
+      // 카메라(6.2 m 뒤) 바로 앞을 가리는 라이더는 그리지 않는다. 무리와 나란히 달리면 그 경계에 오래 머물 수 있으므로, 0.3초쯤 흩어지듯 사라지고 0.7 m 더 앞으로 와야 다시 나타난다(깜빡이지 않게)
+      const one = k > 0 && !r.ghost && !!o.obj.tris; if (o.obj.tris && one === !!g.parent) { if (one) this.riderG.remove(g); else this.riderG.add(g); }      // one: 한 덩이로 그리는 봇
+      const hid = rel < -CM.hide + (o.hid ? 0.7 : 0); o.hid = hid; o.fd = o.fd == null || !one ? (hid ? 0 : 1) : clamp(o.fd + (hid ? -1 : 1) * Math.min(0.1, v.dt || 0.016) / 0.3, 0, 1); if (rel < -CM.hide - 1.4) o.fd = 0;
+      if (o.fd <= 0 || rel > 450) { g.visible = false; this.botHide(o); continue; }
       const p = this.at(r.z, pt), lx = o.lx, X = p.x + Math.cos(p.h) * lx - this.ox, Y = p.y + 0.02, Z = p.z + Math.sin(p.h) * lx - this.oz;
-      if (k > 0 && !r.ghost && o.obj.tris && (o.isFar = rel > (o.isFar ? 6 : 7.5))) {      // 7 m 넘게 떨어진 봇: 한 덩이 모델(자세 10장)
-        const ps = o.poses || (o.poses = new Array(10)), pi = Math.floor((((r.phase || 0) % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 10) % 10, ge = ps[pi] || (ps[pi] = this.snap(o, pi));
-        g.visible = false; o.far.geometry = ge; o.far.visible = true; o.far.position.set(X, Y, Z); o.far.rotation.set(Math.atan(p.g), -p.h, -(r.lean || 0) * 1.2);
-      } else {
-        g.visible = true; if (o.far) o.far.visible = false; o.isFar = false;
+      if (one) { o.hi = !this.lite && !this.mobile && rel < (o.hi ? 9.5 : 8); if (o.hi && !this.fadeP[1]) this.bot(o, r, 1, 1); const m = this.bot(o, r, o.fd, o.hi ? 0 : 1); m.position.set(X, Y, Z); m.rotation.set(Math.atan(p.g), -p.h, -(r.lean || 0) * 1.5); }
+      else {
+        g.visible = true; this.botHide(o);
         g.position.set(X, Y, Z); g.rotation.set(Math.atan(p.g), -p.h, 0);
         o.obj.update({ phase: r.phase, lean: (r.lean || 0) * 1.5, stand: r.stand || 0, effort: r.effort || 0.6, wheel: r.z / (typeof T3Rider !== 'undefined' && T3Rider.WHEEL_R || 0.34), steer: (r.lean || 0) * 0.5, dt: v.dt || 0.016 });
       }
@@ -1334,7 +1368,7 @@ const T3 = {
         g.position.set(p.x - this.ox, p.y, p.z - this.oz); g.rotation.set(0, -p.h, 0); g.scale.set(1, k, 1);
         this.gateA.color.set(col).multiplyScalar(1.6); this.gateB.color.set(col).multiplyScalar(2.4); }
     } else if (this.gateG) this.gateG.visible = false;
-    for (let k = v.riders.length; k < this.riders.length; k++) if (this.riders[k]) { this.riders[k].obj.group.visible = false; if (this.riders[k].far) this.riders[k].far.visible = false; }
+    for (let k = v.riders.length; k < this.riders.length; k++) if (this.riders[k]) { this.riders[k].obj.group.visible = false; this.botHide(this.riders[k]); }
     if (this.rotors.length) {      // 풍력발전기 날개
       const b = this.bucket('turbine:rotor', 0, 0), M = this.m4, Q = this.q4, E = this.e3; b.n = 0;
       for (const o of this.rotors) { E.set(0, o.th, this.time * 0.9 + o.ph, 'YXZ'); Q.setFromEuler(E); M.compose(this.v1.set(o.x, o.y, o.z), Q, this.v2.set(o.s, o.s, o.s)); M.toArray(b.a, b.n++ * 16); }

@@ -127,7 +127,7 @@ async def main():
         r = await ev("(r => ({completed:r.completed, route:r.route, name:r.routeName, km:r.dist/1000, segs:r.segs.map(s=>s.type+':'+Math.round(s.time)), place:r.place, tss:r.tss, ifv:r.ifv, np:r.np, avgP:r.avgP, ftp:r.ftp, time:r.time, best:r.best, newBest:r.newBest}))(UI.lastRes)")
         print('INFO  결과:', r)
         check('내 코스를 끝까지 달려 결과 화면이 뜸', r['completed'] and r['route'] == gid and not await ev("document.getElementById('summary').classList.contains('hidden')") and '검사용 고갯길' in await pg.inner_text('#sumBody'), f"{r['km']:.2f} km, {r['place']}위")
-        check('KOM 구간 기록이 남고 고스트·PR 이 저장됨', any(s.startswith('kom') for s in r['segs']) and await ev(f"!!Store.d.ghosts['{gid}:1'] && !!Store.d.prs['{gid}:0']"), r['segs'])
+        check('KOM 구간 기록이 남고 고스트·PR 이 저장됨', any(s.startswith('kom') for s in r['segs']) and await ev(f"!!Store.d.ghosts['{gid}:1' + easeTag(Store.d.settings.ease)] && !!Store.d.prs['{gid}:0' + easeTag(Store.d.settings.ease)]"), r['segs'])
         check('결과 화면이 뜨면 화면 꺼짐 방지를 풂', await ev('__wl.rel') == rel0 + 1 and await ev('!UI.wake'), await ev('JSON.stringify(__wl)'))
         sp = await ev('__spoken'); print('INFO  말한 것:', sp)
         check('음성: 출발·오르막 기어·구간 시작과 기록·완주 순위', any(x == '출발' for x in sp) and any('오르막이에요' in x for x in sp) and any('KOM 시작' in x for x in sp) and any(x.startswith('구간 기록') for x in sp) and any(x.startswith('완주') and '위' in x for x in sp))
@@ -159,9 +159,10 @@ async def main():
         check('체력 계산: 날마다 TSS 100 이면 CTL·ATL 이 100 으로 다가감', await ev("(() => { const D = { history: [], settings: { ftp: 200 }, tssLog: {} }; for (let i = 0; i < 200; i++) D.tssLog[dayStr(new Date(Date.now() - i * 864e5))] = 100; const F = Train.fitness(D); return F.ctl > 98 && F.ctl <= 100 && F.atl > 99.9 && Math.abs(F.form) < 2 && F.days.length === 56 && F.span === 199 && !Train.formText(F).includes('2주쯤'); })()"))
 
         # ---------- FTP 올리기 제안 ----------
+        await ev("UI.setFtp(200); 0")
         u = await ev("(() => { const mk = (w, n) => { const sp = new Array(n).fill(w), r = { best: Train.curve(sp), np: w, avgP: w, ftp: Store.d.settings.ftp, newFtp: 0 }; Train.score(r, sp); return [r.ftpUp, r.ftpFrom]; }; const f = Store.d.settings.ftp; return JSON.stringify({ ftp: f, a: mk(250, 1300), b: mk(250, 600), c: mk(100, 1300), d: mk(Math.round((f + 2) / 0.95), 1300), e: mk(300, 400) }); })()")
         check('FTP 제안 규칙: 20분 250 W → 238, 8분 250 W → 225, 낮으면 제안 없음, +3 W 미만도 없음, 8분 미만도 없음', '"a":[238,1200]' in u and '"b":[225,480]' in u and '"c":[0,0]' in u and '"d":[0,0]' in u and '"e":[0,0]' in u, u)
-        await ev("Store.d.settings.ftp = 150; Store.save(); UI.renderHome()")
+        await ev("Store.d.settings.ftp = 150; Store.d.settings.ftpSet = true; Store.save(); UI.renderHome()")
         await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep')
         await ev('Sensors.simAuto=false; Sensors.simTarget=300; Game.timeScale=80')
         for _ in range(600):

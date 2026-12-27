@@ -55,7 +55,7 @@ async def main():
         one = await ev("Train.load(200, 200, 3600, 200)"); check('FTP 로 한 시간 = IF 1.00, TSS 100', one == {'ifv': 1, 'tss': 100}, one)
 
         # 실제 주행 한 번을 돌려 앱이 만든 결과 전체를 다시 계산한다
-        await ev("R.lock3d = true; Store.d.settings.sound = false; Store.d.settings.gfx = '2d'; Store.d.settings.quest = false; Store.d.settings.ftp = 210; 0")
+        await ev("R.lock3d = true; Store.d.settings.sound = false; Store.d.settings.gfx = '2d'; Store.d.settings.quest = false; Store.d.settings.ftp = 210; Store.d.settings.ftpSet = true; 0")
         if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
         await pg.click('[data-mode="race"]'); await pg.click('[data-route="hills"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
         await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_selector('#summary:not(.hidden)', timeout=110000)

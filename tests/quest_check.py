@@ -17,7 +17,7 @@ async def main():
         ev = pg.evaluate
         async def home(gfx='2d'):
             await pg.goto((ROOT / 'index.html').as_uri()); await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(400)
-            await ev("window.said = []; Voice.say = (t, p) => { said.push(t); return true; }; R.lock3d = true; Store.d.settings.gfx = 'GFX'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.ftp = 200; 0".replace('GFX', gfx))
+            await ev("window.said = []; Voice.say = (t, p) => { said.push(t); return true; }; R.lock3d = true; Store.d.settings.gfx = 'GFX'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.ftp = 200; Store.d.settings.ftpSet = true; 0".replace('GFX', gfx))
             if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
         async def start(mode, route, wo=None):
             await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
@@ -26,9 +26,9 @@ async def main():
             await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
             await ev("Sensors.simAuto = false; Sensors.simTarget = 160; Game.timeScale = 8; 0"); await pg.wait_for_function("Game.ride.started && Game.ride.t > 6", timeout=20000)
         # 퀘스트 하나를 정해서 내고 끝날 때까지 돌린다. 예고 중·진행 중의 모습과 끝난 기록을 돌려준다
-        async def run(kind, watts, scale=8):
+        async def run(kind, watts, scale=8, pre=''):
             n0 = await ev("Game.ride.q.log.length")
-            await ev(f"Quest.force = '{kind}'; Sensors.simTarget = {watts}; Game.timeScale = {scale}; Game.ride.q.next = 0; 0")
+            await ev(f"{pre}Quest.force = '{kind}'; Sensors.simTarget = {watts}; Game.timeScale = {scale}; Game.ride.q.next = 0; 0")
             await pg.wait_for_function("Game.ride.q.cur && Game.ride.q.cur.state === 'lead'", timeout=15000)
             try: await pg.wait_for_selector('#questPanel:not(.hidden)', timeout=3000)      # 계기판은 조금 뒤에 갱신된다
             except Exception: pass
@@ -52,7 +52,7 @@ async def main():
         check('템포 지키기: 170–200 W 를 지키면 성공, 2연속이라 보상 1.25배(28)', out['log']['ok'] and out['log']['xp'] == 28 and out['combo'] == 2 and '170–200 W' in lead['text'], [lead, out])
         lead, mid, out = await run('smooth', 240)
         check('고르게 밟기: 범위를 벗어나면 일찍 실패하고 연속이 끊김', (not out['log']['ok']) and out['combo'] == 0 and out['log']['xp'] == 0 and out['n'] == 3 and out['ok'] == 2, out)
-        lead, mid, out = await run('spin', 330)
+        await ev("Game.ride.sc.fill(85); 0"); lead, mid, out = await run('spin', 330)      # 목표는 지금까지의 평균 회전수(85)보다 18% 높게 → 100 rpm
         check('빠른 회전: 평균 회전수 100 rpm 이상이면 성공 (연속이 끊긴 뒤라 기본 보상 18)', out['log']['ok'] and out['log']['xp'] == 18 and '100 rpm' in lead['text'], [lead, out])
         lead, mid, out = await run('spin', 150)
         check('빠른 회전: 회전수가 모자라면 실패', not out['log']['ok'], out)
@@ -83,11 +83,11 @@ async def main():
 
         # --- 레이스: 추격 ---
         await home(); await start('race', 'river')
-        await ev("Sensors.simTarget = 150; 0"); await pg.wait_for_function("Quest.ctx(Game.ride).bi >= 0", timeout=60000)
-        lead, mid, out = await run('chase', 520, 4)
+        ahead = '(() => { const r = Game.ride, b = r.bots.find(x => x.fin == null); b.pos = r.dist + 25; b.v = r.v; })(); '      # 선수들은 곁에 붙어 달리므로 한 명을 25 m 앞에 세운다
+        lead, mid, out = await run('chase', 520, 4, ahead)
         check('추격: 제한 시간 안에 앞 라이더를 따라잡으면 성공', out['log']['ok'] and '따라잡기' in lead['text'] and mid['z'] is None, [lead, mid, out])
-        await ev("Sensors.simTarget = 140; 0"); await pg.wait_for_function("Quest.ctx(Game.ride).bi >= 0", timeout=90000)
-        lead, mid, out = await run('chase', 60, 4)      # 앞 라이더가 느린 봇일 수도 있으니 확실히 느리게
+        await ev("Sensors.simTarget = 140; 0"); await pg.wait_for_timeout(1500)
+        lead, mid, out = await run('chase', 60, 4, ahead)      # 앞 라이더가 느린 봇일 수도 있으니 확실히 느리게
         check('추격: 못 따라잡으면 실패', not out['log']['ok'], out)
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.click('[data-act="home"]')
 

@@ -26,8 +26,8 @@ const Store = {
   key: 'indoorRide.v1', d: null,
   defaults() {
     return {
-      v: 2,
-      settings: { weight: 70, bike: 9, ftp: 200, hrMax: 0, double: false, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
+      v: 3,
+      settings: { weight: 70, bike: 9, flat: 20, ftp: 80, ftpSet: false, ease: 40, hrMax: 0, double: false, legL: 50, sound: true, weeklyGoal: 50, jersey: 0, difficulty: 1, laps: 1, route: 'river', mode: 'race', workout: 'tempo', coach: true, voice: true, quest: true, plan: '', planDays: 3, planStart: 0 },
       xp: 0, totals: { dist: 0, climb: 0, time: 0, rides: 0, kj: 0 },
       history: [], prs: {}, ghosts: {}, ach: {}, best: {}, streak: 0, lastDay: '', routesDone: {}, custom: [], tssLog: {}, myWo: [], quest: { n: 0, ok: 0, best: 0 }, tour: null, tours: []
     };
@@ -36,14 +36,16 @@ const Store = {
   fix(d) {
     const def = this.defaults(), obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
     for (const k in def) { const a = def[k]; if (a === null) { if (d[k] != null && !obj(d[k])) d[k] = null; } else if (Array.isArray(a) ? !Array.isArray(d[k]) : typeof a === 'object' ? !obj(d[k]) : typeof a === 'number' ? !Number.isFinite(d[k]) : typeof d[k] !== typeof a) d[k] = a; }
-    const S = d.settings = Object.assign({}, def.settings, d.settings), lim = { weight: [30, 150], bike: [5, 25], ftp: [60, 500], hrMax: [0, 230], weeklyGoal: [5, 1000], laps: [1, 20], difficulty: [0, 2], jersey: [0, 99], planDays: [3, 5] };
+    const S = d.settings = Object.assign({}, def.settings, d.settings), lim = { weight: [30, 150], bike: [5, 25], flat: [8, 50], ftp: [40, 500], legL: [10, 90], hrMax: [0, 230], weeklyGoal: [5, 1000], laps: [1, 20], difficulty: [0, 2], jersey: [0, 99], planDays: [3, 5] };
     for (const k in lim) S[k] = Number.isFinite(S[k]) ? clamp(S[k], lim[k][0], lim[k][1]) : def.settings[k];
-    if (!['race', 'free', 'workout'].includes(S.mode)) S.mode = 'race';
+    if (!['race', 'free', 'workout'].includes(S.mode)) S.mode = 'race'; if (![40, 70, 100].includes(S.ease)) S.ease = def.settings.ease;
     d.totals = Object.assign({}, def.totals, d.totals); for (const k in def.totals) if (!Number.isFinite(d.totals[k])) d.totals[k] = 0;
     d.history = d.history.filter(h => obj(h) && Number.isFinite(h.date) && typeof h.day === 'string' && Number.isFinite(h.dist) && Number.isFinite(h.time)).slice(0, 40);
     for (const k of ['prs', 'ghosts']) for (const i in d[k]) if (!obj(d[k][i]) || !Number.isFinite(d[k][i].time)) delete d[k][i];
     if (d.tour && !Array.isArray(d.tour.st)) d.tour = null;
-    if (!(d.v >= 2)) { for (const k of ['dongbu:1', 'dongbu:2', 'jirisan:0']) delete d.prs[k]; d.v = 2; }      // 2: KOM 자리를 실제 오르막에 맞춰 옮긴 세 구간은 옛 기록과 견줄 수 없다
+    if (!(d.v >= 2)) { for (const k of ['dongbu:1', 'dongbu:2', 'jirisan:0']) delete d.prs[k]; }      // 2: KOM 자리를 실제 오르막에 맞춰 옮긴 세 구간은 옛 기록과 견줄 수 없다
+    if (!(d.v >= 3)) { S.ftpSet = S.ftp !== 200 || d.history.some(h => !h.sim && h.avgP >= 110); const q = S.ftp / (S.weight + S.bike); S.ease = !S.ftpSet || q < 1.5 ? 40 : q < 2 ? 70 : 100; d.v = 3; }      // 3: 손대지 않은 옛 기본값(200 W)은 평지 속도로 어림한 값으로 바꾼다. 직접 넣은 FTP 는 그대로 둔다
+    if (!S.ftpSet) S.ftp = estFtp(S);
     return d;
   },
   load() {
@@ -53,7 +55,7 @@ const Store = {
     const def = this.defaults();
     if (d && typeof d === 'object') {
       this.d = this.fix(d);
-    } else this.d = def;
+    } else this.d = this.fix(def);
   },
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); return true; } catch (e) { return false; } },
   // 백업 파일의 내용이 이 앱의 기록이 맞는지 본다. 맞으면 { d }, 아니면 { err }
@@ -61,7 +63,7 @@ const Store = {
     let o = null; try { o = JSON.parse(text); } catch (e) { return { err: '백업 파일이 아니에요(읽을 수 없는 파일).' }; }
     if (!o || typeof o !== 'object' || o.app !== 'indoor-ride' || !o.data || typeof o.data !== 'object') return { err: '인도어 라이드 백업 파일이 아니에요.' };
     const d = o.data; if (!d.settings || typeof d.settings !== 'object' || !Array.isArray(d.history) || !d.totals || typeof d.totals !== 'object') return { err: '백업 파일의 내용이 맞지 않아요.' };
-    if (!(d.settings.ftp >= 60 && d.settings.ftp <= 500) || !(d.settings.weight >= 30 && d.settings.weight <= 150)) return { err: '백업 파일의 설정 값이 이상해요.' };
+    if (!(d.settings.ftp >= 40 && d.settings.ftp <= 500) || !(d.settings.weight >= 30 && d.settings.weight <= 150)) return { err: '백업 파일의 설정 값이 이상해요.' };
     return { d, at: o.at || 0 };
   }
 };

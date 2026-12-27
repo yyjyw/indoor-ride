@@ -17,8 +17,8 @@ const Tour = {
       { route: 'jirisan', laps: 1, type: 'mountain', name: '여왕 스테이지 · 지리산 정령치' }] }
   },
   TYPE: { flat: { icon: '➡️', name: '평지' }, hilly: { icon: '〰️', name: '구릉' }, mountain: { icon: '⛰️', name: '산악' } },
-  KIND: ['all', 'climb', 'all', 'sprint', 'climb', 'all', 'wild', 'sprint'],      // BOTS 순서: 느긋이·산책러·꾸준이·바람돌이·언덕왕·새벽반·다크호스·번개
-  MOD: { sprint: { flat: 0.03, hilly: -0.02, mountain: -0.05 }, climb: { flat: -0.03, hilly: 0.02, mountain: 0.05 }, all: { flat: 0, hilly: 0, mountain: 0 }, wild: { flat: 0, hilly: 0, mountain: 0 } },
+  // 스테이지 종류에 따라 달라지는 세기 (성격은 BOTS 의 k)
+  MOD: { sprint: { flat: 0.015, hilly: -0.01, mountain: -0.025 }, climb: { flat: -0.015, hilly: 0.01, mountain: 0.025 }, all: { flat: 0, hilly: 0, mountain: 0 }, wild: { flat: 0, hilly: 0, mountain: 0 } },
   PTS: [25, 20, 16, 13, 10, 8, 6, 4, 2], SEG: [5, 3, 1], BONUS: [10, 6, 4],
   YELLOW: '#ffd60a', GREEN: '#22c55e', DOTS: '#ef4444',
   pending: false,
@@ -35,7 +35,7 @@ const Tour = {
   apply(r, ts) {
     const t = this.cur(); if (!t) return; r.tour = { id: t.id, i: ts.i, type: ts.type };
     const rnd = rng(t.seed + ts.i * 131 + 7), diff = (DIFFS[Store.d.settings.difficulty] || DIFFS[1]).d;
-    r.bots.forEach((b, i) => { const k = this.KIND[i] || 'all', form = (rnd() - 0.5) * (k === 'wild' ? 0.10 : 0.05); b.f = BOTS[i].f + diff + this.MOD[k][ts.type] + form; });
+    r.bots.forEach((b, i) => { const k = BOTS[i].k || 'all', form = (rnd() - 0.5) * (k === 'wild' ? 0.05 : 0.025); b.f = BOTS[i].f + diff + this.MOD[k][ts.type] + form; });
     this.dress(r);
     const s = t.st.length ? this.standings(t) : null, me = s ? s.gc.findIndex(x => x.me) + 1 : 0;
     setTimeout(() => { if (Game.ride === r) Game.toast('🚩 스테이지 ' + (ts.i + 1) + ' · ' + ts.name + (me ? ' — 종합 ' + me + '위' + (me > 1 ? ' (' + this.gapStr(s.gc[me - 1].t - s.gc[0].t) + ')' : '') : ''), 'go'); }, 800);

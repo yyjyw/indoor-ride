@@ -159,4 +159,4 @@ async def main():
     srv.shutdown()
     print(f'\n{"모두 통과" if not fails else "실패 " + str(len(fails)) + "건: " + ", ".join(fails)}')
     sys.exit(1 if fails else 0)
-asyncio.run(main())
+if __name__ == '__main__': asyncio.run(main())      # 다른 검사가 FAKE·pkt 를 가져다 쓴다

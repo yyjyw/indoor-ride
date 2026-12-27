@@ -233,10 +233,10 @@ const R = {
     const tagged = [];
     for (const r of v.riders) {
       let rel = (((r.z - v.camZ) % L) + L) % L; if (rel > L / 2) rel -= L;
-      if (rel < 1.2 || rel > draw * SEG - 4) continue;
+      if (rel < 2.3 || rel > draw * SEG - 4) continue; const nr = clamp((rel - 2.3) / 0.9, 0, 1);      // 무리와 나란히 달리면 내 뒤 선수가 카메라 바로 앞에 와서 화면을 가린다 → 내 뒤 3 m 부터 옅어지다 사라진다
       const u = (rel + frac) / SEG, n = Math.floor(u), t = u - n, i = (base + n) % N;
       const X = lerp(xw[n], xw[n + 1], t) + r.x * ROAD_W, Y = lerp(rt.elev[i], rt.elev[i + 1], t) - camY, sc = f / rel;
-      const d = { r, rel, px: W / 2 + sc * (X - camX), py: hy - sc * Y, sc, tag: false };
+      const d = { r, rel, px: W / 2 + sc * (X - camX), py: hy - sc * Y, sc, tag: false, nr };
       this.dyn[n].push(d); if (r.name && rel > 3 && rel < 90) tagged.push(d);
     }
     tagged.sort((a, b) => a.rel - b.rel);
@@ -262,7 +262,7 @@ const R = {
         for (const d of dl) {
           const cl = cy[n], hid = d.py > cl + 2; if (hid && d.py - 1.7 * d.sc > cl) continue;
           if (hid) { g.save(); g.beginPath(); g.rect(0, 0, W, cl); g.clip(); }
-          drawRider(g, d.px, d.py, d.sc, d.r);
+          drawRider(g, d.px, d.py, d.sc, d.r, d.nr);
           if (hid) g.restore();
           if (d.tag) this.tag(d.px, d.py - 1.95 * d.sc, d.r, d.sc);
         }
@@ -321,7 +321,7 @@ const R = {
         if (dl.length) {
           if (dl.length > 1) dl.sort((a, b) => b.rel - a.rel);
           for (const d of dl) {
-            drawRider(g, d.px, d.py, d.sc, d.r);
+            drawRider(g, d.px, d.py, d.sc, d.r, d.nr);
             if (d.tag) this.tag(d.px, d.py - 1.95 * d.sc, d.r, d.sc);
           }
         }
@@ -370,8 +370,8 @@ function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + 
 
 /* --- 라이더(뒷모습) : 단위 m, y는 위쪽 ---
    r.lean  굽잇길에서 기울이는 각도(rad, +면 오른쪽)   r.stand  0~1, 안장에서 일어선 정도(댄싱) */
-function drawRider(g, x, y, s, r) {
-  const ph = r.phase || 0, a = r.alpha || 1, col = r.color || '#ff8a1f', gh = !!r.ghost, st = r.stand || 0, sn = Math.sin(ph);
+function drawRider(g, x, y, s, r, nr) {
+  const ph = r.phase || 0, a = (r.alpha || 1) * (nr == null ? 1 : nr), col = r.color || '#ff8a1f', gh = !!r.ghost, st = r.stand || 0, sn = Math.sin(ph);
   const skin = gh ? col : '#e2ad86', skinD = gh ? col : '#c58f69', bib = gh ? col : '#17191d', frame = gh ? col : '#22262c';
   const sway = sn * (0.012 * (r.effort || 0.5) + 0.055 * st), rise = 0.085 * st;
   g.save(); g.translate(x, y); g.scale(s, -s); if (a < 1) g.globalAlpha = a;

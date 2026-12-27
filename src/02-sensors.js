@@ -6,7 +6,8 @@ const Sensors = {
   pDev: null, pConn: false, pName: '', pBatt: null, manual: false, retrying: false,
   hDev: null, hConn: false, hName: '', hManual: false, hRetry: false,
   raw: 0, cad: 0, hrv: 0, tData: 0, tCrank: 0, tHr: 0, prevCrank: null, pkts: 0,
-  simTarget: 150, simAuto: false, simT: 0, err: '',
+  simTarget: 0, simDef: 0, simAuto: false,      // simTarget 0: 출발할 때 내 기준 파워로 정한다
+  simT: 0, err: '',
   logs: [], onChange() { },
 
   log(m) { const t = new Date().toLocaleTimeString('ko-KR', { hour12: false }); this.logs.push(t + '  ' + m); if (this.logs.length > 50) this.logs.shift(); this.onChange(); },
@@ -142,7 +143,9 @@ const Sensors = {
 
   /* --- 현재 값 --- */
   ready() { return this.src === 'sim' || (this.src === 'ble' && this.pConn); },
-  power() { if (this.src === 'sim') return this.raw; if (this.src !== 'ble' || Date.now() - this.tData > 3000) return 0; return this.raw * (Store.d.settings.double ? 2 : 1); },
+  // 받은 값 → 전체 파워의 배율. 페달이 이미 두 배한 값을 보내면(기본) 왼발 값은 그 절반이고, 전체 = 왼발 값 ÷ 왼발 비율. 왼발 비율 50% 면 예전의 「×1 / ×2」와 같다
+  k() { const S = Store.d.settings; return (S.double ? 1 : 0.5) / ((S.legL || 50) / 100); },
+  power() { if (this.src === 'sim') return this.raw; if (this.src !== 'ble' || Date.now() - this.tData > 3000) return 0; return this.raw * this.k(); },
   cadence() { if (this.src === 'sim') return this.cad; return Date.now() - this.tCrank > 2500 ? 0 : this.cad; },
   hr() { return this.hConn && Date.now() - this.tHr < 5000 ? this.hrv : 0; }
 };

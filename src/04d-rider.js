@@ -1,5 +1,5 @@
 /* ===== 3D 라이더와 로드바이크 (three.js r159, 전부 코드로 만든 모델) =====
-   T3Rider.make(opts) → { group, update(o), setColors(c), setOpacity(a), dispose(), reach, tris, meshes }
+   T3Rider.make(opts) → { group, update(o), setColors(c), setOpacity(a), dispose(), reach, tris, meshes, wheels: [뒷바퀴, 앞바퀴] }
    group 원점 = 두 바퀴가 땅에 닿는 점의 가운데. 앞 = -Z, 위 = +Y, 오른쪽 = +X, 단위 m.
    - 모양(꼭짓점·법선)은 lod 별로 한 번만 만들어 모든 라이더가 함께 쓰고, 색만 라이더마다 꼭짓점 색으로 따로 둔다.
      그래서 재질은 lod 마다 3개(몸·광택·머리)뿐이고 색을 바꿔도 재질을 새로 만들지 않는다. 라이더 한 명 = 메시 17개(그리기 호출 17번).
@@ -500,7 +500,7 @@ const T3Rider = (() => {
       let tris = 0; for (const o of meshes) tris += o.geometry.index.count / 3;
 
       const R = {
-        group, lod: L, tris, meshes: meshes.length, reach: [0, 0, 0, 0],            // reach = 다리(오·왼)·팔(오·왼)이 얼마나 펴졌나 (1 = 다 폄). 검사용
+        group, lod: L, tris, meshes: meshes.length, wheels: [rear, front], reach: [0, 0, 0, 0],            // reach = 다리(오·왼)·팔(오·왼)이 얼마나 펴졌나 (1 = 다 폄). 검사용
         setColors(c) {
           Object.assign(col, c || {});
           const j = pal[JERSEY].set(col.jersey), lum = 0.2126 * j.r + 0.7152 * j.g + 0.0722 * j.b;
