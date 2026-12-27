@@ -48,7 +48,7 @@ const T3_CLOUD_FS = 'uniform ivec3 uI; uniform vec4 uRow[4]; uniform vec4 uHz; u
   'vec2 row(vec3 d, float k, float N, float base, float H, float fr){ float el = asin(clamp(d.y, -1.0, 1.0)), x = (atan(d.x, -d.z) / 6.283185 + 0.5) * N, i = floor(x), q = -9.0, hh = 0.0;\n' +      // (안쪽일수록 큰 값, 구름 안에서의 높이)
   '  for (int m = -1; m <= uI.y; m++){ float id = mod(i + float(m) + N, N); vec3 c = vec3(id, k * 17.0, uSeed); if (h1(c + 3.1) > uCover * (k > 2.5 ? 0.45 : 1.0)) continue;\n' +
   '    float w = 0.42 + 0.62 * h1(c + 5.7), t = H * (0.55 + 0.85 * h1(c + 9.2)) * (0.6 + 0.4 * w), dx = (i + float(m) + 0.5 + (h1(c + 1.3) - 0.5) * 0.7 - x) / w, dy = (el - base * (0.85 + 0.3 * h1(c + 12.4))) / t;\n' +
-  '    float v = 1.0 - dx * dx - (dy > 0.0 ? dy * dy : dy * dy * 40.0); if (v > q) { q = v; hh = dy; } }\n' +
+  '    float v = 1.0 - dx * dx - (dy > 0.0 ? dy * dy : dy * dy * mix(40.0, 7.0, k / 3.0)); if (v > q) { q = v; hh = dy; } }\n' +
   '  if (q < -1.2) return vec2(-1.0, 0.0); return vec2(q * 0.75 + (puff(d, fr) - 0.64) * 1.9, hh); }\n' +
   'void main(){ float az = (vUv.x - 0.5) * 6.283185, y = 0.8 * vUv.y * vUv.y, c = sqrt(max(0.0, 1.0 - y * y)); vec3 d = vec3(sin(az) * c, y, -cos(az) * c);\n' +
   '  vec3 t = normalize(uSun - d * dot(uSun, d) + vec3(0.0, 0.25, 0.0)); float L = 0.8, G = 0.0, A = 0.0;\n' +
@@ -140,10 +140,10 @@ const T3_TRAF = { night: [14, 32, 40, 55, 'cccccbt'], river: [20, 48, 50, 70, 'c
 const T3_CARS = { car: { hw: 1.03, len: 4.35, ly: 0.64, lx: 0.64, lane: 1.72, wr: 0.32 }, truck: { hw: 1.03, len: 5.15, ly: 0.79, lx: 0.63, lane: 1.72, wr: 0.38 }, bus: { hw: 1.37, len: 11.05, ly: 0.8, lx: 0.88, lane: 2.0, wr: 0.48 } };
 // 길가를 걷거나 뛰는 사람: [한 번에 나와 있는 수, 뛰는 사람 비율]
 const T3_WALK = { hangang: [6, 0.5], river: [5, 0.45], gyeongju: [5, 0.35], blossom: [4, 0.3], night: [4, 0.3], coast: [3, 0.35], saemangeum: [2, 0.6], bugak: [3, 0.4], forest: [2, 0.4], hills: [2, 0.3], alpine: [1, 0.2] };
-const T3_TOPS = ['#e5383b', '#ff8a1f', '#f2c230', '#22b07d', '#1f6feb', '#8b5cf6', '#ec4899', '#f4f4f4', '#19b8c9', '#84cc16', '#2f3a55', '#d9dde3'], T3_PANTS = ['#27324a', '#3a3f4a', '#5b6472', '#7a5a3c', '#1d2026', '#c9b891', '#3b5b8c'];
+const T3_TOPS = ['#c2403c', '#d67f3c', '#d9b44c', '#3d8f6c', '#3c6ca6', '#6f5f9c', '#c16a8c', '#ecebe5', '#4c97a3', '#d08a82', '#8fae4c', '#2f3a50', '#3f434b', '#b7bcc2'], T3_PANTS = ['#27324a', '#3a3f4a', '#5b6472', '#7a5a3c', '#1d2026', '#c9b891', '#3b5b8c'];
 // 걷는 사람의 재질(T3Life 의 walker 모델용): 꼭짓점의 aLimb 에 적힌 대로 팔다리를 엉덩이·어깨에서 앞뒤로 흔들고 무릎·팔꿈치를 꺾는다. 사람마다 aGo = (걸음 박자, 보폭 0 걷기 ~ 1 뛰기, 반바지·반소매 0/1, 머리 색), aCa 윗옷 색, aCb 바지 색, aEx = (모자, 머리 모양 0 짧게 · 1 길게 · 2 묶음, 치마, 배낭)
 const T3_WALK_PARS = 'attribute vec4 aLimb; attribute vec4 aGo; attribute vec3 aCa; attribute vec3 aCb; attribute vec4 aEx;\nvec2 t3r(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }\n';
-const T3_WALK_COL = '#include <color_vertex>\n { float t3m = aLimb.w - 10.0 * floor(aLimb.w * 0.1 + 0.01); vec3 t3c = abs(aLimb.x) > 1.5 ? aCa : aCb;\n  if (t3m > 4.5) vColor.rgb = color.rgb * (aCa.zxy * 0.6 + aCb.yzx * 0.3 + 0.08); else if (t3m > 3.5) vColor.rgb = mix(t3c, color.rgb, aGo.z); else if (t3m > 2.5) vColor.rgb = aGo.w > 0.8 ? aCa * 0.85 : mix(vec3(0.012, 0.009, 0.007), vec3(0.15, 0.09, 0.045), aGo.w * 1.25); else if (t3m > 1.5) vColor.rgb = color.rgb * aCb; else if (t3m > 0.5) vColor.rgb = color.rgb * aCa; }';
+const T3_WALK_COL = '#include <color_vertex>\n { float t3m = aLimb.w - 10.0 * floor(aLimb.w * 0.1 + 0.01); vec3 t3c = abs(aLimb.x) > 1.5 ? aCa : aCb;\n  if (t3m > 4.5) vColor.rgb = color.rgb * (aCa.zxy * 0.6 + aCb.yzx * 0.3 + 0.08); else if (t3m > 3.5) vColor.rgb = mix(t3c, color.rgb, aGo.z); else if (t3m > 2.5) vColor.rgb = aGo.w > 0.8 ? vec3(0.21, 0.2, 0.19) : mix(vec3(0.012, 0.009, 0.007), vec3(0.15, 0.09, 0.045), aGo.w * 1.25); else if (t3m > 1.5) vColor.rgb = color.rgb * aCb; else if (t3m > 0.5) vColor.rgb = color.rgb * aCa; }';
 const T3_WALK_NRM = '#include <beginnormal_vertex>\n float t3k = abs(aLimb.x), t3p = aGo.x + (aLimb.x < 0.0 ? 3.14159265 : 0.0), t3o = floor(aLimb.w * 0.1 + 0.01);\n' +
   ' float t3v = t3o < 0.5 ? 1.0 : t3o < 1.5 ? aEx.x : t3o < 2.5 ? (abs(aEx.y - 1.0) < 0.5 ? 1.0 : 0.0) : t3o < 3.5 ? aEx.z : t3o < 4.5 ? aEx.w : (aEx.y > 1.5 ? 1.0 : 0.0);\n' +      // 골라 입는 것(모자·머리·치마·배낭)을 이 사람이 입었는가
   ' float t3A = (t3k > 1.5 ? 0.22 + 0.5 * aGo.y : 0.3 + 0.45 * aGo.y) * sin(t3p);\n' +      // 엉덩이·어깨에서 흔드는 각
@@ -620,7 +620,9 @@ const T3 = {
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 2; return t;
   },
   rockMat() { if (this.matRk) return this.matRk; const m = this.matRk = new THREE.MeshLambertMaterial({ vertexColors: true }); m.defines = this.q < 2 ? { T3_MOT: 1 } : {}; m.onBeforeCompile = sh => this.mottle(sh, [0.55, 0.95]); m.customProgramCacheKey = () => 't3rock'; return m; },
-  mat(kind) { if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); if (/^(rock|tetra|wall)/.test(kind) && this.has(kind)) return this.rockMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
+  mat(kind) { if (kind === 'fan' && this.grassU) return this.fanMat(); if (/^(tree|pine|bush|reed)/.test(kind) && this.grassU) return this.swayMat(); if (/^(rock|tetra|wall)/.test(kind) && this.has(kind)) return this.rockMat(); for (const L of this.libs()) { try { if (L.info(kind)) { const m = L.mat(kind); if (m) return m; } } catch (e) { } } return this.matP; },
+  // 난간·돌담이 서 있는 자리인가 (풀·들꽃이 뚫고 나오지 않게). pad: 심을 것의 반폭
+  isSolid(i, om, pad) { const a = this.rt.t3.solid && this.rt.t3.solid[i]; if (a) for (let q = 0; q < a.length; q += 2) if (om > a[q] - pad && om < a[q + 1] + pad) return true; return false; },
   // 코스 전체의 사물 목록을 한 번 만든다: 칸마다 [종류, 옆, 높이, 크기, 돌림, 모양번호]
   buildProps(rt, P) {
     if (rt.t3.props) return;
@@ -635,8 +637,9 @@ const T3 = {
       if (rot != null && f.unit !== 'm' && /^(rock|tree|pine|bush|reed)/.test(k)) om = this.clearRoad(i, k, v, om, h, rot);
       const y = y0 != null ? y0 : Math.abs(om) <= 4.42 ? rt.elev[i] : this.hAt(i, om); this.xz(i, om, o2);
       const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, lat: om, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
+      const sw = /^barrier/.test(k) ? 0.3 : k === 'wall' ? 0.36 : 0; if (sw) for (const q of [(i + n - 1) % n, i]) (solid[q] || (solid[q] = [])).push(om - sw, om + sw);      // 난간·돌담이 차지한 자리(4 m 라 두 칸)
       (list[i] || (list[i] = [])).push(e); return e;
-    };
+    }, solid = rt.t3.solid = new Array(n);
     const has = k => this.has(k), sea = rt.def.scene === 'causeway' && has('tetra');
     if (sea) for (let i = 0; i < n; i++) for (const side of [-1, 1]) for (const o of [7.4, 9.0, 10.6]) if (r() < 0.45) { const om = side * (o + r() * 0.9), h = 1.5 + r() * 0.5; add(i, 'tetra', om, h, 0, Math.max(this.hAt(i, om), this.wl - 0.7) - 0.35); const e = list[i][list[i].length - 1]; e.om = om; e.near = 36; e.far = o < 8 ? 260 : 130; }      // 테트라포드: 72 m 밖은 단순한 모양, 바깥 두 줄은 260 m 까지만
     for (let i = 0; i < n; i++) {
@@ -653,12 +656,13 @@ const T3 = {
       }
     }
     const blk = this.extras(rt, P, add, singles, r);
+    for (let i = 0; i < n; i++) if (solid[i] && list[i]) list[i] = list[i].filter(e => /^(fence|guard)/.test(e.k) ? !solid[i].some(o => o * e.lat > 0) : !/^(reed|bush|rock)/.test(e.k) || !this.isSolid(i, e.lat, 0.3 * e.s));      // 난간에 걸친 갈대·덤불, 난간 뒤 구경꾼 자리를 지나는 울타리
     for (const [i, a] of blk) if (list[i]) list[i] = list[i].filter(e => { if (e.om === undefined || !/^(tree|pine|bush|rockB)/.test(e.k)) return true; for (let q = 0; q < a.length; q += 2) if (e.om > a[q] && e.om < a[q + 1]) return false; return true; });      // 건물 자리에 먼저 서 있던 나무는 뺀다
     for (let i = 0; i < n; i++) {
       if (!P.trees) continue; const bl = blk.get(i);
       for (let side = -1; side <= 1; side += 2) {      // 길섶의 풀포기·작은 돌 (가까운 곳을 덜 휑하게)
         if (r() > 0.62) continue;
-        const om = side * (4.75 + r() * r() * 17), y = this.hAt(i, om); if (P.water && (side > 0 || P.water.both) && y < this.wl + 0.2) continue;
+        const om = side * (4.75 + r() * r() * 17), y = this.hAt(i, om); if (P.water && (side > 0 || P.water.both) && y < this.wl + 0.2 || this.isSolid(i, om, 0.25)) continue;
         let k = P.tuft[Math.floor(r() * P.tuft.length)]; if (P.snow && k === 'bush' && this.hAt(i, om) > rt.minE + span * 0.5) k = 'rock'; add(i, k, om, /^rock/.test(k) ? 0.25 + r() * 0.4 : 0.28 + r() * 0.5); const t = list[i][list[i].length - 1]; t.tuft = 1; t.y -= 0.03;
       }
       for (let side = -1; side <= 1; side += 2) {
@@ -712,7 +716,8 @@ const T3 = {
     if (theme === 'river' && has('apt')) { const city = id === 'hangang';
       for (let i = 30; i < n - 40; i += 28) { for (const side of city ? [1, -1] : [1]) { if (!zone(i, 520, side * 9.1, city ? 0.42 : 0.6)) continue;
         const off = side > 0 ? P.water.to + 75 : -150, tower = city && has('office') && zone(i, 900, 2.2 + side, 0.62), k = tower ? 'office' : 'apt', v = Math.floor(g3hash(Math.floor(i / 140), side + 3) * 3);
-        for (let row = 0; row < (tower ? 1 : 2); row++) house(i + row * 9, k, off + side * row * (70 + r() * 20) + (r() - 0.5) * 14, 14, { v: tower ? Math.floor(r() * 3) : v }); } } }
+        if (tower) { if (r() < 0.8) { const lone = r() < 0.22; house(i + Math.floor(r() * 8), lone ? 'apt' : k, off + side * r() * 46, 14, { v: Math.floor(r() * 3), far1: 1, sy: lone ? 1 : 0.62 + r() * r() * 0.75 }); } if (r() < 0.6) house(i + 14, k, off + side * (95 + r() * 60), 14, { v: Math.floor(r() * 3), far1: 1, sy: 0.75 + r() * 0.6 }); }      // 빌딩숲: 높이·간격·모양이 제각각이고 뒷줄이 겹친다
+        else for (let row = 0; row < 2; row++) house(i + row * 9, k, off + side * row * (70 + r() * 20) + (r() - 0.5) * 14, 14, { v, far1: 1 }); } } }
     // --- 송전탑 ---
     if (has('pylon') && (id === 'river' || theme === 'hills')) for (let i = 180; i < n - 100; i += 330 + Math.floor(r() * 80)) for (const side of [-1, 1]) { const om = side * (70 + r() * 60); if (dry(i, om)) house(i, 'pylon', om, 9); }
     // --- 명소 ---
@@ -728,7 +733,7 @@ const T3 = {
     // --- 아치 둘레: 울타리·구경꾼·깃발·천막 ---
     const flatNear = (i, om) => Math.abs(this.hAt(i, om) - rt.elev[i]) < 1.3 && dry(i, om), bars = ['barrierR', 'barrierW', 'barrierB'], nCloth = has('flag:cloth') ? (this.info('flag:cloth').variants || 1) : 0;
     if ((theme === 'forest' || theme === 'blossom') && has('gate')) for (const f of [0.2, 0.66]) { const i = Math.floor(n * f); for (const side of [-1, 1]) if (flatNear(i, side * 10)) { put(i, 'gate', side * 10); break; } }
-    const fan = (i, om, k) => { if (!flatNear(W(i), om)) return; put(i, 'fan', om, null, { near: 24, anim: 'bob', ph: r() * 6.283, amp: k * (0.4 + r() * 0.6) }); };
+    const fv = [0, 4]; const fan = (i, om, k) => { if (!flatNear(W(i), om)) return; put(i, 'fan', om, null, { v: fv[om > 0 ? 1 : 0]++ * 3 % 8 + (r() < 0.5 ? 8 : 0), near: 15, anim: 'bob', ph: r() * 6.283, amp: k * (0.4 + r() * 0.6) }); };
     for (const s of singles) { if (!s.arch || !has('fan')) continue; const T = { finish: [40, 14, 3], kom: [70, 8, 2], sprint: [24, 8, 2] }[s.type]; if (!T) continue;
       for (let d = -T[0]; d <= T[1]; d++) { const i = W(s.i + d), close = d > -16;
         for (const side of [-1, 1]) {
@@ -832,9 +837,9 @@ const T3 = {
       for (const p of L) {
         if (p.tuft && (j - camSeg > 110 || this.q > 1)) continue;      // 풀포기는 220 m 안쪽만
         if (p.far && j - camSeg > p.far * (this.q || this.mobile ? 0.6 : 1)) continue;
-        const dj = j - camSeg, ld = Math.min(p.near ? (dj > p.near || dj < -8 ? 1 : 0) : p.tuft && dj > 30 ? 1 : lod, p.lods - 1), b = this.bucket(p.k, ld ? (p.lin ? p.v : p.near ? p.v % 4 : 0) : p.near && (this.q || this.mobile) ? p.v % 8 : p.v, ld); if (b.n >= b.cap) continue;      // 먼 것은 모양을 하나로 (그리기 호출을 줄인다)
+        const dj = j - camSeg, ld = Math.min(p.near ? (dj > (p.k === 'fan' && (this.q || this.mobile) ? 9 : p.near) || dj < -5 ? 1 : 0) : p.tuft && dj > 30 ? 1 : lod, p.lods - 1), b = this.bucket(p.k, ld ? (p.lin || p.far1 ? p.v : p.near ? p.v % (p.k === 'fan' ? 8 : 4) : 0) : p.near && (this.q || this.mobile) ? p.v % 8 : p.v, ld); if (b.n >= b.cap) continue;      // 먼 것은 모양을 하나로 (그리기 호출을 줄인다)
         const a = b.a, w = b.n++ * 16, th = (p.rot == null ? -h + (p.flip ? Math.PI : 0) : p.rot) + (p.yaw || 0), c = Math.cos(th) * p.s, s = Math.sin(th) * p.s, X = p.x + ddx, Z = p.z + ddz;
-        a[w] = c; a[w + 1] = 0; a[w + 2] = -s; a[w + 3] = 0; a[w + 4] = 0; a[w + 5] = p.s; a[w + 6] = 0; a[w + 7] = 0;
+        a[w] = c; a[w + 1] = 0; a[w + 2] = -s; a[w + 3] = 0; a[w + 4] = 0; a[w + 5] = p.sy ? p.s * p.sy : p.s; a[w + 6] = 0; a[w + 7] = 0;
         a[w + 8] = s; a[w + 9] = p.lin ? -Math.cos(th + h) * gr * p.s : 0; a[w + 10] = c; a[w + 11] = 0; a[w + 12] = X; a[w + 13] = p.y; a[w + 14] = Z; a[w + 15] = 1;      // 난간·담은 길의 기울기를 따라 눕힌다
         if (b.ns >= 0) { const qx = X - scx, qy = p.y + p.s * 0.5 - scy, qz = Z - scz, m = lim + p.s * 0.75;
           if (Math.abs(qx * rX + qz * rZ) < m && Math.abs(qx * uX + qy * uY + qz * uZ) < m) { const v = b.ns++ * 16; if (v !== w) for (let t = 0; t < 16; t++) { const e = a[v + t]; a[v + t] = a[w + t]; a[w + t] = e; } } }
@@ -904,11 +909,11 @@ const T3 = {
     const rt = this.rt, G = rt.t3.grass || (rt.t3.grass = new Array(rt.n)); if (G[i]) return G[i];
     const P = this.P, pc = this.pc, r = rng(i * 7919 + this.seed), out = [], o2 = this.v3, cc = this.v2c, h = pc.hd[i], fl = P.flowers, span = this.tc.span;
     if (P.trees) for (let side = -1; side <= 1; side += 2) for (let k = 0; k < 15; k++) {
-      const u = r(), om = side * (4.5 + u * u * 19), t = r(), sz = (0.75 + r() * 0.9) * (0.62 + 0.38 * Math.min(1, u * 4)), rot = r() * 6.283, br = 0.72 + r() * 0.3, y = this.hAt(i, om);
+      const u = r(), om = side * (4.5 + u * u * 19), t = r(), sz = (0.75 + r() * 0.9) * (0.62 + 0.38 * Math.min(1, u * 4)), rot = r() * 6.283, br = 0.72 + r() * 0.3, y = this.hAt(i, om); if (this.isSolid(i, om, 0.22 * sz)) continue;
       if (P.water && side > 0 && y < this.wl + 0.25) continue; if (P.snow && (y - rt.minE) / span > 0.62 + r() * 0.35) continue;
       this.xz(i, om, o2); const x = o2.x + Math.sin(h) * t * SEG, z = o2.z - Math.cos(h) * t * SEG;
       if (fl && !(P.snow && (y - rt.minE) / span > 0.5) && g3noise(i * SEG / 26 + this.seed, side * 3.7 + om / 14) > 0.56 && r() < 0.55) { cc.set(fl[Math.floor(r() * fl.length)]); out.push(x, z, y, sz * 1.1, rot, cc.r, cc.g, cc.b, 1); if (r() < 0.5) continue; }
-      this.tcol(i, om, y, 0, cc); out.push(x, z, y, sz, rot, cc.r * br * 1.06, cc.g * br, cc.b * br * 0.9, 0);
+      this.tcol(i, om, y, 0, cc); out.push(x, z, y, sz, rot, cc.r * br * 0.94, cc.g * br * 0.94, cc.b * br * 0.76, 0);
     }
     return G[i] = new Float32Array(out);
   },
@@ -965,6 +970,14 @@ const T3 = {
       this.wkM = im(g, m, cap); this.wkM.receiveShadow = true; this.wkC = new THREE.Color();
     }
     this.pt2 = { x: 0, y: 0, z: 0, h: 0, g: 0 }; this.sA = { x: 0, z: 0 }; this.sB = { x: 0, z: 0 };
+  },
+  // 구경꾼 재질: 팔 꼭짓점의 aArm = (흔드는 폭, 축 a, 축 b, 1 옆으로 흔들기 · 2 손뼉)을 보고 어깨나 팔꿈치에서 돌린다. 사람마다 선 자리로 박자를 어긋나게 한다
+  fanMat() {
+    if (this.fanMt) return this.fanMt; const m = this.fanMt = new THREE.MeshLambertMaterial({ vertexColors: true }), u = this.grassU;
+    m.onBeforeCompile = sh => { sh.uniforms.uFanT = u; sh.vertexShader = 'attribute vec4 aArm; uniform float uFanT;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n float t3fp = 0.0;\n#ifdef USE_INSTANCING\n t3fp = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.73) * 6.283;\n#endif\n float t3fa = aArm.x * (sin(uFanT * (aArm.w > 1.5 ? 15.0 : 6.5 + sin(t3fp * 3.0) * 1.6) + t3fp) + 0.25 * sin(uFanT * 2.3 + t3fp * 2.0)), t3fc = cos(t3fa), t3fs = sin(t3fa);\n if (aArm.w > 1.5) objectNormal.xz = vec2(objectNormal.x * t3fc - objectNormal.z * t3fs, objectNormal.x * t3fs + objectNormal.z * t3fc); else objectNormal.yz = vec2(objectNormal.y * t3fc - objectNormal.z * t3fs, objectNormal.y * t3fs + objectNormal.z * t3fc);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (aArm.w > 1.5) { vec2 q = transformed.xz - aArm.yz; transformed.xz = aArm.yz + vec2(q.x * t3fc - q.y * t3fs, q.x * t3fs + q.y * t3fc); } else { vec2 q = transformed.yz - aArm.yz; transformed.yz = aArm.yz + vec2(q.x * t3fc - q.y * t3fs, q.x * t3fs + q.y * t3fc); }'); };
+    return m;
   },
   // 바퀴가 도는 재질: T3Life 의 탈것 모델은 바퀴 꼭짓점에 aWh(굴대의 y·z, 1)를 달고 있다. u = { value: 돈 각 }. 차마다 따로 만든다(속도가 달라서)
   spinMat(u) {

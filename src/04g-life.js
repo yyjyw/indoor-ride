@@ -24,7 +24,7 @@ const T3Life = (() => {
   const PI = Math.PI, WHITE = [1, 1, 1];
 
   /* --- 삼각형 모으기 (04e 와 같은 꼴. 넓이가 0 인 삼각형은 버린다: 끝이 뾰족한 대롱에서 생긴다) --- */
-  function Buf() { this.p = []; this.n = []; this.c = []; }
+  function Buf() { this.p = []; this.n = []; this.c = []; this.ar = null; }
   Buf.prototype.tri = function (a, b, c, ca, cb, cc, na, nb, nc) {
     const x = cross(sub(b, a), sub(c, a)); if (Math.hypot(x[0], x[1], x[2]) < 1e-9) return;
     if (!na) na = nb = nc = nrm(x);
@@ -52,15 +52,17 @@ const T3Life = (() => {
     // 바퀴(b.wh): 꼭짓점마다 aWh = (굴대의 y, z, 1). 굴대는 X 축과 나란하다(앞 = -Z 로 돌린 뒤). 바퀴가 아닌 꼭짓점은 0
     let WH = null; const WA = [];
     if (b.wh) { WH = new Float32Array(p.length); for (let k = 0; k < b.wh.length; k += 2) { const f = b.wh[k], t = b.wh[k + 1]; let cy = 0, cz = 0; for (let i = f; i < t; i += 3) { cy += p[i + 1]; cz += p[i + 2]; } cy /= (t - f) / 3; cz /= (t - f) / 3; for (let i = f; i < t; i += 3) { WH[i] = cy; WH[i + 1] = cz; WH[i + 2] = 1 + k / 2; } } }
+    // 팔(b.ar = [시작, 끝, [폭, 축 a, 축 b, 종류], ...]): 구경꾼 재질이 흔든다. 팔이 아닌 꼭짓점은 (0, 0, 0, 1)
+    let AR = null; const AA = []; if (b.ar) { AR = new Uint8Array(p.length / 3); for (let k = 0; k < b.ar.length; k += 3) for (let i = b.ar[k] / 3; i < b.ar[k + 1] / 3; i++) AR[i] = k / 3 + 1; }
     for (let i = 0, nv = p.length / 3; i < nv; i++) {
-      const a = i * 3, key = q(p[a]) + ',' + q(p[a + 1]) + ',' + q(p[a + 2]) + ',' + Math.round(n[a] * 100) + ',' + Math.round(n[a + 1] * 100) + ',' + Math.round(n[a + 2] * 100) + ',' + Math.round(c[a] * 500) + ',' + Math.round(c[a + 1] * 500) + ',' + Math.round(c[a + 2] * 500);
+      const a = i * 3, key = (AR ? AR[i] + '/' : '') + q(p[a]) + ',' + q(p[a + 1]) + ',' + q(p[a + 2]) + ',' + Math.round(n[a] * 100) + ',' + Math.round(n[a + 1] * 100) + ',' + Math.round(n[a + 2] * 100) + ',' + Math.round(c[a] * 500) + ',' + Math.round(c[a + 1] * 500) + ',' + Math.round(c[a + 2] * 500);
       let k = map.get(WH ? key + ',' + WH[a + 2] : key);
-      if (k === undefined) { k = P.length / 3; map.set(WH ? key + ',' + WH[a + 2] : key, k); P.push(p[a], p[a + 1], p[a + 2]); N.push(n[a], n[a + 1], n[a + 2]); C.push(c[a], c[a + 1], c[a + 2]); if (WH) WA.push(WH[a], WH[a + 1], WH[a + 2] ? 1 : 0); }
+      if (k === undefined) { k = P.length / 3; map.set(WH ? key + ',' + WH[a + 2] : key, k); P.push(p[a], p[a + 1], p[a + 2]); N.push(n[a], n[a + 1], n[a + 2]); C.push(c[a], c[a + 1], c[a + 2]); if (WH) WA.push(WH[a], WH[a + 1], WH[a + 2] ? 1 : 0); if (AR) { const A = AR[i] ? b.ar[(AR[i] - 1) * 3 + 2] : [0, 0, 0, 1]; AA.push(A[0], A[1], A[2], A[3]); } }
       idx.push(k);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-    if (WH) g.setAttribute('aWh', new THREE.Float32BufferAttribute(WA, 3));
+    if (WH) g.setAttribute('aWh', new THREE.Float32BufferAttribute(WA, 3)); if (AR) g.setAttribute('aArm', new THREE.Float32BufferAttribute(AA, 4));
     g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
     return g;
   }
@@ -103,10 +105,11 @@ const T3Life = (() => {
   function tube(b, pts, rad, sides, cols, o) {
     o = o || {}; const n = pts.length, rings = [], one = typeof cols[0] === 'number', ref = o.ref || (Math.abs(nrm(sub(pts[n - 1], pts[0]))[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]);
     for (let i = 0; i < n; i++) {
-      const t = nrm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])), u = nrm(cross(ref, t)), v = cross(t, u), R = [], r = rad[i], ru = r.length ? r[0] : r, rv = r.length ? r[1] : r, z = ru * rv === 0;
+      const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), t = nrm(sub(pts[i1], pts[i0])), u = nrm(cross(ref, t)), v = cross(t, u), R = [], r = rad[i], ru = r.length ? r[0] : r, rv = r.length ? r[1] : r, z = ru * rv === 0;
+      let sl = 0; if (o.sl) { const d = sub(pts[i1], pts[i0]), m = q => q.length ? (q[0] + q[1]) / 2 : q; sl = -(m(rad[i1]) - m(rad[i0])) / (Math.hypot(d[0], d[1], d[2]) || 1); }      // o.sl: 굵기가 변하는 만큼 법선을 눕힌다(둥근 어깨)
       for (let k = 0; k < sides; k++) {
         const a = k / sides * 2 * PI + (o.rot || 0), cs = Math.cos(a), sn = Math.sin(a), ncs = z ? cs : cs * rv, nsn = z ? sn : sn * ru;
-        R.push({ p: [pts[i][0] + cs * ru * u[0] + sn * rv * v[0], pts[i][1] + cs * ru * u[1] + sn * rv * v[1], pts[i][2] + cs * ru * u[2] + sn * rv * v[2]], n: nrm([ncs * u[0] + nsn * v[0], ncs * u[1] + nsn * v[1], ncs * u[2] + nsn * v[2]]) });
+        R.push({ p: [pts[i][0] + cs * ru * u[0] + sn * rv * v[0], pts[i][1] + cs * ru * u[1] + sn * rv * v[1], pts[i][2] + cs * ru * u[2] + sn * rv * v[2]], n: sl ? nrm(add(nrm([ncs * u[0] + nsn * v[0], ncs * u[1] + nsn * v[1], ncs * u[2] + nsn * v[2]]), mul(t, sl))) : nrm([ncs * u[0] + nsn * v[0], ncs * u[1] + nsn * v[1], ncs * u[2] + nsn * v[2]]) });
       }
       rings.push(R);
     }
@@ -196,7 +199,7 @@ const T3Life = (() => {
      키 1.72 m 로 만든 다음 고르게 줄이거나 키운다. 앞 = +X, 오른손 = +Z. 변형 번호: 자세 8가지(v % 8) × 옷차림.
      옷차림(바지·치마, 겉옷, 모자, 머리 모양, 안경, 가방·목도리)은 변형 번호로 정해서 16명이 고르게 섞인다. 색만 난수로 뽑는다 */
   const SKINS = ['#f3cfae', '#e8b995', '#d39f77', '#a06d49'], HAIRS = ['#1b1512', '#2b211b', '#4a3323', '#77777b', '#b98a4a'];
-  const TOPS = ['#e5383b', '#ff8a1f', '#f2c230', '#22b07d', '#1f6feb', '#8b5cf6', '#ec4899', '#f4f4f4', '#19b8c9', '#fb7185', '#84cc16', '#2f3a55'];
+  const TOPS = ['#c2403c', '#d67f3c', '#d9b44c', '#3d8f6c', '#3c6ca6', '#6f5f9c', '#c16a8c', '#ecebe5', '#4c97a3', '#d08a82', '#879a5c', '#2f3a50'];
   const PANTS = ['#27324a', '#3a3f4a', '#5b6472', '#7a5a3c', '#1d2026', '#c9b891', '#3b5b8c'];
   const POSES = ['down', 'wave', 'cheer', 'clap', 'phone', 'bell', 'child', 'flag'];
   const ARMS = {             // 오른팔의 [팔꿈치, 손목]. 왼팔은 z 를 뒤집는다
@@ -204,73 +207,105 @@ const T3Life = (() => {
     phone: [[0.14, 1.12, 0.26], [0.27, 1.3, 0.22]], bell: [[0.12, 1.17, 0.26], [0.25, 1.34, 0.26]], fist: [[0.1, 1.14, 0.26], [0.21, 1.37, 0.21]], flag: [[0.08, 1.49, 0.34], [0.13, 1.77, 0.39]]
   };
   const POSE_ARMS = { down: ['down', 'down'], wave: ['wave', 'down'], cheer: ['up', 'up'], clap: ['clap', 'clap'], phone: ['phone', 'down'], bell: ['bell', 'fist'], child: ['up', 'wave'], flag: ['flag', 'down'] };   // [오른팔, 왼팔]
+  /* 머리 만드는 도구(구경꾼·걷는 사람이 함께 쓴다). hy 머리 가운데 높이, hs 머리 크기 배율.
+     ball() 턱으로 갈수록 좁아지는 공, shell(배율, 켤 면(x,y,z), 색, 올림) 머리카락 껍질, zf(y, z) 얼굴 겉면의 x, fq 얼굴에 붙이는 네모, cap(아래 높이, 배율, 꼭대기, 색) 모자, nose() 코 */
+  function headKit(b, hy, hs, skin) {
+    const hc = [0.012, hy, 0], R = [0.098 * hs, 0.128 * hs, 0.084 * hs], shape = from => { for (let i = from; i < b.p.length; i += 3) { const y = (b.p[i + 1] - hy) / R[1]; if (y < 0) { b.p[i + 2] *= 1 + y * 0.3; b.p[i] = 0.012 + (b.p[i] - 0.012) * (1 + y * 0.12) - y * 0.014; } } };
+    const zf = (y, z) => { const yy = y / 0.128, zz = z / (0.084 * (yy < 0 ? 1 + yy * 0.3 : 1)); return 0.012 + (0.098 * Math.sqrt(Math.max(0.05, 1 - yy * yy - zz * zz)) * (yy < 0 ? 1 + yy * 0.12 : 1) - (yy < 0 ? yy * 0.014 : 0)) * hs; };
+    return {
+      zf, ball: () => { const m = b.mark(); blob(b, { c: hc, r: R, d: 1, col: skin }); shape(m); },
+      shell: (k, on, col, dy) => { const I = ico(1), V = I.v, m0 = b.mark(); for (let i = 0; i < I.f.length; i += 3) { const T = [0, 1, 2].map(j => { const o = I.f[i + j] * 3; return [V[o], V[o + 1], V[o + 2]]; }), c = mul(add(add(T[0], T[1]), T[2]), 1 / 3); if (!on(c[0], c[1], c[2])) continue; const P = T.map(v => [hc[0] + v[0] * R[0] * k, hc[1] + (dy || 0) + v[1] * R[1] * k, v[2] * R[2] * k]); b.tri(P[0], P[1], P[2], col, col, col, T[0], T[1], T[2]); } shape(m0); },
+      fq: (y0, y1, z0, z1, col, dx) => { const d = dx || 0.003, p = (y, z) => [zf(y, z) + d, hy + y * hs, z * hs]; b.quad(p(y0, z1), p(y0, z0), p(y1, z0), p(y1, z1), col); },
+      cap: (y0, k, y1, col) => tube(b, [[0.01, hy + y0 * hs, 0], [0.008, hy + 0.075 * hs, 0], [0.004, hy + y1 * 0.86 * hs, 0], [0.002, hy + y1 * hs, 0]], [[0.1 * k * hs, 0.087 * k * hs], [0.092 * k * hs, 0.08 * k * hs], [0.058 * k * hs, 0.05 * k * hs], 0], 9, col, { sl: 1, rot: PI / 9 }),
+      nose: () => { const y0 = hy - 0.028 * hs, y1 = hy + 0.008 * hs, x0 = zf(-0.028, 0), x1 = zf(0.008, 0), t = [x0 + 0.02 * hs, y0 + 0.004, 0], w = 0.013 * hs, nc = mul(skin, 0.93); b.tri([x1, y1, 0], t, [x0 - 0.002, y0, w], nc); b.tri([x1, y1, 0], [x0 - 0.002, y0, -w], t, nc); b.tri([x0 - 0.002, y0, -w], [x0 - 0.002, y0, w], t, mul(skin, 0.75)); }
+    };
+  }
+  function visor(b, hy, hs, zf, col) {      // 모자 챙: 가운데가 긴 부채꼴
+    const y = hy + 0.044 * hs, V = [-0.075, -0.045, 0, 0.045, 0.075], r = (z, k) => [k ? 0.012 + 0.2 * hs - Math.abs(z) * 0.55 * hs : 0.03 * hs + zf(0.044, z * 0.8) - 0.012, y - (k ? 0.016 : 0) - Math.abs(z) * 0.12, z * hs * (k ? 0.86 : 1)];
+    for (let i = 0; i < 4; i++) b.quad2(r(V[i], 0), r(V[i + 1], 0), r(V[i + 1], 1), r(V[i], 1), mul(col, 0.86), mul(col, 0.45));
+  }
   function fan(vr, lod, rnd) {
     const b = new Buf(), pose = POSES[vr % 8], pk = a => hx(a[Math.floor(rnd() * a.length)]), q = (m, k) => (vr * m + k) % 16;
     // 색·체형·옷차림은 lod 와 상관없이 같다 (멀어져 lod 가 바뀌어도 같은 사람)
     const ti = (vr * 5 + (vr >> 3) * 2) % TOPS.length, t2 = (vr * 7 + 3) % TOPS.length, top = hx(TOPS[ti]), col2 = hx(TOPS[t2 === ti ? (t2 + 4) % TOPS.length : t2]), propC = hx(TOPS[(vr * 3 + 1) % TOPS.length]);
-    const skin = pk(SKINS), hair = pk(HAIRS), pants = pk(PANTS), shoe = hx(rnd() < 0.5 ? '#eef0f2' : '#23262c'), child = pose === 'child';
-    const H = child ? 1.18 + rnd() * 0.06 : 1.6 + rnd() * 0.2, wd = 0.92 + rnd() * 0.16, hs = child ? 1.28 : 1;
+    const skin = pk(SKINS), hair = pk(HAIRS), pants = pk(PANTS), shoe = hx(rnd() < 0.5 ? '#dfe1e2' : '#2b2e34'), child = pose === 'child';
+    const H = child ? 1.18 + rnd() * 0.06 : 1.6 + rnd() * 0.2, wd = 0.92 + rnd() * 0.16, hs = child ? 1.24 : 1;
     const bottoms = q(3, 1) < 8 ? 0 : q(3, 1) < 13 ? 1 : 2;                      // 긴 바지 / 반바지 / 치마
     const outfit = q(5, 2) < 6 ? 0 : q(5, 2) < 11 && !child ? 1 : 2;             // 티셔츠 / 앞을 연 겉옷 / 어깨 색이 다른 옷
     const longS = outfit === 1 || q(7, 5) < 6, gear = q(11, 3) < 5 ? 1 : q(11, 3) < 7 ? 2 : 0;      // 긴소매, 모자(1 챙 모자, 2 털모자)
-    const hairdo = bottoms === 2 ? 1 + (vr & 1) : q(13, 6) < 3 ? 1 : q(13, 6) < 6 ? 2 : 0;          // 짧은 머리 / 긴 머리 / 묶은 머리
-    const shades = q(9, 4) < 4, beard = !child && bottoms !== 2 && !hairdo && q(9, 4) > 13, pack = q(15, 7) < 3, scarf = q(15, 7) > 12;
-    const sl = longS ? top : skin, lg = bottoms ? skin : pants, skirtC = vr & 4 ? top : pants, inner = mix(col2, WHITE, 0.5), hairC = gear ? col2 : hair;
-    const PA = POSE_ARMS[pose], hy = 1.6, sy = 1.37, sz = 0.205 * wd;
-    const tc = (i, front) => outfit === 1 ? (front && i < 2 ? inner : top) : outfit === 2 && i > 0 ? col2 : top;     // 몸통 색: i = 0 배, 1 가슴, 2 어깨
+    const hairdo = bottoms === 2 ? 1 + (vr & 1) : q(13, 6) < 3 ? 1 : q(13, 6) < 6 ? 2 : 0, fem = bottoms === 2 || hairdo > 0;          // 짧은 머리 / 긴 머리 / 묶은 머리
+    const shades = q(9, 4) < 4, beard = !child && !fem && q(9, 4) > 13, pack = q(15, 7) < 3, scarf = q(15, 7) > 12;
+    const sl = longS ? top : skin, lg = bottoms ? skin : pants, skirtC = vr & 4 ? mul(top, 0.8) : pants, inner = mix(col2, WHITE, 0.6), hairC = gear ? col2 : hair;
+    const PA = POSE_ARMS[pose], hy = 1.61, sy = 1.372, sz = (fem ? 0.186 : 0.2) * wd, fx = ((vr * 7) % 5 - 2) * 0.032;      // fx: 두 발을 앞뒤로 조금 어긋나게
+    const K = H / (hy + 0.128 * hs), tc = (i, front) => outfit === 1 ? (front ? inner : top) : outfit === 2 && i > 1 ? col2 : top;     // 몸통 색: i = 0 골반, 1 배, 2 가슴, 3 어깨
     const arm = s => { const A = ARMS[PA[s > 0 ? 0 : 1]], e = [A[0][0], A[0][1], s * (A[0][2] + sz - 0.2)], w = [A[1][0], A[1][1], s * (A[1][2] + sz - 0.2)]; return [[0, sy, s * sz], e, w, add(w, mul(nrm(sub(w, e)), 0.075))]; };
     const Hd = arm(1)[3], flagT = [Hd[0] + 0.02, Hd[1] + 0.5, Hd[2] + 0.03];
-    if (lod) {               // 멀리서: 마름모 단면 대롱 몇 개. 색 덩어리와 윤곽(치마·모자·든 깃발)만 남긴다
-      for (const s of [-1, 1]) tube(b, [[0, bottoms ? 0.6 : 0.9, s * 0.09], [0, 0, s * 0.108]], [bottoms ? 0.07 : 0.082, 0.056], 3, lg);
-      if (bottoms) tube(b, [[0, 0.94, 0], [0.005, 0.56, 0]], bottoms === 2 ? [[0.15, 0.235 * wd], [0.23, 0.33 * wd]] : [[0.14, 0.235 * wd], [0.125, 0.23 * wd]], 4, bottoms === 2 ? skirtC : pants, { rot: PI / 4 });      // 반바지·치마(네모 단면)
-      tube(b, [[0, 0.88, 0], [0.012, 1.37, 0], [0.004, 1.5, 0]], [[0.112, 0.172 * wd], [0.125, 0.215 * wd], [0.05, 0.055]], 4, top, { seg: [top, tc(2)] });
-      tube(b, [[0.02, hy - 0.118 * hs, 0], [0.008, hy + 0.04 * hs, 0], [0.003, hy + 0.122 * hs, 0]], [[0.06 * hs, 0.055 * hs], [0.112 * hs, 0.105 * hs], [0.05 * hs, 0.048 * hs]], 4, skin, { colf: (i, k) => i ? hairC : k === 1 || k === 2 ? skin : hair });      // 정수리는 막지 않는다(멀리서는 위에서 볼 일이 없다)
-      for (const s of [-1, 1]) { const A = arm(s); tube(b, [A[0], A[3]], [0.055, 0.04], 3, [top, sl]); }
-      if (pose === 'flag') b.tri2([Hd[0] - 0.012, Hd[1], Hd[2]], [Hd[0] + 0.012, Hd[1], Hd[2]], flagT, hx('#e8e2d0'));
-      if (pose === 'flag') b.quad2([flagT[0], flagT[1], flagT[2]], [flagT[0], flagT[1] - 0.26, flagT[2]], [flagT[0] + 0.03, flagT[1] - 0.27, flagT[2] + 0.36], [flagT[0] + 0.03, flagT[1] - 0.01, flagT[2] + 0.36], propC);
+    // 흔드는 팔: [폭, 축, 축, 종류]. 만세·깃발은 어깨에서, 손 흔들기는 어깨에서 크게, 손뼉은 팔꿈치에서
+    const swing = s => { const k = PA[s > 0 ? 0 : 1], A = arm(s); return k === 'up' || k === 'flag' ? [0.13, sy * K, s * sz * K, 1] : k === 'wave' ? [0.24, sy * K, s * sz * K, 1] : k === 'clap' ? [s * 0.2, A[1][0] * K, A[1][2] * K, 2] : k === 'bell' || k === 'fist' ? [0.09, sy * K, s * sz * K, 1] : null; };
+    const limb = (s, f) => { const m = b.mark(), w = swing(s); f(arm(s)); if (w) (b.ar || (b.ar = [])).push(m, b.mark(), w); };
+    b.ar = [];
+    const flag = two => { const t = flagT, f = (y0, y1, c) => b.quad2([t[0], t[1] - y0, t[2]], [t[0], t[1] - y1, t[2]], [t[0] + 0.03, t[1] - y1 - 0.01, t[2] + 0.36], [t[0] + 0.03, t[1] - y0 - 0.01, t[2] + 0.36], c); f(0, 0.13, propC); f(0.13, 0.26, mix(propC, WHITE, 0.85)); };
+    if (lod) {               // 멀리서: 대롱 몇 개. 색 덩어리와 윤곽(어깨·치마·머리·든 깃발)만 남긴다
+      for (const s of [-1, 1]) tube(b, [[0, bottoms === 2 ? 0.6 : 0.88, s * 0.085], [0.01, 0.5, s * 0.095], [s * fx, 0, s * 0.11]], [bottoms === 2 ? 0.055 : 0.088, 0.06, 0.05], 4, pants, { seg: [bottoms === 2 ? skin : pants, lg] });
+      if (bottoms === 2) tube(b, [[0, 0.94, 0], [0.005, 0.56, 0]], [[0.11, 0.17], [0.2, 0.25]], 5, skirtC);
+      tube(b, [[0, 0.83, 0], [0.01, 1.1, 0], [0.012, 1.3, 0], [0, 1.41, 0], [0.004, 1.5, 0]], [[0.112, 0.168 * wd], [0.108, (fem ? 0.146 : 0.16) * wd], [0.122, (fem ? 0.172 : 0.186) * wd], [0.095, 0.165 * wd], [0.045, 0.05]], 6, top, { rot: PI / 6, sl: 1, colf: (i, k) => tc(i, k === 2) });
+      tube(b, [[0.03, hy - 0.125 * hs, 0], [0.018, hy - 0.06 * hs, 0], [0.004, hy + 0.045 * hs, 0], [0, hy + 0.11 * hs, 0], [0, hy + 0.136 * hs, 0]], [0, [0.085 * hs, 0.074 * hs], [0.106 * hs, 0.09 * hs], [0.07 * hs, 0.06 * hs], 0], 6, skin, { rot: PI / 6, sl: 1, colf: (i, k) => i > 1 ? hairC : k === 2 || k === 1 && i === 0 || k === 3 && i === 0 ? skin : hair });
+      for (const s of [-1, 1]) limb(s, A => { tube(b, [A[0], A[1], A[3]], [0.056, 0.046, 0.034], 4, top, { seg: [top, sl] }); if (s > 0 && pose === 'flag') { b.tri2([Hd[0] - 0.012, Hd[1], Hd[2]], [Hd[0] + 0.012, Hd[1], Hd[2]], flagT, hx('#e8e2d0')); flag(); } });
     } else {
-      for (const s of [-1, 1]) {
-        tube(b, [[0, 0.9, s * 0.085], [0.015, 0.5, s * 0.1], [-0.005, 0.07, s * 0.11]], [[0.085, 0.088], [0.06, 0.062], [0.046, 0.046]], 4, pants, { seg: [bottoms === 2 ? skin : pants, lg] });
-        const z0 = s * 0.11 - 0.052, z1 = s * 0.11 + 0.052;                                                         // 신발: 앞코가 낮은 쐐기
-        hexa(b, [[-0.075, 0, z0], [0.17, 0, z0], [0.17, 0.045, z0], [-0.075, 0.09, z0], [-0.075, 0, z1], [0.17, 0, z1], [0.17, 0.045, z1], [-0.075, 0.09, z1]], shoe, { nb: 1 });
+      for (const s of [-1, 1]) {      // 다리와 신발
+        const an = [s * fx, 0.07, s * 0.108], kn = [0.022 + s * fx * 0.5, 0.49, s * 0.094];
+        if (bottoms === 0) tube(b, [[0, 0.93, s * 0.078], [0.012, 0.72, s * 0.088], kn, an], [[0.08, 0.084], [0.083, 0.08], [0.064, 0.062], [0.058, 0.056]], 6, pants, { sl: 1 });
+        else {
+          tube(b, [[0.014, bottoms === 2 ? 0.66 : 0.6, s * 0.09], kn, [-0.012 + s * fx * 0.8, 0.33, s * 0.1], an], [0.062, 0.052, 0.054, 0.034], 6, skin, { sl: 1 });
+          if (bottoms === 1) tube(b, [[0, 0.93, s * 0.078], [0.012, 0.74, s * 0.09], [0.018, 0.53, s * 0.096]], [[0.08, 0.084], [0.088, 0.088], [0.088, 0.084]], 6, pants, { sl: 1 });
+        }
+        const X = s * fx, Z = s * 0.112; tube(b, [[X - 0.07, 0.045, Z], [X + 0.07, 0.036, Z * 1.06], [X + 0.16, 0.018, Z * 1.1]], [[0.045, 0.04], [0.038, 0.048], [0.018, 0.034]], 5, shoe, { sl: 1, cap: 1 });
       }
-      if (bottoms === 2) tube(b, [[0, 0.94, 0], [0.005, 0.56, 0]], [[0.108, 0.168 * wd], [0.165, 0.235 * wd]], 6, skirtC, { rot: PI / 6 });
-      // 몸통: 6각 대롱(허리 → 가슴 → 어깨 → 목). 옆면 2 가 앞, 5 가 등
-      tube(b, [[0, 0.86, 0], [0.012, 1.28, 0], [0, 1.41, 0], [0.004, 1.452, 0], [0.008, 1.51, 0]], [[0.105, 0.165 * wd], [0.125, 0.2 * wd], [0.1, 0.195 * wd], [0.054, 0.06], [0.046, 0.05]], 6, top, { rot: PI / 6, colf: (i, k) => i === 3 ? skin : tc(i, k === 2) });
-      // 머리: 6각 대롱(턱 끝 → 턱 → 이마 선 → 정수리). 옆면 1~3 이 얼굴이다
-      const face = k => k >= 1 && k <= 3;
-      tube(b, [[0.03, hy - 0.125 * hs, 0], [0.02, hy - 0.072 * hs, 0], [0.008, hy + 0.045 * hs, 0], [0.002, hy + 0.1 * hs, 0], [0.002, hy + 0.128 * hs, 0]], [0, [0.08 * hs, 0.074 * hs], [0.108 * hs, 0.1 * hs], [0.088 * hs, 0.085 * hs], 0], 6, skin,
-        { rot: PI / 6, colf: (i, k) => i >= 2 ? hairC : i === 1 ? (face(k) ? skin : hair) : hairdo === 1 && !face(k) ? hair : beard && face(k) ? hair : skin });
-      // 얼굴: 앞면(옆면 2) 바로 앞에 눈·입 또는 색안경을 붙인다. yr 은 머리 가운데에서 잰 높이(머리 크기 단위)
-      const X1 = 0.02 + 0.0693 * hs, X2 = 0.008 + 0.0935 * hs, fxo = yr => X1 + (X2 - X1) * (yr + 0.072) / 0.117 + 0.006;
-      const fq = (ya, yb, za, zb, col) => b.quad([fxo(ya), hy + ya * hs, zb * hs], [fxo(ya), hy + ya * hs, za * hs], [fxo(yb), hy + yb * hs, za * hs], [fxo(yb), hy + yb * hs, zb * hs], col);
-      const eye = hx('#17130f');
-      if (shades) {
-        fq(-0.024, 0.012, -0.045, 0.045, eye);
-        for (const s of [-1, 1]) { const y0 = hy - 0.012 * hs, y1 = hy + 0.008 * hs, A0 = [fxo(-0.012), y0, s * 0.045 * hs], A1 = [fxo(0.008), y1, s * 0.045 * hs], B0 = [0.014, y0, s * 0.092 * hs], B1 = [0.014, y1, s * 0.094 * hs]; s > 0 ? b.quad(A0, A1, B1, B0, eye) : b.quad(A0, B0, B1, A1, eye); }
-      } else { fq(-0.016, 0.006, 0.017, 0.039, eye); fq(-0.016, 0.006, -0.039, -0.017, eye); }
-      if (!beard) PA[0] === 'down' || pose === 'phone' ? fq(-0.057, -0.046, -0.02, 0.02, mul(skin, 0.62)) : fq(-0.064, -0.044, -0.024, 0.024, hx('#7a2a2a'));     // 다문 입 / 소리치는 입
-      if (gear === 1) { const y = hy + 0.05 * hs, w = 0.08 * hs; b.quad2([0.085 * hs, y, -w], [0.085 * hs, y, w], [0.225 * hs, y - 0.022, w * 0.78], [0.225 * hs, y - 0.022, -w * 0.78], mul(hairC, 0.78)); }   // 모자 챙
-      if (gear === 2) tube(b, [[0, hy + 0.115 * hs, 0], [0, hy + 0.155 * hs, 0], [0, hy + 0.195 * hs, 0]], [0, 0.042 * hs, 0], 3, mix(hairC, WHITE, 0.6));       // 털모자 방울
-      if (hairdo === 1) box(b, -0.108 * hs, 1.37, -0.088 * hs, -0.03, hy - 0.06 * hs, 0.088 * hs, hair, { nb: 1 });                                                  // 어깨까지 내려오는 머리
-      if (hairdo === 2) tube(b, [[-0.08 * hs, hy + 0.05 * hs, 0], [-0.17 * hs, hy + 0.01 * hs, 0], [-0.155 * hs, hy - 0.17 * hs, 0]], [0.036 * hs, 0.04 * hs, 0.012], 3, hair);   // 묶은 머리
-      for (const s of [-1, 1]) tube(b, arm(s), [0.054, 0.045, 0.035, 0.037], 4, top, { seg: [top, sl, skin], cap: 1, capc: skin });
-      if (pack) box(b, -0.18, 1.03, -0.12, -0.1, 1.37, 0.12, { side: mul(propC, 0.8), top: propC }, { nb: 1 });
-      if (scarf) {
-        tube(b, [[0.004, 1.425, 0], [0.008, 1.5, 0]], [[0.086, 0.092], [0.07, 0.074]], 6, propC, { rot: PI / 6 });
-        b.quad([0.098, 1.44, 0.085], [0.098, 1.44, 0.015], [0.134, 1.3, 0.015], [0.134, 1.3, 0.085], propC); b.quad([0.134, 1.3, 0.085], [0.134, 1.3, 0.015], [0.128, 1.17, 0.015], [0.128, 1.17, 0.085], mix(propC, WHITE, 0.75));
-      }
-      if (pose === 'phone') box(b, Hd[0] + 0.02, Hd[1] - 0.05, Hd[2] - 0.042, Hd[0] + 0.037, Hd[1] + 0.11, Hd[2] + 0.042, { side: hx('#1b1d22'), back: hx('#9fd3ff') }, { nb: 1 });
-      if (pose === 'bell') tube(b, [[Hd[0], Hd[1] - 0.03, Hd[2]], [Hd[0] + 0.01, Hd[1] - 0.19, Hd[2]]], [0.026, 0.055], 4, hx('#d9a441'), { cap: 1, capc: hx('#6b4a1c') });
-      if (pose === 'flag') {
-        const t = flagT, f = (y0, y1, c) => b.quad2([t[0], t[1] - y0, t[2]], [t[0], t[1] - y1, t[2]], [t[0] + 0.03, t[1] - y1 - 0.01, t[2] + 0.36], [t[0] + 0.03, t[1] - y0 - 0.01, t[2] + 0.36], c);
-        tube(b, [[Hd[0], Hd[1] - 0.12, Hd[2]], t], [0.012, 0.01], 3, hx('#e8e2d0')); f(0, 0.13, propC); f(0.13, 0.26, mix(propC, WHITE, 0.85));
-      }
+      if (bottoms === 2) tube(b, [[0, 0.96, 0], [0.002, 0.8, 0], [0.006, 0.55, 0]], [[0.105, 0.155 * wd], [0.14, 0.196 * wd], [0.178, 0.232 * wd]], 9, skirtC, { rot: PI / 9, sl: 1 });
+      // 몸통: 골반 → 허리 → 가슴 → 어깨 → 목. 8각이고 옆면 3 이 앞
+      const wa = fem ? 0.138 : 0.157, ch = fem ? 0.172 : 0.186;
+      tube(b, [[0, bottoms === 2 ? 0.9 : 0.835, 0], [0.004, 1.06, 0], [0.014, 1.27, 0], [0.004, 1.385, 0], [0, 1.445, 0], [0.004, 1.475, 0]], [[0.128, 0.194 * Math.max(1, wd)], [0.112, wa * wd], [0.126, ch * wd], [0.108, 0.176 * wd], [0.074, 0.108], [0.052, 0.056]], 8, top, { rot: PI / 8, sl: 1, colf: (i, k) => tc(i, k === 3) });
+      tube(b, [[0, 1.45, 0], [0.012, 1.55, 0]], [[0.05, 0.052], [0.046, 0.046]], 6, mul(skin, 0.86));      // 목
+      // 머리: 턱으로 갈수록 좁아지는 공 + 머리카락 껍질
+      const { ball, shell, zf, fq, cap, nose } = headKit(b, hy, hs, skin); ball();
+      const hairOn = hairdo ? (x, y) => y > 0.42 || x < 0.12 && y > -0.75 : (x, y) => y > 0.42 || x < 0.14 && y > -0.36;
+      shell(1.1, gear ? (x, y, z) => hairOn(x, y, z) && y < 0.4 : hairOn, hair);
+      if (beard) shell(1.04, (x, y) => x > 0.1 && y < -0.42, mul(hair, 1.15));
+      // 얼굴: 눈썹·눈·코·입
+      const dark = hx('#241a15'), lip = mix(mul(skin, 0.7), hx('#a8443f'), 0.45);
+      if (shades) { fq(-0.012, 0.024, 0.006, 0.05, hx('#15171b'), 0.008); fq(-0.012, 0.024, -0.05, -0.006, hx('#15171b'), 0.008); fq(0.008, 0.02, -0.01, 0.01, hx('#15171b'), 0.009); }
+      else for (const s of [-1, 1]) { const a = s * 0.021, c = s * 0.041; fq(-0.002, 0.014, Math.min(a, c), Math.max(a, c), dark); fq(0.027, 0.034, Math.min(a, c) - 0.003, Math.max(a, c) + 0.003, mix(hair, skin, 0.25)); }
+      nose();
+      if (!beard) PA[0] === 'down' || pose === 'phone' ? fq(-0.062, -0.054, -0.019, 0.019, lip) : (fq(-0.07, -0.05, -0.019, 0.019, hx('#5e2522')), fq(-0.054, -0.05, -0.016, 0.016, hx('#e9e2da'), 0.004));     // 다문 입 / 소리치는 입
+      if (gear === 1) { cap(0.03, 1.12, 0.147, hairC); visor(b, hy, hs, zf, hairC); }   // 모자와 챙
+      if (gear === 2) { cap(0.014, 1.15, 0.155, hairC); tube(b, [[0.01, hy + 0.012 * hs, 0], [0.01, hy + 0.045 * hs, 0]], [[0.12 * hs, 0.105 * hs], [0.119 * hs, 0.104 * hs]], 9, mul(hairC, 0.8), { rot: PI / 9 }); blob(b, { c: [0.004, hy + 0.165 * hs, 0], r: [0.034 * hs, 0.034 * hs, 0.034 * hs], col: mix(hairC, WHITE, 0.65) }); }       // 털모자와 방울
+      if (hairdo === 1) tube(b, [[-0.04 * hs, hy + 0.03 * hs, 0], [-0.062 * hs, hy - 0.09 * hs, 0], [-0.075 * hs, hy - 0.2 * hs, 0], [-0.07 * hs, hy - 0.27 * hs, 0]], [[0.07 * hs, 0.09 * hs], [0.062 * hs, 0.1 * hs], [0.045 * hs, 0.092 * hs], [0.016, 0.06 * hs]], 7, hair, { sl: 1, cap: 1 });      // 어깨까지 내려오는 머리
+      if (hairdo === 2) tube(b, [[-0.08 * hs, hy + 0.04 * hs, 0], [-0.145 * hs, hy + 0.03 * hs, 0], [-0.17 * hs, hy - 0.06 * hs, 0], [-0.15 * hs, hy - 0.19 * hs, 0]], [0.026 * hs, 0.034 * hs, 0.036 * hs, 0.008], 5, hair, { sl: 1 });   // 묶은 머리
+      for (const s of [-1, 1]) limb(s, A => {      // 팔: 어깨 → (소매 끝) → 팔꿈치 → 손목 → 손
+        const S = A[0], E = A[1], W = A[2], d = nrm(sub(W, E)), mid = mix(S, E, 0.62), in0 = [0, sy + 0.012, s * (sz - 0.075)], k = fem ? 0.88 : 1;
+        if (longS) tube(b, [in0, S, E, W], [0.05, 0.063 * k, 0.05 * k, 0.038 * k], 5, top, { sl: 1 });
+        else { tube(b, [mix(S, E, 0.4), E, W], [0.046 * k, 0.042 * k, 0.029 * k], 5, skin, { sl: 1 }); tube(b, [in0, S, mid], [0.05, 0.064 * k, 0.06 * k], 5, top, { sl: 1 }); }
+        if (E[1] > S[1]) blob(b, { c: S, r: [0.058 * k, 0.064 * k, 0.06 * k], col: top });      // 들어 올린 팔: 어깨를 둥글게 잇는다
+        const c = add(W, mul(d, 0.034)), g = pose === 'flag' && s > 0 || pose === 'bell'; blob(b, { c, r: g ? [0.036, 0.036, 0.036] : [0.026 + Math.abs(d[0]) * 0.034, 0.026 + Math.abs(d[1]) * 0.034, 0.022 + Math.abs(d[2]) * 0.034], col: skin });
+        if (s > 0 && pose === 'phone') box(b, Hd[0] + 0.012, Hd[1] - 0.05, Hd[2] - 0.04, Hd[0] + 0.024, Hd[1] + 0.1, Hd[2] + 0.04, { side: hx('#1b1d22'), back: hx('#9fd3ff') });
+        if (pose === 'bell' && s > 0) tube(b, [[Hd[0], Hd[1] - 0.03, Hd[2]], [Hd[0] + 0.01, Hd[1] - 0.19, Hd[2]]], [0.026, 0.055], 5, hx('#c9983f'), { cap: 1, capc: hx('#6b4a1c') });
+        if (s > 0 && pose === 'flag') { tube(b, [[Hd[0], Hd[1] - 0.12, Hd[2]], flagT], [0.011, 0.009], 3, hx('#e8e2d0')); flag(); }
+      });
+      if (pack) { box(b, -0.215, 1.0, -0.115, -0.1, 1.35, 0.115, { side: mul(propC, 0.7), top: mul(propC, 0.9) }); box(b, -0.245, 1.04, -0.085, -0.215, 1.19, 0.085, mul(propC, 0.55)); for (const s of [-1, 1]) { const z = s * 0.1; b.quad([0.118, 1.12, z + 0.016], [0.118, 1.12, z - 0.016], [0.096, 1.4, z - 0.016], [0.096, 1.4, z + 0.016], mul(propC, 0.55)); } }
+      if (scarf) { tube(b, [[0.004, 1.42, 0], [0.006, 1.47, 0], [0.012, 1.51, 0]], [[0.1, 0.125], [0.098, 0.104], [0.066, 0.07]], 8, propC, { rot: PI / 8, sl: 1 }); b.quad2([0.146, 1.2, 0.078], [0.146, 1.2, 0.022], [0.146, 1.3, 0.018], [0.146, 1.3, 0.076], propC); b.quad2([0.146, 1.3, 0.076], [0.146, 1.3, 0.018], [0.102, 1.46, 0.012], [0.102, 1.46, 0.072], propC); }
     }
-    b.xf(0, M4(0, 0, 0, 0, 0, 0, H / (hy + 0.128 * hs)));
+    // 그늘과 옷 주름: 턱 밑·가랑이·옷자락 아래·겨드랑이는 어둡게, 옷은 꼭짓점마다 밝기를 조금 흔든다
+    if (!lod) for (let i = 0; i < b.p.length; i += 3) {
+      const x = b.p[i], y = b.p[i + 1], z = Math.abs(b.p[i + 2]); let k = 1;
+      if (y < 1.47) { const a = Math.sin(y * 37 + x * 23 + b.p[i + 2] * 31 + vr) * 43758.5; k = 0.93 + 0.13 * (a - Math.floor(a)); }
+      if (y < 0.86) k *= 0.8 + 0.2 * Math.min(1, z / 0.12) * Math.min(1, 0.35 + (0.9 - y) * 2.2);
+      if (y > 0.95 && y < 1.32 && z > sz * 0.72 && z < sz + 0.02) k *= 0.84;
+      if (y > 1.44 && y < 1.52 && z < 0.07) k *= 0.84;
+      b.c[i] *= k; b.c[i + 1] *= k; b.c[i + 2] *= k;
+    }
+    b.xf(0, M4(0, 0, 0, 0, 0, 0, K)); if (!b.ar.length) b.ar = [0, 0, [0, 0, 0, 1]];
     return b;
   }
-
   /* --- 깃발·현수막 --- */
   /* 무늬 있는 천. 천은 (u, w) 0~1 네모이고 S(u, w) 가 그 점의 자리다. 무늬 경계선(lines 의 [a, b, c] 는 a·u + b·w = c)으로 천을 볼록한 조각으로 자르고
      조각 가운데에서 pat(u, w) 로 색을 정한다. 경계가 삼각형 격자에 걸리지 않아 무늬가 또렷하다. 양면이고 법선은 곡면에서 구해 부드럽게 접힌다.
@@ -787,28 +822,27 @@ const T3Life = (() => {
     const HEAD = [0, 9, 0], part = (limb, mask, f) => { const b = new Buf(); f(b); toZ(b);
       for (let i = 0; i < b.p.length; i += 3) { const hair = b.c[i] === 2; P.push(b.p[i], b.p[i + 1], b.p[i + 2]); N.push(b.n[i], b.n[i + 1], b.n[i + 2]); hair ? C.push(1, 1, 1) : C.push(b.c[i], b.c[i + 1], b.c[i + 2]); L.push(limb[0], limb[1], limb[2], hair ? 3 + Math.floor(mask / 10) * 10 : mask); } };
     const W = k => [k, k, k];
-    part([0, 0, 0], 2, b => tube(b, [[0, 0.8, 0], [0, 0.96, 0]], [[0.1, 0.16], [0.106, 0.166]], 6, W(0.92), { rot: PI / 6, cap0: 1 }));      // 엉덩이
-    part([0, 0, 0], 1, b => tube(b, [[0, 0.93, 0], [0.012, 1.28, 0], [0, 1.41, 0], [0.004, 1.455, 0]], [[0.107, 0.168], [0.125, 0.2], [0.1, 0.195], [0.054, 0.06]], 6, W(1), { rot: PI / 6, seg: [W(0.94), W(1), W(1.04)] }));      // 몸통
-    part([0, 0, 0], 0, b => tube(b, [[0.004, 1.44, 0], [0.008, 1.51, 0]], [0.05, 0.046], 6, skin, { rot: PI / 6 }));      // 목
-    part(HEAD, 0, b => {      // 머리(옆면 1~3 이 얼굴), 눈
-      const face = k => k >= 1 && k <= 3;
-      tube(b, [[0.03, hy - 0.125, 0], [0.02, hy - 0.072, 0], [0.008, hy + 0.045, 0], [0.002, hy + 0.1, 0], [0.002, hy + 0.128, 0]], [0, [0.08, 0.074], [0.108, 0.1], [0.088, 0.085], 0], 6, skin, { rot: PI / 6, colf: (i, k) => i >= 2 ? HAIR : i === 1 ? (face(k) ? skin : HAIR) : skin });
-      for (const s of [-1, 1]) b.quad([0.103, hy - 0.016, s * 0.039], [0.103, hy - 0.016, s * 0.017], [0.106, hy + 0.006, s * 0.017], [0.106, hy + 0.006, s * 0.039], hx('#17130f'));
+    part([0, 0, 0], 2, b => tube(b, [[0, 0.8, 0], [0, 0.97, 0]], [[0.105, 0.162], [0.1, 0.155]], 8, W(0.88), { rot: PI / 8, cap0: 1 }));      // 엉덩이
+    part([0, 0, 0], 1, b => tube(b, [[0, 0.845, 0], [0.004, 1.06, 0], [0.014, 1.27, 0], [0.004, 1.385, 0], [0, 1.445, 0], [0.004, 1.475, 0]], [[0.134, 0.188], [0.11, 0.152], [0.125, 0.18], [0.107, 0.172], [0.074, 0.106], [0.052, 0.056]], 8, W(1), { rot: PI / 8, sl: 1, seg: [W(0.92), W(1), W(1.03), W(1.03), W(0.82)] }));      // 몸통
+    part([0, 0, 0], 0, b => tube(b, [[0, 1.45, 0], [0.012, 1.55, 0]], [[0.05, 0.052], [0.046, 0.046]], 6, mul(skin, 0.86)));      // 목
+    part(HEAD, 0, b => {      // 머리와 얼굴, 짧은 머리카락
+      const k = headKit(b, hy, 1, skin), dark = hx('#241a15'); k.ball(); k.nose(); k.shell(1.1, (x, y) => y > 0.42 || x < 0.14 && y > -0.36, HAIR);
+      for (const s of [-1, 1]) { const a = s * 0.021, c = s * 0.041; k.fq(-0.002, 0.014, Math.min(a, c), Math.max(a, c), dark); k.fq(0.027, 0.034, Math.min(a, c) - 0.003, Math.max(a, c) + 0.003, mul(dark, 1.8)); }
+      k.fq(-0.062, -0.054, -0.019, 0.019, mix(mul(skin, 0.7), hx('#a8443f'), 0.45));
     });
     // 골라 입는 것들
-    part(HEAD, 15, b => { tube(b, [[0.008, hy + 0.028, 0], [0.006, hy + 0.1, 0], [0.004, hy + 0.146, 0]], [[0.116, 0.108], [0.098, 0.094], 0], 6, W(1), { rot: PI / 6 });      // 모자: 머리 덮개와 챙
-      b.quad2([0.085, hy + 0.036, -0.078], [0.085, hy + 0.036, 0.078], [0.205, hy + 0.022, 0.056], [0.205, hy + 0.022, -0.056], W(0.86)); });
-    part(HEAD, 20, b => tube(b, [[-0.05, hy + 0.07, 0], [-0.072, hy - 0.06, 0], [-0.078, hy - 0.2, 0], [-0.07, hy - 0.27, 0]], [[0.07, 0.1], [0.075, 0.112], [0.062, 0.104], [0.03, 0.07]], 6, HAIR, { rot: PI / 6, cap: 1 }));      // 긴 머리
-    part(HEAD, 50, b => tube(b, [[-0.085, hy + 0.06, 0], [-0.17, hy + 0.03, 0], [-0.2, hy - 0.1, 0]], [0.036, 0.034, 0.014], 5, HAIR, { cap: 1 }));      // 묶은 머리
-    part([0, 0, 0], 32, b => tube(b, [[0, 0.955, 0], [0, 0.78, 0], [0, 0.56, 0]], [[0.11, 0.172], [0.165, 0.215], [0.225, 0.252]], 8, W(0.97), { seg: [W(0.97), W(0.9)] }));      // 치마(걸을 때 다리가 뚫고 나오지 않을 만큼 퍼지게)
-    part([0, 0, 0], 45, b => { box(b, -0.215, 1.06, -0.118, -0.108, 1.4, 0.118, W(0.95)); box(b, -0.24, 1.1, -0.085, -0.215, 1.26, 0.085, W(0.8)); });      // 배낭
-    for (const s of [-1, 1]) {
-      part([s, 0.9, 0], 2, b => tube(b, [[0, 0.9, s * 0.088], [0.006, 0.5, s * 0.095]], [[0.085, 0.088], [0.064, 0.066]], 5, W(0.9), { cap: 1 }));                                   // 허벅지
-      part([s, 0.9, 0.5], 4, b => tube(b, [[0.006, 0.53, s * 0.095], [-0.004, 0.075, s * 0.1]], [[0.062, 0.064], [0.044, 0.044]], 5, skin, { cap0: 1 }));                              // 정강이
-      part([s, 0.9, 0.5], 0, b => { const z0 = s * 0.1 - 0.052, z1 = s * 0.1 + 0.052; hexa(b, [[-0.075, 0, z0], [0.17, 0, z0], [0.17, 0.045, z0], [-0.075, 0.09, z0], [-0.075, 0, z1], [0.17, 0, z1], [0.17, 0.045, z1], [-0.075, 0.09, z1]], shoe); });      // 신발
-      part([-2 * s, 1.38, 0], 1, b => tube(b, [[0, 1.39, s * 0.212], [0, 1.11, s * 0.235]], [0.054, 0.046], 4, W(0.96), { cap: 1, cap0: 1 }));                                           // 위팔
-      part([-2 * s, 1.38, 1.11], 4, b => tube(b, [[0, 1.13, s * 0.235], [0.008, 0.87, s * 0.24]], [0.045, 0.036], 4, skin, { cap0: 1 }));                                               // 아래팔
-      part([-2 * s, 1.38, 1.11], 0, b => tube(b, [[0.008, 0.88, s * 0.24], [0.012, 0.79, s * 0.24]], [0.036, 0.03], 4, skin, { cap: 1 }));                                               // 손
+    part(HEAD, 15, b => { const k = headKit(b, hy, 1, skin); k.cap(0.03, 1.13, 0.15, W(1)); visor(b, hy, 1, k.zf, W(1)); });      // 모자
+    part(HEAD, 20, b => tube(b, [[-0.04, hy + 0.05, 0], [-0.064, hy - 0.08, 0], [-0.077, hy - 0.19, 0], [-0.07, hy - 0.265, 0]], [[0.074, 0.094], [0.066, 0.104], [0.048, 0.096], [0.018, 0.062]], 7, HAIR, { sl: 1, cap: 1 }));      // 긴 머리
+    part(HEAD, 50, b => tube(b, [[-0.08, hy + 0.045, 0], [-0.145, hy + 0.035, 0], [-0.172, hy - 0.05, 0], [-0.155, hy - 0.18, 0]], [0.026, 0.034, 0.036, 0.008], 6, HAIR, { sl: 1 }));      // 묶은 머리
+    part([0, 0, 0], 32, b => tube(b, [[0, 0.955, 0], [0, 0.78, 0], [0, 0.56, 0]], [[0.11, 0.17], [0.165, 0.215], [0.225, 0.252]], 10, W(0.97), { sl: 1, seg: [W(0.97), W(0.9)] }));      // 치마(걸을 때 다리가 뚫고 나오지 않을 만큼 퍼지게)
+    part([0, 0, 0], 45, b => { box(b, -0.225, 1.03, -0.118, -0.108, 1.4, 0.118, { side: W(0.95), top: W(1.15) }); box(b, -0.255, 1.07, -0.085, -0.225, 1.22, 0.085, W(0.75)); for (const s of [-1, 1]) { const z = s * 0.1; b.quad([0.122, 1.12, z + 0.016], [0.122, 1.12, z - 0.016], [0.1, 1.4, z - 0.016], [0.1, 1.4, z + 0.016], W(0.7)); } });      // 배낭과 어깨끈
+    for (const s of [-1, 1]) {      // 마디가 만나는 무릎·팔꿈치에는 공을 넣어 굽혀도 틈이 벌어지지 않게 한다
+      part([s, 0.9, 0], 2, b => { tube(b, [[0, 0.93, s * 0.08], [0.012, 0.72, s * 0.087], [0.01, 0.5, s * 0.094]], [[0.08, 0.082], [0.082, 0.079], [0.07, 0.068]], 6, W(0.95), { sl: 1 }); });      // 허벅지·무릎
+      part([s, 0.9, 0.5], 4, b => { blob(b, { c: [0.01, 0.5, s * 0.094], r: [0.057, 0.057, 0.055], col: skin }); tube(b, [[0.01, 0.51, s * 0.094], [-0.01, 0.34, s * 0.098], [-0.004, 0.07, s * 0.1]], [[0.057, 0.055], [0.056, 0.053], [0.042, 0.041]], 6, skin, { sl: 1 }); });      // 정강이
+      part([s, 0.9, 0.5], 5, b => { const Z = s * 0.1; tube(b, [[-0.075, 0.045, Z], [0.065, 0.036, Z * 1.04], [0.155, 0.018, Z * 1.06]], [[0.045, 0.041], [0.038, 0.048], [0.018, 0.034]], 6, W(1.5), { sl: 1, cap0: 1, cap: 1 }); });      // 신발
+      part([-2 * s, 1.38, 0], 1, b => tube(b, [[0, 1.387, s * 0.13], [0, 1.372, s * 0.2], [0, 1.24, s * 0.222], [0, 1.11, s * 0.234]], [0.05, 0.061, 0.054, 0.05], 6, W(0.97), { sl: 1 }));      // 위팔
+      part([-2 * s, 1.38, 1.11], 4, b => { blob(b, { c: [0, 1.11, s * 0.234], r: [0.047, 0.047, 0.047], col: skin }); tube(b, [[0, 1.12, s * 0.234], [0.01, 0.835, s * 0.24]], [0.045, 0.03], 6, skin, { sl: 1 }); });      // 팔꿈치·아래팔
+      part([-2 * s, 1.38, 1.11], 0, b => blob(b, { c: [0.014, 0.82, s * 0.24], r: [0.036, 0.056, 0.027], col: skin }));      // 손
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aLimb', new THREE.Float32BufferAttribute(L, 4));
@@ -818,7 +852,7 @@ const T3Life = (() => {
   /* --- 종류 표. size 는 [x, y, z] 겉치수(m). 묻힌 기둥 밑동(y < 0)과 물 아래는 높이에 넣지 않았다 --- */
   const I = (variants, lods, rot, size, o) => Object.assign({ unit: 'm', variants, lods, shadow: true, rot, size }, o);
   const INFO = {
-    fan: I(16, 2, false, [0.5, 2.4, 1.15], { anim: 'bob', tall: [1.18, 1.8] }),
+    fan: I(16, 2, false, [0.65, 2.4, 1.2], { anim: 'bob', tall: [1.18, 1.8] }),
     flag: I(1, 1, true, [0.15, 5.12, 0.15], { pivot: FLAG_PIVOT, parts: ['flag:cloth'] }), 'flag:cloth': I(6, 1, true, [0.15, 1.15, 1.5], { anim: 'wave', pivot: FLAG_PIVOT, part: true }),
     banner: I(4, 1, false, [0.85, 3.2, 0.32]), bunting: I(2, 1, false, [0.1, 2.8, 12], { len: 12 }),
     tent: I(3, 1, false, [3, 3, 3]), stage: I(2, 1, false, [2.5, 3.1, 5]),

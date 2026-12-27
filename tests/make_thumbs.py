@@ -7,7 +7,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'thumbs'; OUT.mkdir(exist_ok=True)
 # 코스: (모드, 찍을 주행 시각(초)[, 옮겨 갈 거리(m)]) — 그 코스다운 풍경이 보이는 곳. 거리를 적으면 출발 뒤 그 지점으로 옮겨서 찍는다
-SPOTS = {'river': ('free', 90), 'hills': ('race', 70), 'alpine': ('free', 700), 'crit': ('race', 30), 'namsan': ('race', 40), 'bugak': ('free', 215), 'jeju': ('free', 60), 'hangang': ('free', 3, 1290),
+SPOTS = {'river': ('free', 90), 'hills': ('free', 70), 'alpine': ('free', 700), 'crit': ('race', 30), 'namsan': ('race', 40), 'bugak': ('free', 215), 'jeju': ('free', 60), 'hangang': ('free', 3, 1290),
          'gyeongju': ('free', 3, 3050), 'saemangeum': ('free', 3, 2400), 'dongbu': ('free', 3, 1500), 'jirisan': ('free', 3, 2600)}      # 한강: 다리 앞
 
 async def main():
