@@ -149,6 +149,7 @@ const T3Props = (() => {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   // pal [어두운, 중간, 밝은] 에서 t(0~1)로 고른다. 맨 밝은 끝은 햇빛을 받아 살짝 누렇게
   const grad = (pal, t) => { t = cl(t, 0, 1); const c = t < 0.5 ? mix(pal[0], pal[1], t * 2) : mix(pal[1], pal[2], t * 2 - 1); return t > 0.76 ? mix(c, [c[0] * 1.14 + 0.012, c[1] * 1.06 + 0.006, c[2] * 0.84], (t - 0.76) * 2.4) : c; };
+  const nat = p => p.map(c => c[1] > c[0] && c[1] > c[2] ? [c[0] * 1.12, c[1] * 0.94, c[2] * 0.66] : c);      // 청록이 도는 초록을 햇빛 받은 잎처럼 누런 초록 쪽으로
   const mixPal = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
   /* 덩이의 꼴을 정한다. m: { c 중심, r [rx,ry,rz], d 쪼갬 단계(0: 20면, 1: 80면), nl 혹 개수, jit 꼭짓점마다 들쭉날쭉한 정도, under 아래쪽 납작하게 }
      m.rad(ux,uy,uz): 그 방향의 반지름(0~1), m.in(p): 점이 덩이 속에 넉넉히 묻혔는가 (가려진 면을 뺄 때 쓴다) */
@@ -189,28 +190,39 @@ const T3Props = (() => {
         let oc = 0; for (let k = 0; k < M.length; k++) if (k !== i) { const e = em(p, M[k], 1.06); if (e < 1) oc += 1 - e; }      // 다른 덩이에 묻힌 정도
         oc = Math.min(1, oc * 1.3);
         const n = nrm(mix(nl, nrm(sub(p, C)), sph)), h = (p[1] - y0) / (y1 - y0 || 1), k = 1 - dark * (1 - (0.84 + 0.16 * ao) * (1 - 0.32 * oc) * (n[1] < 0 ? 1 + 0.15 * n[1] : 1));
-        return [mul(grad(pal, 0.52 + 0.13 * n[1] + 0.3 * (h - 0.5) + 0.34 * (ao - 0.5) - 0.3 * oc * dark + tint + (rnd() - 0.5) * 0.05), k), n];
+        return [mul(grad(pal, 0.52 + 0.13 * n[1] + 0.3 * (h - 0.5) + 0.34 * (ao - 0.5) - 0.3 * oc * dark + tint + (rnd() - 0.5) * 0.05), k * (P.dim || 1)), n];
       };
       lump(b, m, rnd, sh, (p, q, r) => !(ins(p) && ins(q) && ins(r)) && !(P.floor !== undefined && p[1] < P.floor && q[1] < P.floor && r[1] < P.floor));
     });
   }
-  /* 잎사귀: 덩이 겉에 비늘처럼 얹은 작은 세모들. 끝이 밖으로 들려 있어 윤곽이 매끈한 공처럼 보이지 않고, 겉보다 밝아서 잎이 겹친 것처럼 보인다.
-     큰 덩이(80면)에는 n 장, 작은 덩이(20면)에는 0.6 n 장. 양면에 같은 법선(수관 쪽으로 섞은 것)을 줘서 밝기가 겉면과 이어진다. */
-  function flecks(b, M, P, n) {
+  /* 잎 판: 덩이 겉에 얹는 네모 판. 잎 무늬(leafTex)의 빈 곳을 셰이더(leafy)가 오려 내서 잎이 하나하나 달린 것처럼 보인다.
+     uv 가 (0,0) 이면 오려 내지 않는 보통 면이라, 줄기와 잎을 한 번에 그린다. 양면 재질로 그리되 뒷면에서도 법선을 뒤집지 않아(수관 쪽으로 섞은 법선) 밝기가 이어진다.
+     n: 덩이마다 판 수(작은 덩이는 0.55 n), cell: 무늬 칸, size: 판의 반 크기(덩이 반지름에 대한 비율) */
+  const CELL = (c, u, v) => [((c % 4) + 0.015 + u * 0.97) / 4, 1 - ((c >> 2) + 0.015 + (1 - v) * 0.97) / 2];      // 무늬 한 장 = 가로 4칸 × 세로 2칸
+  function card(b, c, sx, up, n, cell, cb, ct) {      // c 가운데, sx·up 반쪽 벡터, cb·ct 아래·위 색
+    const P = (a, d) => [c[0] + sx[0] * a + up[0] * d, c[1] + sx[1] * a + up[1] * d, c[2] + sx[2] * a + up[2] * d], A = P(-1, -1), B = P(1, -1), C = P(1, 1), D = P(-1, 1), ua = CELL(cell, 0, 0), ub = CELL(cell, 1, 0), uc = CELL(cell, 1, 1), ud = CELL(cell, 0, 1);
+    b.tri(A, B, C, cb, cb, ct, n, n, n, ua, ub, uc); b.tri(A, C, D, cb, ct, ct, n, n, n, ua, uc, ud);
+  }
+  function cards(b, M, P, n, cell, size) {
     const rnd = P.rnd, C = P.c, sph = P.sph === undefined ? 0.72 : P.sph, dark = P.dark === undefined ? 1 : P.dark; let y0 = 9, y1 = -9;
     for (const m of M) { y0 = Math.min(y0, m.c[1] - m.r[1] * m.under); y1 = Math.max(y1, m.c[1] + m.r[1]); }
-    for (const m of M) for (let k = 0, nk = Math.round(n * (m.d ? 1 : 0.6)); k < nk; k++) {
-      const o = nrm(sub(m.c, [C[0], C[1] + 0.05, C[2]])), d = nrm([o[0] * 0.7 + (rnd() - 0.5) * 2, o[1] * 0.4 + rnd() * 1.5 - 0.45, o[2] * 0.7 + (rnd() - 0.5) * 2]), rr = m.rad(d[0], d[1], d[2]) * (1 - m.jit) / (1 + m.jit);
-      const sp = [m.c[0] + d[0] * m.r[0] * rr, m.c[1] + d[1] * m.r[1] * (d[1] < 0 ? m.under : 1) * rr, m.c[2] + d[2] * m.r[2] * rr];
-      let busy = false; for (const q of M) if (q !== m && q.in(sp)) { busy = true; break; }      // 다른 덩이 속이면 건너뛴다
-      const t1 = nrm(cross(d, Math.abs(d[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0])), t2 = cross(t1, d), sa = (rnd() - 0.5) * 2.2, lift = 0.3 + rnd() * 0.6, ca = Math.cos(sa), sn = Math.sin(sa), len = (P.leaf || cl((m.r[0] + m.r[2]) * 0.2, 0.04, 0.085)) * (0.75 + rnd() * 0.6), w = len * (0.3 + rnd() * 0.12);
-      if (busy) continue;
-      const side = [t1[0] * ca + t2[0] * sn, t1[1] * ca + t2[1] * sn, t1[2] * ca + t2[2] * sn], dn = [t2[0] * ca - t1[0] * sn, t2[1] * ca - t1[1] * sn, t2[2] * ca - t1[2] * sn], cs = Math.cos(lift), sl = Math.sin(lift), tip = [-dn[0] * cs + d[0] * sl, -dn[1] * cs + d[1] * sl, -dn[2] * cs + d[2] * sl];
-      const A = [sp[0] - tip[0] * len * 0.3 - side[0] * w, sp[1] - tip[1] * len * 0.3 - side[1] * w, sp[2] - tip[2] * len * 0.3 - side[2] * w], B = [A[0] + side[0] * w * 2, A[1] + side[1] * w * 2, A[2] + side[2] * w * 2], T = [sp[0] + tip[0] * len, sp[1] + tip[1] * len, sp[2] + tip[2] * len];
-      const pal = m.pal || P.pal, nn = nrm(mix(d, nrm(sub(sp, C)), sph)), h = (sp[1] - y0) / (y1 - y0 || 1), tt = 0.56 + 0.13 * nn[1] + 0.3 * (h - 0.5) + (m.tint || 0) + (rnd() - 0.5) * 0.16, k0 = 1 - dark * 0.1;
-      b.leaf(A, B, T, mul(grad(pal, tt), k0), mul(grad(pal, tt), k0), grad(pal, tt + 0.2), nn);
+    for (const m of M) {
+      const nk = Math.round(n * (m.big ? 1 : 0.55)), ph = rnd() * 6.28, R = (m.r[0] + m.r[1] + m.r[2]) / 3;
+      for (let k = 0; k < nk; k++) {
+        const y = 1 - 1.72 * (k + 0.5) / nk, a = ph + k * 2.39996 + (rnd() - 0.5) * 0.5, h = Math.sqrt(1 - y * y), d = [Math.cos(a) * h, y, Math.sin(a) * h], rr = m.rad(d[0], d[1], d[2]) * (0.7 + rnd() * 0.3);
+        const sp = [m.c[0] + d[0] * m.r[0] * rr, m.c[1] + d[1] * m.r[1] * (y < 0 ? m.under : 1) * rr, m.c[2] + d[2] * m.r[2] * rr];
+        let busy = false; for (const q of M) if (q !== m && q.in(sp)) { busy = true; break; }
+        if (busy || (P.floor !== undefined && sp[1] < P.floor + 0.06)) continue;
+        // 판은 겉면에 눕되 꽤 삐딱하게: 옆에서 보아도 선으로 사라지지 않고 윤곽이 잎처럼 들쭉날쭉해진다
+        const f = nrm([d[0] + (rnd() - 0.5) * 1.5, d[1] + (rnd() - 0.5) * 1.5, d[2] + (rnd() - 0.5) * 1.5]), t1 = nrm(cross(f, Math.abs(f[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0])), t2 = cross(t1, f), ro = rnd() * 6.28, cr = Math.cos(ro), sr = Math.sin(ro), sz = R * size * (0.8 + rnd() * 0.45);
+        const sx = [0, 1, 2].map(i => (t1[i] * cr + t2[i] * sr) * sz), up = [0, 1, 2].map(i => (t2[i] * cr - t1[i] * sr) * sz);
+        const pal = m.pal || P.pal, nn = nrm(mix(d, nrm(sub(sp, C)), sph)), hh = (sp[1] - y0) / (y1 - y0 || 1), tt = 0.5 + 0.16 * nn[1] + 0.34 * (hh - 0.5) + (m.tint || 0) + (rnd() - 0.5) * 0.3, k0 = 1 - dark * (nn[1] < 0 ? 0.1 - 0.22 * nn[1] : 0.04);
+        const c = mul(grad(pal, tt), k0); card(b, sp, sx, up, nn, cell, c, c);
+      }
     }
   }
+  // 판에 가려질 속: 덩이를 조금 줄이고 어둡게(잎 사이로 보이는 그늘진 안쪽)
+  const inner = (M, k) => M.map(m => { m.big = m.d > 0; m.d = 0; m.nl = 0; m.r = m.r.map(x => x * k); return m; });
 
   /* --- 줄기·가지: tube 와 같되 고리·옆면마다 색(colf)과 굵기(rf)를 달리한다 (나무껍질 결, 뿌리목) --- */
   function wood(b, pts, rad, sides, colf, rf) {
@@ -253,8 +265,8 @@ const T3Props = (() => {
       v: [['cloud', '#ecb0c8', '#fbdde8', '#ffffff'], ['round', '#e9a8c2', '#f9d4e2', '#fff8fb', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['wide', '#eeb6cc', '#fce4ed', '#ffffff', { fork: 0.25, arch: -0.01 }]] },
     treeF: { trunk: '#4f3a28', altP: 0.5, altMix: [0.3, 0.8], alt: [['#255f2c', '#377c38', '#5a9c4a'], ['#195a3c', '#26754c', '#3c9662']],
       v: [['tall', '#2a6a36', '#3f8a45', '#62ab5a'], ['round', '#2f6e36', '#478f46', '#70b45c', { fork: 0.33 }], ['tall', '#256238', '#378046', '#57a058', { fork: 0.26, rx: 0.27, up: 3 }]] },
-    treeN: { trunk: '#2b2622', altP: 0.4, altMix: [0.3, 0.8], alt: [['#143c26', '#1a4c34', '#245e44']],
-      v: [['round', '#12392a', '#17463a', '#1f5a4a'], ['wide', '#10352a', '#164236', '#1d5446'], ['tall', '#133b2e', '#184a3c', '#21604e']] }
+    treeN: { trunk: '#2b2622', altP: 0.4, altMix: [0.3, 0.8], alt: [['#2c5a3a', '#3f7a4c', '#5f9a5c']],
+      v: [['round', '#28503a', '#3a7048', '#5c945a'], ['wide', '#264c38', '#386c46', '#588e56'], ['tall', '#2a543c', '#3c744a', '#60985c']] }
   };
   // 덩이들을 감싸는 타원체 하나 (멀리서 쓰는 모양)
   function bound(L, o) {
@@ -264,7 +276,7 @@ const T3Props = (() => {
     return Object.assign({ c: [(lo[0] + hi[0]) / 2, hi[1] - ry, (lo[2] + hi[2]) / 2], r: [(hi[0] - lo[0]) / 2, ry, (hi[2] - lo[2]) / 2], d: 0, under: un, jit: 0.09 }, o);
   }
   function broadleaf(kind, vr, lod, rnd) {
-    const S = LEAF[kind], V = S.v[vr % S.v.length], shp = V[0], G = Object.assign({}, CROWN[shp], V[4]), pal = [hx(V[1]), hx(V[2]), hx(V[3])], alt = (S.alt || []).map(a => a.map(hx)), tc = hx(S.trunk), b = new Buf();
+    const S = LEAF[kind], V = S.v[vr % S.v.length], shp = V[0], G = Object.assign({}, CROWN[shp], V[4]), pal = nat([hx(V[1]), hx(V[2]), hx(V[3])]), alt = (S.alt || []).map(a => nat(a.map(hx))), tc = hx(S.trunk), b = new Buf(true), cell = kind.startsWith('treeC') ? 1 : kind === 'treeA' ? 3 : 0;
     const j = a => (rnd() - 0.5) * 2 * a, a0 = rnd() * 6.28, tw = G.tw, rx = G.rx, ry = G.ry, rv = rx * (1 - G.fl) + ry * G.fl, C = [j(G.lean), G.cy, j(G.lean)], M = [];
     const pick = () => alt.length && rnd() < S.altP ? mixPal(pal, alt[Math.floor(rnd() * alt.length)], S.altMix[0] + rnd() * (S.altMix[1] - S.altMix[0])) : pal;      // 덩이마다 색을 조금씩 다르게
     // 덩이 하나: 수관 타원체 안의 자리(g, -1~1)와 크기(rg), 쪼갬 단계 d. limb 1: 굵은 가지가 받친다, 2: 잔가지
@@ -295,7 +307,7 @@ const T3Props = (() => {
     const P = { c: [C[0], C[1] - ry * 0.3, C[2]], pal, rnd, dark: S.dark, sph: S.sph }, bk = mix(tc, hx('#8a7f72'), 0.16), F = [C[0] * 0.6, G.fork, C[2] * 0.6], end = [top.c[0], top.c[1] - top.r[1] * top.under * 0.45, top.c[2]];
     if (lod) {
       tube(b, [[0, -0.05, 0], [F[0], Math.max(G.fork, far[0].c[1] - far[0].r[1] * 0.4), F[2]]], [0.042 * tw, 0.026 * tw], 3, [mul(bk, 0.66), mul(bk, 0.9)]);
-      far.forEach(m => { m.pal = pal; m.r[0] *= 1.05; m.r[2] *= 1.05; }); foliage(b, far, P);
+      far.length = Math.min(2, far.length); far.forEach(m => { m.pal = pal; }); inner(far, 0.8); foliage(b, far, Object.assign({}, P, { dim: 0.8 })); far.forEach(m => { m.r = m.r.map(x => x / 0.8); }); cards(b, far, P, 14, cell, 0.72);      // 멀리서도 윤곽이 잎처럼 들쭉날쭉하게
       return b;
     }
     // 줄기: 뿌리목 → 갈라지는 곳 → 맨 위 덩이 속까지. 껍질은 옆면마다 밝기가 달라 세로 결이 보인다
@@ -307,14 +319,14 @@ const T3Props = (() => {
       if (m.limb === 1) wood(b, [s, [s[0] + (e[0] - s[0]) * 0.55 + j(0.015), s[1] + (e[1] - s[1]) * 0.5 + G.arch, s[2] + (e[2] - s[2]) * 0.55 + j(0.015)], e], [0.022 * tw, 0.016 * tw, 0.008 * tw], 3, (i, k) => mul(bk, [0.85, 0.78, 0.5][i] * st[k]));
       else wood(b, [[s[0] + (e[0] - s[0]) * 0.3, s[1] + (e[1] - s[1]) * 0.25, s[2] + (e[2] - s[2]) * 0.3], e], [0.012 * tw, 0.005 * tw], 3, (i, k) => mul(bk, (i ? 0.55 : 0.78) * st[k]));
     }
-    foliage(b, M, P); flecks(b, M, P, G.flecks === undefined ? 8 : G.flecks);
+    inner(M, 0.84); foliage(b, M, Object.assign({}, P, { dim: cell === 1 ? 0.85 : 0.62 })); M.forEach(m => { m.r = m.r.map(x => x / 0.84); }); cards(b, M, P, G.cards || 15, cell, 0.62);
     return b;
   }
 
   /* --- 바늘잎나무: 층층이 처진 가지. 가지 하나는 등줄기가 높고 양옆이 늘어진 연 꼴이고, 층 사이로 어두운 속이 보인다 --- */
   function pine(vr, lod, rnd, snow) {
-    const b = new Buf(), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
-    const dk = hx('#173d2b'), c1 = hx('#2b6647'), c2 = hx('#33754e'), lt = hx('#5aa56c'), sn = hx('#f2f7fb'), sn2 = hx('#cfdeec'), tk = hx('#7a5a40'), yT = 0.9, gap = (yT - y0 - 0.05) / (nt - 1);
+    const b = new Buf(!lod), P = [[0.23, 9, 0.13, 0.42, 8], [0.175, 10, 0.16, 0.58, 7], [0.27, 8, 0.11, 0.34, 9]][vr % 3], R = P[0], nt = P[1], y0 = P[2], j = a => (rnd() - 0.5) * 2 * a;      // [반지름, 층 수, 맨 아래 가지 높이, 처지는 정도, 맨 아래층 가지 수]
+    const dk = hx('#173d2b'), c1 = hx('#2f6338'), c2 = hx('#3d7340'), lt = hx('#6b9f55'), sn = hx('#f2f7fb'), sn2 = hx('#cfdeec'), tk = hx('#7a5a40'), yT = 0.9, gap = (yT - y0 - 0.05) / (nt - 1);
     const tierY = f => y0 + 0.05 + (yT - y0 - 0.05) * Math.pow(f, 0.94), tierR = f => R * (1 - 0.84 * Math.pow(f, 1.05));
     if (lod) {      // 멀리서: 층마다 들쭉날쭉한 깔때기 하나
       const n1 = 5, m = 6;
@@ -339,9 +351,9 @@ const T3Props = (() => {
         const nR = nrm([dx * 0.45, 0.9, dz * 0.45]), nT = nrm([dx * 0.85, 0.5, dz * 0.85]), nL = nrm([dx * 0.4 - sx * 0.75, 0.5, dz * 0.4 - sz * 0.75]), nRt = nrm([dx * 0.4 + sx * 0.75, 0.5, dz * 0.4 + sz * 0.75]), nD = nrm([dx * 0.8, -0.45, dz * 0.8]);
         const heavy = snow && rnd() < 0.85, c0 = heavy ? mul(sn2, 0.9) : mul(mix(dk, tc, 0.45), sh), cm = heavy ? mul(sn, 0.97 + j(0.03)) : snow ? mix(mul(tc, sh), sn, 0.55) : mul(mix(tc, lt, 0.4), sh), ct = heavy ? mix(mul(lt, sh), sn, 0.6) : mul(mix(tc, lt, 0.85), sh);
         const ce = heavy ? mix(mul(tc, sh), sn2, 0.3) : mul(tc, sh * 0.9), cu0 = mul(mix(dk, tc, 0.5), 0.9 * ao), cu1 = mul(mix(dk, tc, 0.75), ao);
-        b.tri(p0, pm, lm, c0, cm, ce, nR, nR, nL); b.tri(pm, pt, lm, cm, ct, ce, nR, nT, nL);       // 왼쪽 지붕
-        b.tri(p0, rm, pm, c0, ce, cm, nR, nRt, nR); b.tri(pm, rm, pt, cm, ce, ct, nR, nRt, nT);    // 오른쪽 지붕
-        b.tri(p0, lm, rm, cu0, cu1, cu1, nD); b.tri(lm, pt, rm, cu1, cu1, cu1, nD);                // 아랫면
+        // 가지 하나 = 바늘잎 무늬를 오려 낸 판 두 칸(처지면서 꺾인다)
+        const wB = wm * 0.75, wM = wm * 1.75, wT = wm * 1.25, R3 = [[p0, wB, 0, c0, nR], [pm, wM, 0.5, cm, nR], [[dx * len * 1.06, yy - dr * 1.05, dz * len * 1.06], wT, 1, ct, nT]].map(q => [[q[0][0] - sx * q[1], q[0][1] - q[1] * 0.35, q[0][2] - sz * q[1]], [q[0][0] + sx * q[1], q[0][1] - q[1] * 0.35, q[0][2] + sz * q[1]], CELL(2, 0, q[2]), CELL(2, 1, q[2]), q[3], q[4]]);
+        for (let q = 0; q < 2; q++) { const A = R3[q], D = R3[q + 1]; b.tri(A[0], A[1], D[1], A[4], A[4], D[4], A[5], A[5], D[5], A[2], A[3], D[3]); b.tri(A[0], D[1], D[0], A[4], D[4], D[4], A[5], D[5], D[5], A[2], D[3], D[2]); }
       }
     }
     { const m = 5, ap = [j(0.008), 1, j(0.008)], yb = yT - 0.04, rb = R * 0.2;      // 꼭대기 순
@@ -377,12 +389,12 @@ const T3Props = (() => {
     [[0.3, 0.36, 0.02, 0.56, 0.5, 0.46, 1], [-0.34, 0.4, -0.04, 0.56, 0.58, 0.46, 1], [0.05, 0.22, 0.32, 0.34, 0.3, 0.22, 0], [-0.1, 0.25, -0.32, 0.36, 0.33, 0.24, 0]]
   ];
   function bush(kind, vr, lod, rnd) {
-    const b = new Buf(), dry = kind === 'bushA', pal = (dry ? ['#6c6a2c', '#9a8a35', '#c8b34c'] : ['#2c7540', '#3c8c4a', '#5cb062']).map(hx), alt = (dry ? ['#7a6428', '#a8822e', '#d0a440'] : ['#33782f', '#4f9a44', '#7fbf5c']).map(hx), j = a => (rnd() - 0.5) * 2 * a;
+    const b = new Buf(!lod), dry = kind === 'bushA', pal0 = (dry ? ['#6c6a2c', '#9a8a35', '#c8b34c'] : ['#2c7540', '#3c8c4a', '#5cb062']).map(hx), alt0 = (dry ? ['#7a6428', '#a8822e', '#d0a440'] : ['#33782f', '#4f9a44', '#7fbf5c']).map(hx), pal = nat(pal0), alt = nat(alt0), j = a => (rnd() - 0.5) * 2 * a;
     const M = BUSH[vr % 3].map(e => ({ c: [e[0] * 0.84 + j(0.03), e[1], e[2] * 0.8 + j(0.03)], r: [e[3] * 0.86 * (1 + j(0.08)), e[4] * (1 + j(0.06)), e[5] * 0.84 * (1 + j(0.08))], d: e[6], nl: e[6] ? 7 : 0, under: 0.9, jit: dry ? 0.1 : undefined, tint: j(0.08), pal: rnd() < 0.5 ? mixPal(pal, alt, 0.3 + rnd() * 0.6) : pal, yaw: rnd() * 6.28 }));
     const P = { c: [0, 0.05, 0], pal, rnd, sph: 0.6, floor: -0.03, leaf: 0.15 };
     if (lod) { const m = bound(M, { under: 0.9, pal }); m.r[0] *= 0.9; m.r[2] *= 0.9; foliage(b, [m], P); return b; }
     if (dry) for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, d = 0.35 + rnd() * 0.5, h = 0.75 + rnd() * 0.2, tc = hx('#6b5a3a'); wood(b, [[Math.cos(a) * d * 0.3, 0.1, Math.sin(a) * d * 0.3 * 0.6], [Math.cos(a) * d, h, Math.sin(a) * d * 0.6]], [0.022, 0.006], 3, i => mul(tc, i ? 1.1 : 0.7)); }      // 마른 덤불: 삐죽 나온 빈 가지
-    foliage(b, M, P); flecks(b, M, P, dry ? 6 : 9);
+    inner(M, 0.82); foliage(b, M, Object.assign({}, P, { dim: 0.62 })); M.forEach(m => { m.r = m.r.map(x => x / 0.82); }); cards(b, M, P, dry ? 13 : 16, dry ? 3 : 0, 0.62);
     return b;
   }
 
@@ -745,7 +757,39 @@ const T3Props = (() => {
     g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
+  /* 잎 무늬 한 장(가로 4칸 × 세로 2칸): 0 넓은 잎, 1 벚꽃, 2 바늘잎 가지, 3 성긴 잎(단풍), 4·5 풀, 6 들꽃.
+     빨강 = 밝기(1 배 = 128), 초록 = 채워진 곳, 파랑 = 꽃 자리(들꽃의 꽃잎만 인스턴스 색을 받는다). 빈 곳도 중간 밝기로 칠해 멀리서 가장자리가 검어지지 않는다 */
+  function leafTex() {
+    if (TEX.leaf) return TEX.leaf;
+    const Q = 256, c = document.createElement('canvas'); c.width = Q * 4; c.height = Q * 2; const g = c.getContext('2d'), r = rng(5), col = (v, m) => 'rgb(' + Math.round(cl(v, 0, 255)) + ',255,' + (m ? 255 : 0) + ')';
+    g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, Q * 4, Q * 2);
+    const cell = (k, f) => { g.save(); g.beginPath(); g.rect((k % 4) * Q, (k >> 2) * Q, Q, Q); g.clip(); g.translate((k % 4) * Q + Q / 2, (k >> 2) * Q + Q / 2); f(); g.restore(); };
+    const leaf = (x, y, a, L, W, v) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col(v); g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(-L * 0.1, -W * 1.5, L, 0); g.quadraticCurveTo(-L * 0.1, W * 1.5, -L, 0); g.fill(); g.strokeStyle = col(v * 0.78); g.lineWidth = 1.4; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L * 0.8, 0); g.stroke(); g.restore(); };
+    const spray = (n, L, W, R) => { for (let i = 0; i < n; i++) { const f = i / n, a = r() * 6.283, d = R * Math.sqrt(1 - f * 0.85) * (0.55 + 0.45 * r()), x = Math.cos(a) * d, y = Math.sin(a) * d; leaf(x, y, a + (r() - 0.5) * 1.8, L * (0.75 + r() * 0.5), W * (0.8 + r() * 0.5), 70 + 78 * f + r() * 62); } };
+    cell(0, () => spray(88, 21, 10, 104)); cell(3, () => spray(62, 21, 12, 104));
+    cell(1, () => { for (let i = 0; i < 74; i++) { const f = i / 74, a = r() * 6.283, d = 106 * Math.sqrt(1 - f * 0.8) * (0.5 + 0.5 * r()), x = Math.cos(a) * d, y = Math.sin(a) * d, v = 98 + 30 * f + r() * 32, q = 7 + r() * 4, a0 = r() * 6; g.fillStyle = col(v); for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(a0 + k * 1.2566) * q, y + Math.sin(a0 + k * 1.2566) * q, q * 0.72, 0, 6.3); g.fill(); } g.fillStyle = col(v * 0.72); g.beginPath(); g.arc(x, y, q * 0.42, 0, 6.3); g.fill(); } });
+    cell(2, () => { const nd = (x0, y0, a, L, v, w) => { g.strokeStyle = col(v); g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * L, y0 + Math.sin(a) * L); g.stroke(); };
+      const twig = (x, y, a, L, n) => { for (let i = 0; i < n; i++) { const f = i / n, px = x + Math.cos(a) * L * f, py = y + Math.sin(a) * L * f, l = 24 * (1 - f * 0.5) * (0.8 + r() * 0.4); for (const s of [-1, 1]) nd(px, py, a + s * (0.75 + r() * 0.35), l, 82 + 70 * f + r() * 46, 4.2); } nd(x, y, a, L * 1.06, 70, 4); };
+      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const f = i / 6; twig(0, 112 - f * 190, -1.571 + s * (1.05 - f * 0.35), 104 * (1 - f * 0.62), 13); } twig(0, 118, -1.571, 226, 26); });
+    const blades = (n, w, lean) => { for (let i = 0; i < n; i++) { const f = i / n, x = (r() - 0.5) * 150, h = (0.45 + 0.52 * r()) * 236 * (1 - Math.abs(x) / 260), tx = x + (r() - 0.5) * lean + x * 0.35, W = w * (0.7 + r() * 0.6), v = 84 + 50 * f + r() * 34, gr = g.createLinearGradient(0, 128, 0, 128 - h); gr.addColorStop(0, col(v * 0.62)); gr.addColorStop(0.6, col(v)); gr.addColorStop(1, col(v * 1.3)); g.fillStyle = gr;
+      g.beginPath(); const yb = 130 - x * x / 190 - r() * 6; g.moveTo(x - W * 0.5, yb); g.quadraticCurveTo(x - W * 0.9 + (tx - x) * 0.15, 128 - h * 0.6, tx, 128 - h); g.quadraticCurveTo(x + W * 0.9 + (tx - x) * 0.15, 128 - h * 0.6, x + W * 0.5, yb); g.fill(); } };
+    cell(4, () => blades(34, 6.5, 74)); cell(5, () => blades(24, 6, 110));
+    cell(6, () => { blades(7, 4, 50); for (let i = 0; i < 13; i++) { const x = (r() - 0.5) * 120, tx = cl(x * 1.5 + (r() - 0.5) * 40, -104, 104), ty = -104 + r() * 150, q = 5.5 + r() * 3.5, a0 = r() * 6; g.strokeStyle = col(92); g.lineWidth = 4; g.beginPath(); g.moveTo(x * 0.6, 130); g.quadraticCurveTo(x, 40, tx, ty); g.stroke();
+      const v = 118 + r() * 26; g.fillStyle = col(v, 1); for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(tx + Math.cos(a0 + k * 1.047) * q, ty + Math.sin(a0 + k * 1.047) * q * 0.8, q * 0.66, q * 0.5, a0 + k * 1.047, 0, 6.3); g.fill(); } g.fillStyle = col(150); g.beginPath(); g.arc(tx, ty, q * 0.45, 0, 6.3); g.fill(); } });
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 2; return TEX.leaf = t;
+  }
+  // 잎 무늬를 오려 내는 셰이더를 붙인다 (Lambert 재질·그림자 깊이 재질 둘 다). flower: 안 주면 나무(거의 옆에서 보이는 판은 가는 줄로 늘어져 보여서 뺀다), false 풀, true 들꽃
+  function leafy(sh, depth, flower) {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
+    sh.uniforms.tT3l = { value: leafTex() };
+    sh.vertexShader = 'varying vec2 vT3l;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vT3l = uv;');
+    sh.fragmentShader = 'varying vec2 vT3l; uniform sampler2D tT3l;\n' + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n { vec4 t = texture2D(tT3l, vT3l); if (vT3l.x > 0.0005) { if (t.g < 0.45) discard;' + (depth || flower !== undefined ? '' : '\n#if defined(USE_FOG) && !defined(FOG_EXP2)\n if (vFogDepth > mix(fogNear, fogFar, 0.58 + 0.32 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))))) discard;\n#endif\n if (abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))) < 0.26) discard;') + (depth ? '' : (flower ? ' diffuseColor.rgb = mix(vec3(0.07, 0.17, 0.04), diffuseColor.rgb, step(0.5, t.b));' : '') + ' diffuseColor.rgb *= 0.2 + 1.6 * t.r;') + ' } }');
+  }
+  // 그림자에도 잎 모양이 나오게 한다
+  function leafDepth() { if (MAT.leafD) return MAT.leafD; const m = MAT.leafD = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = sh => leafy(sh, true); m.customProgramCacheKey = () => 't3leafD'; return m; }
+  const LEAFY = /^(tree(?!P)|bush|pine)/;
   function mat(kind) {
+    if (LEAFY.test(kind)) { if (!MAT.leaf) { MAT.leaf = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); MAT.leaf.extensions = { derivatives: true }; MAT.leaf.onBeforeCompile = sh => leafy(sh); } return MAT.leaf; }
     const k = kind.startsWith('bld') ? 'bld' : kind === 'lampN:glow' || kind === 'lampN:pool' ? kind : 'std';
     if (MAT[k]) return MAT[k];
     if (k === 'std') return MAT[k] = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -817,7 +861,7 @@ const T3Props = (() => {
   }
 
   return {
-    geo, mat, arch, sign,
+    geo, mat, arch, sign, leafy, leafDepth, card: CELL, hasLeaf: k => LEAFY.test(k),
     info: kind => INFO[kind] || null,
     kinds: Object.keys(INFO),
     tris: g => (g.index ? g.index.count : g.attributes.position.count) / 3

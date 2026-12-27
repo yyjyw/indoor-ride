@@ -75,6 +75,13 @@ async def main():
             check(f'화면 크기 {w}×{h} 에 맞춰짐', sz['t3'] and sz['w'] == sz['W'] and sz['h'] == sz['H'] and abs(sz['W'] / sz['H'] - w / h) < 0.02, sz)
             if h > w: await pg.screenshot(path=str(SHOTS / 'three-portrait.jpg'), type='jpeg', quality=80)
         await home(pg)
+        # 잎 판(나무·풀)과 그림자에 그리는 나무 수
+        await start(pg, 'bugak'); await pg.wait_for_timeout(700)
+        leaf = await pg.evaluate("(() => { const a = [...T3.buckets].filter(([k, b]) => /^(tree(?!P)|bush|pine)/.test(k) && b.mesh.count > 0), n = a.filter(([k]) => /0$/.test(k)); return { kinds: a.length, near: n.reduce((s, [k, b]) => s + b.mesh.count, 0), shadow: n.reduce((s, [k, b]) => s + (b.ns || 0), 0), over: n.some(([k, b]) => b.ns > b.mesh.count), tex: T3Props.hasLeaf('tree') && !T3Props.hasLeaf('rock'), grass: T3.grassM.count }; })()")
+        check('나무가 잎 판으로 그려지고, 그림자에는 그림자 범위 안의 나무만', leaf['kinds'] > 3 and leaf['tex'] and leaf['near'] > 0 and 0 < leaf['shadow'] <= leaf['near'] and not leaf['over'] and leaf['grass'] > 0, leaf)
+        await pg.evaluate("T3.level(3); R.resize(); 0"); await pg.wait_for_timeout(500)
+        check('가장 낮은 단계에도 길섶 풀이 있음', await pg.evaluate('T3.grassM.count') > 0, await pg.evaluate('T3.grassM.count'))
+        await pg.evaluate("T3.level(0); R.resize(); 0"); await home(pg)
         # 느릴 때: 후처리 끔 → 해상도 0.75 → 그림자 끔 → 가벼운 3D
         await start(pg, 'river'); await pg.wait_for_timeout(500); w0 = await pg.evaluate('R.cH.width'); lv0 = await pg.evaluate('R.qH')
         await pg.evaluate('R.lock3d = false; 0'); await lag(pg, 'R.qH === 1')
