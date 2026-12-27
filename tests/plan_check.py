@@ -36,7 +36,7 @@ async def main():
         # 첫 훈련(무거운 기어 워크아웃)을 눌러 그대로 시작
         await pg.click('[data-pi="0"]'); await pg.wait_for_timeout(200)
         check('훈련을 누르면 모드·워크아웃이 맞춰짐', await ev("Store.d.settings.mode==='workout' && Store.d.settings.workout==='torq'"), await pg.inner_text('#btnStart'))
-        await pg.click('#btnSim'); await pg.click('#btnStart'); await finish(pg)
+        await pg.click('#btnSim'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await finish(pg)
         st=await ev("JSON.stringify({done:planStatus(Store.d).done, score:UI.lastRes.woScore, t:Math.round(UI.lastRes.time), woId:UI.lastRes.woId})")
         check('무거운 기어 워크아웃 완료 → 계획 1/4', '"done":1' in st, st)
         check('결과 화면에 계획 진행 표시', '1 / 4 완료' in await pg.inner_text('#sumBody'))
@@ -45,7 +45,7 @@ async def main():
         # 둘째 훈련: 남산 자유 라이드 25분 이상
         await pg.click('[data-pi="1"]'); await pg.wait_for_timeout(200)
         check('둘째 훈련 → 자유 라이드·남산', await ev("Store.d.settings.mode==='free' && Store.d.settings.route==='namsan'"))
-        await pg.click('#btnStart'); await ev('Sensors.simAuto=true; Game.timeScale=80')
+        await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await ev('Sensors.simAuto=true; Game.timeScale=80')
         for _ in range(600):
             if await ev('Game.ride.t')>=1560: break
             await pg.wait_for_timeout(100)
@@ -53,7 +53,7 @@ async def main():
         check('남산 26분 자유 라이드 → 계획 2/4', await ev('planStatus(Store.d).done')==2, await ev('Math.round(UI.lastRes.time)'))
         await pg.click('[data-act="home"]')
         # 스프린트 워크아웃
-        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="spr"]'); await pg.click('#btnStart'); await finish(pg)
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="spr"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await finish(pg)
         check('스프린트 워크아웃 완주', await ev("UI.lastRes.completed && UI.lastRes.woId==='spr'"), await ev('JSON.stringify({score:UI.lastRes.woScore,max:UI.lastRes.maxP,best5:UI.lastRes.best[5]})'))
         check('관계없는 워크아웃은 계획에 안 들어감', await ev('planStatus(Store.d).done')==2)
         await pg.click('[data-act="home"]')

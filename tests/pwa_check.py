@@ -35,7 +35,7 @@ async def main():
         srv.shutdown(); srv.server_close(); await ctx.set_offline(True)          # 서버를 끄고 네트워크도 끊는다
         await pg.reload(); await pg.wait_for_timeout(500)
         check('오프라인에서 다시 열림', await pg.title() == '인도어 라이드' and await pg.is_visible('#btnStart'), await pg.title())
-        await pg.click('#btnSim'); await pg.click('#btnStart'); await pg.evaluate('Sensors.simAuto=true; Game.timeScale=20'); await pg.wait_for_timeout(1500)
+        await pg.click('#btnSim'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && Game.warm === 0', timeout=20000); await pg.evaluate('Sensors.simAuto=true; Game.timeScale=20'); await pg.wait_for_timeout(1500)
         check('오프라인에서 주행 시작', await pg.evaluate('Game.ride.dist > 20'), await pg.evaluate('Math.round(Game.ride.dist)'))
         check('오류 없음', not errs, errs[:3])
         await b.close()

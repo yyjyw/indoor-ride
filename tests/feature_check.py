@@ -87,7 +87,7 @@ async def main():
         msg, cls = await imp('long.gpx')
         st = await ev("(d => ({km:ROUTES[d.id].len/1000, n:d.sections.length, gain:Math.round(ROUTES[d.id].gain), theme:d.theme, bytes:JSON.stringify(d).length}))(ROUTE_DEFS[ROUTE_DEFS.length-1])")
         check('130 km GPX → 앞쪽 120 km 만 불러오고 그렇게 알려 줌, 구간 300개 이하', '120 km만' in msg and st['n'] <= 300 and 120 <= st['km'] <= 135, msg + ' | ' + str(st))
-        await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev('Sensors.simAuto=true; Game.timeScale=40'); await pg.wait_for_timeout(2500)
+        await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev('Sensors.simAuto=true; Game.timeScale=40'); await pg.wait_for_timeout(2500)
         lt = await ev("({t:Math.round(Game.ride.t), km:+(Game.ride.dist/1000).toFixed(2), ms:+R.ms.toFixed(1)})")
         check('120 km 코스에서도 주행이 돌아감', lt['km'] > 0.3 and not errs, str(lt) + ' ' + str(errs[:2]))
         await ev('Game.timeScale=1'); await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_timeout(400); await pg.click('[data-act="home"]'); await pg.click('#btnSim')
@@ -111,7 +111,7 @@ async def main():
 
         # ---------- 내 코스로 레이스 완주 ----------
         req0 = await ev('__wl.req')
-        await pg.click('#btnSim'); await pg.click('[data-mode="race"]'); await pg.click('[data-laps="1"]'); await pg.click('#btnStart'); await pg.wait_for_timeout(300)
+        await pg.click('#btnSim'); await pg.click('[data-mode="race"]'); await pg.click('[data-laps="1"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await pg.wait_for_timeout(300)
         check('라이드를 시작하면 화면 꺼짐 방지를 요청', await ev('__wl.req') == req0 + 1 and await ev('!!UI.wake'), await ev('JSON.stringify(__wl)'))
         await ev('__wlLast._l.forEach(f => f())')            # 화면이 가려져 시스템이 잠금을 푼 상황
         await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(200)
@@ -162,7 +162,7 @@ async def main():
         u = await ev("(() => { const mk = (w, n) => { const sp = new Array(n).fill(w), r = { best: Train.curve(sp), np: w, avgP: w, ftp: Store.d.settings.ftp, newFtp: 0 }; Train.score(r, sp); return [r.ftpUp, r.ftpFrom]; }; const f = Store.d.settings.ftp; return JSON.stringify({ ftp: f, a: mk(250, 1300), b: mk(250, 600), c: mk(100, 1300), d: mk(Math.round((f + 2) / 0.95), 1300), e: mk(300, 400) }); })()")
         check('FTP 제안 규칙: 20분 250 W → 238, 8분 250 W → 225, 낮으면 제안 없음, +3 W 미만도 없음, 8분 미만도 없음', '"a":[238,1200]' in u and '"b":[225,480]' in u and '"c":[0,0]' in u and '"d":[0,0]' in u and '"e":[0,0]' in u, u)
         await ev("Store.d.settings.ftp = 150; Store.save(); UI.renderHome()")
-        await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart')
+        await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep')
         await ev('Sensors.simAuto=false; Sensors.simTarget=300; Game.timeScale=80')
         for _ in range(600):
             if await ev('Game.ride.t') >= 570: break
@@ -178,7 +178,7 @@ async def main():
 
         # ---------- 음성: 워크아웃 단계, 켜고 끄기 ----------
         await ev('__spoken.length = 0')
-        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="3030"]'); await pg.click('#btnStart'); await finish(pg, 40)
+        await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="3030"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await finish(pg, 40)
         sp = await ev('__spoken'); ftp = await ev('UI.lastRes.ftp'); print('INFO  워크아웃에서 말한 것:', sp[:6], '…', len(sp), '개')
         check('음성: 워크아웃 단계가 바뀔 때 이름·목표 와트·시간', f'다음, 강하게, {math.floor(1.2 * ftp + 0.5)}와트, 30초' in sp and f'다음, 회복, {math.floor(0.5 * ftp + 0.5)}와트, 30초' in sp and any(x.startswith('출발. 워밍업') and '6분' in x for x in sp) and any('워크아웃 완료' in x for x in sp), sp[:4])
         check('음성: 긴 단계가 끝나기 10초 전에 다음 단계를 미리 알림', '10초 뒤, 강하게' in sp and '10초 뒤, 쿨다운' not in sp, [x for x in sp if x.startswith('10초')])
@@ -223,7 +223,7 @@ async def main():
             pg.on('console', lambda m: errs2.append('console:' + m.text) if m.type == 'error' else None)
             await pg.goto((ROOT / 'index.html').as_uri()); await pg.wait_for_timeout(300)
             await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#optVoice'); await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click('#optVoice')                  # 끄고 켜기 (켤 때 말하려고 시도)
-            await pg.click('#btnSim'); await pg.click('[data-mode="race"]'); await pg.click('[data-route="crit"]'); await pg.click('#btnStart'); await finish(pg, 40)
+            await pg.click('#btnSim'); await pg.click('[data-mode="race"]'); await pg.click('[data-route="crit"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await finish(pg, 40)
             a = await pg.evaluate("JSON.stringify({done: UI.lastRes.completed, tried: Voice.log.length, said: Voice.say('검사'), can: Voice.can ? (() => { try { return Voice.can(); } catch (e) { return 'throw'; } })() : null})")
             check(f'{label}: 레이스가 끝까지 돌고 오류 없음, 말하기는 조용히 실패', '"done":true' in a and '"said":false' in a and not errs2, a + ' ' + str(errs2[:2]))
             await ctx.close()
