@@ -331,7 +331,7 @@ const T3Props = (() => {
     const tierY = f => y0 + 0.05 + (yT - y0 - 0.05) * Math.pow(f, 0.94), tierR = f => R * (1 - 0.84 * Math.pow(f, 1.05));
     if (lod) {      // 멀리서: 나무 한 그루를 옆에서 본 무늬(7번 칸)를 세 방향으로 엇갈려 세운다
       tube(b, [[0, -0.05, 0], [0, y0 + 0.1, 0]], [0.034, 0.024], 3, [mul(tk, 0.6), mul(tk, 0.85)]);
-      const tc = mix(c1, c2, rnd()), cb = snow ? mix(tc, sn2, 0.62) : mix(dk, tc, 0.85), ct = snow ? sn : mix(tc, lt, 0.6), a0 = rnd() * 6.28, yb = y0 - 0.05, w = R * 1.12;
+      const tc = mix(c1, c2, rnd()), cb = snow ? mix(tc, sn2, 0.22) : mix(dk, tc, 0.85), ct = snow ? mix(tc, sn, 0.62) : mix(tc, lt, 0.6), a0 = rnd() * 6.28, yb = y0 - 0.05, w = R * 1.12;
       for (let k = 0; k < 3; k++) { const a = a0 + k * 1.0472, dx = Math.cos(a), dz = Math.sin(a), n = nrm([-dz * 0.35, 0.8, dx * 0.35]); card(b, [0, (1 + yb) / 2, 0], [dx * w, 0, dz * w], [0, (1 - yb) / 2, 0], n, 7, cb, ct); }
       return b;
     }
@@ -346,7 +346,7 @@ const T3Props = (() => {
         const p0 = [dx * 0.01, yy + 0.022, dz * 0.01], pm = [dx * len * 0.5, yy - dr * 0.16, dz * len * 0.5], pt = [dx * len, yy - dr, dz * len], hang = pm[1] - wm * 0.62 - dr * 0.1;
         const lm = [pm[0] - sx * wm, hang, pm[2] - sz * wm], rm = [pm[0] + sx * wm, hang, pm[2] + sz * wm];
         const nR = nrm([dx * 0.45, 0.9, dz * 0.45]), nT = nrm([dx * 0.85, 0.5, dz * 0.85]), nL = nrm([dx * 0.4 - sx * 0.75, 0.5, dz * 0.4 - sz * 0.75]), nRt = nrm([dx * 0.4 + sx * 0.75, 0.5, dz * 0.4 + sz * 0.75]), nD = nrm([dx * 0.8, -0.45, dz * 0.8]);
-        const heavy = snow && rnd() < 0.85, c0 = heavy ? mul(sn2, 0.9) : mul(mix(dk, tc, 0.45), sh), cm = heavy ? mul(sn, 0.97 + j(0.03)) : snow ? mix(mul(tc, sh), sn, 0.55) : mul(mix(tc, lt, 0.4), sh), ct = heavy ? mix(mul(lt, sh), sn, 0.6) : mul(mix(tc, lt, 0.85), sh);
+        const heavy = snow && rnd() < 0.30 + 0.35 * f, c0 = heavy ? mul(sn2, 0.9) : mul(mix(dk, tc, 0.45), sh), cm = heavy ? mul(sn, 0.97 + j(0.03)) : snow ? mix(mul(tc, sh), sn, 0.22) : mul(mix(tc, lt, 0.4), sh), ct = heavy ? mix(mul(lt, sh), sn, 0.6) : mul(mix(tc, lt, 0.85), sh);
         const ce = heavy ? mix(mul(tc, sh), sn2, 0.3) : mul(tc, sh * 0.9), cu0 = mul(mix(dk, tc, 0.5), 0.9 * ao), cu1 = mul(mix(dk, tc, 0.75), ao);
         // 가지 하나 = 바늘잎 무늬를 오려 낸 판 두 칸(처지면서 꺾인다)
         const wB = wm * 0.75, wM = wm * 1.75, wT = wm * 1.25, R3 = [[p0, wB, 0, c0, nR], [pm, wM, 0.5, cm, nR], [[dx * len * 1.06, yy - dr * 1.05, dz * len * 1.06], wT, 1, ct, nT]].map(q => [[q[0][0] - sx * q[1], q[0][1] - q[1] * 0.35, q[0][2] - sz * q[1]], [q[0][0] + sx * q[1], q[0][1] - q[1] * 0.35, q[0][2] + sz * q[1]], CELL(2, 0, q[2]), CELL(2, 1, q[2]), q[3], q[4]]);
