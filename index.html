@@ -2420,8 +2420,10 @@ const T3 = {
         v = Math.min((f.variants || 1) - 1, h < 21 ? 0 : h < 32 ? 1 : 2); const bb = this.geo(k, v, 0).boundingBox;
         if (bb) om = (om < 0 ? -1 : 1) * Math.max(Math.abs(om), 9.5 + Math.max(bb.max.x, -bb.min.x) * h);
       }
+      const rot = f.rot === true && f.unit === 'm' && !f.len ? r() * 6.283 : f.unit === 'm' || f.rot === false ? null : r() * 6.283;
+      if (rot != null && f.unit !== 'm' && /^(rock|tree|pine|bush|reed)/.test(k)) om = this.clearRoad(i, k, v, om, h, rot);
       const y = y0 != null ? y0 : Math.abs(om) <= 4.42 ? rt.elev[i] : this.hAt(i, om); this.xz(i, om, o2);
-      const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot: f.rot === true && f.unit === 'm' && !f.len ? r() * 6.283 : f.unit === 'm' || f.rot === false ? null : r() * 6.283, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, lat: om, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
+      const e = { k, x: o2.x, z: o2.z, y, s: f.unit === 'm' ? 1 : h, rot, v, lin: f.unit === 'm' && !!f.len, flip: om > 0, lods: f.lods || 1, lamp: /^lamp/.test(k) ? h : 0, lat: om, blob: /^(tree|pine)/.test(k) ? 0.42 : /^bush/.test(k) ? 0.8 : 0, glow: k === 'lampN' && has('lampN:glow'), hub: k === 'turbine' && f.hub && has('turbine:rotor') ? f.hub : null };
       (list[i] || (list[i] = [])).push(e); return e;
     };
     const has = k => this.has(k), sea = rt.def.scene === 'causeway' && has('tetra');
@@ -2591,6 +2593,18 @@ const T3 = {
       if (lf) { const q = b; m.customDepthMaterial = T3Props.leafDepth(); m.onBeforeShadow = () => { m.count = q.ns; }; m.onAfterShadow = () => { m.count = q.n; }; }      // 나무는 그림자 상자 안의 것(앞쪽 ns 개)만 그림자 지도에 그린다
     }
     return b;
+  },
+  // 바위·덤불·낮은 가지가 길을 덮지 않게: 길바닥에서 2.3 m 아래 부분이 갓길(4.42 m) 밖에 오도록 바깥으로 민다. 큰 바위는 난간(5.2 m) 밖까지
+  clearRoad(i, k, v, om, h, rot) {
+    const g = this.geo(k, v, 0), a = g.attributes.position.array, bb = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), sg = om < 0 ? -1 : 1, want = /^rock/.test(k) && h > 0.7 ? 5.5 : 4.6;
+    if (Math.abs(om) - Math.hypot(Math.max(bb.max.x, -bb.min.x), Math.max(bb.max.z, -bb.min.z)) * h > want) return om;      // 어느 쪽으로 돌려도 안 닿는다
+    const p = this.xz(i, 0, {}), q = this.xz(i, 1, {}), c = Math.cos(rot), s = Math.sin(rot), rx = (q.x - p.x) * sg, rz = (q.z - p.z) * sg, kx = (c * rx - s * rz) * h, kz = (s * rx + c * rz) * h;
+    for (let t = 0; t < 4; t++) {      // 옮긴 자리의 땅 높이가 다르면 닿는 부분도 달라진다 → 더 안 옮겨질 때까지
+      const top = (2.3 + Math.max(0, this.rt.elev[i] - this.hAt(i, om))) / h; let m = 0;
+      for (let n = 0; n < a.length; n += 3) if (a[n + 1] < top) { const d = a[n] * kx + a[n + 2] * kz; if (d < m) m = d; }
+      if (Math.abs(om) >= want - m) break; om = sg * (want - m + 0.02);
+    }
+    return om;
   },
   // 보이는 범위(뒤 100 m ~ 앞 900 m)의 사물을 인스턴스 버퍼에 다시 채운다. 가까운 것은 자세한 모델(그림자), 먼 것은 단순한 모델
   fill(camSeg) {

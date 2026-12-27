@@ -21,6 +21,14 @@ async def start(pg, route, mode='free', ts=12):
     assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
     await pg.evaluate(f'R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; 0')
 
+# 길가 사물의 낮은 부분(길바닥에서 2.2 m 아래)이 갓길 안(4.42 m)으로 들어온 개수. 표지봉은 원래 갓길에 선다
+EDGE = """id => { Store.d.settings.route = id; Store.d.settings.mode = 'free'; UI.renderHome(); UI.show('ride'); Game.start(); const rt = T3.rt, P = rt.t3.props, o = {}, q = {}, out = {}; let n = 0;
+ for (let i = 0; i < P.length; i++) for (const e of P[i] || []) { if (e.rot == null || e.lat == null || e.k === 'post' || Math.abs(e.lat) > 14) continue; n++; const g = T3.geo(e.k, e.v, 0).attributes.position.array, y0 = e.y - rt.elev[i];
+  T3.xz(i, 0, o); T3.xz(i, 1, q); const rx = q.x - o.x, rz = q.z - o.z, c = Math.cos(e.rot), s = Math.sin(e.rot), sg = e.lat < 0 ? -1 : 1; let m = 1e9;
+  for (let k = 0; k < g.length; k += 3) { const y = g[k + 1] * e.s + y0; if (y > 2.2 || y < -0.1) continue; m = Math.min(m, (e.lat + ((g[k] * c + g[k + 2] * s) * rx + (g[k + 2] * c - g[k] * s) * rz) * e.s) * sg); }
+  if (m < 4.42) { const t = out[e.k] || (out[e.k] = [0, 9]); t[0]++; t[1] = Math.min(t[1], +m.toFixed(2)); } }
+ Game.running = false; UI.show('home'); return [n, out]; }"""
+
 async def home(pg):
     await pg.evaluate('Game.timeScale = 1; 0')
     if not await pg.evaluate("Game.ride.done"): await pg.click('#btnMenu'); await pg.click('#btnEnd')
@@ -57,6 +65,11 @@ async def main():
             await pg.screenshot(path=str(SHOTS / f'three-{rid}.jpg'), type='jpeg', quality=80)
             await home(pg)
         print('INFO  프레임 간격이 28 ms 를 넘은 코스:', slow or '없음')
+        bad = {}; seen = 0
+        for rid in routes:
+            n, over = await pg.evaluate(EDGE, rid); seen += n
+            if over: bad[rid] = over
+        check('바위·덤불·낮은 가지가 길을 덮지 않는다(코스 12개)', seen > 10000 and not bad, bad or seen)
         # 한 바퀴를 넘어가기 (도심 크리테리움 2.4 km): 다음 바퀴에서도 지형·사물이 이어진다
         await start(pg, 'crit', 'free', 40)
         await pg.wait_for_function("Game.ride.dist > Game.ride.rt.len + 300", timeout=60000)
