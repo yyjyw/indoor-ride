@@ -87,7 +87,7 @@ async def main():
         msg, cls = await imp('long.gpx')
         st = await ev("(d => ({km:ROUTES[d.id].len/1000, n:d.sections.length, gain:Math.round(ROUTES[d.id].gain), theme:d.theme, bytes:JSON.stringify(d).length}))(ROUTE_DEFS[ROUTE_DEFS.length-1])")
         check('130 km GPX → 앞쪽 120 km 만 불러오고 그렇게 알려 줌, 구간 300개 이하', '120 km만' in msg and st['n'] <= 300 and 120 <= st['km'] <= 135, msg + ' | ' + str(st))
-        await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev('Sensors.simAuto=true; Game.timeScale=40'); await pg.wait_for_timeout(2500)
+        await pg.click('#btnSim'); await pg.click('[data-mode="free"]'); await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !Game.ride.done && !UI.prep'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); await ev('Sensors.simAuto=true; Game.timeScale=40'); await pg.wait_for_function('Game.ride.dist > 450', timeout=60000)
         lt = await ev("({t:Math.round(Game.ride.t), km:+(Game.ride.dist/1000).toFixed(2), ms:+R.ms.toFixed(1)})")
         check('120 km 코스에서도 주행이 돌아감', lt['km'] > 0.3 and not errs, str(lt) + ' ' + str(errs[:2]))
         await ev('Game.timeScale=1'); await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_timeout(400); await pg.click('[data-act="home"]'); await pg.click('#btnSim')

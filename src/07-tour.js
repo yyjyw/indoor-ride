@@ -7,10 +7,10 @@
    ============================================================ */
 const Tour = {
   DEFS: {
-    mini: { name: '미니 투어', desc: '4 스테이지 · 하루 15~25분', stages: [
+    mini: { name: '미니 투어', desc: '평지에서 시작해 남산에서 끝나요', stages: [
       { route: 'crit', laps: 4, type: 'flat', name: '도심 야간 크리테' }, { route: 'gyeongju', laps: 1, type: 'flat', name: '경주 벚꽃 호반길' },
       { route: 'hills', laps: 1, type: 'hilly', name: '노을 구릉' }, { route: 'namsan', laps: 1, type: 'mountain', name: '남산 업힐 결승' }] },
-    grand: { name: '그랜드 투어', desc: '7 스테이지 · 평지부터 지리산까지', stages: [
+    grand: { name: '그랜드 투어', desc: '도심에서 지리산까지', stages: [
       { route: 'crit', laps: 3, type: 'flat', name: '프롤로그 · 도심 크리테' }, { route: 'river', laps: 2, type: 'flat', name: '강변 스프린트' },
       { route: 'hills', laps: 1, type: 'hilly', name: '노을 구릉' }, { route: 'jeju', laps: 1, type: 'hilly', name: '제주 해안도로' },
       { route: 'bugak', laps: 1, type: 'mountain', name: '북악 팔각정' }, { route: 'saemangeum', laps: 1, type: 'flat', name: '새만금 방조제' },
@@ -45,7 +45,7 @@ const Tour = {
     const t = this.cur(); if (!t || !r.tour || !t.st.length) return; const s = this.standings(t), lead = { [s.gc[0].i]: this.YELLOW };
     if (lead[s.pts[0].i] == null && s.pts[0].pts > 0) lead[s.pts[0].i] = this.GREEN; if (lead[s.kom[0].i] == null && s.kom[0].kom > 0) lead[s.kom[0].i] = this.DOTS;
     r.bots.forEach((b, i) => { if (lead[i]) b.c = lead[i]; });
-    if (lead[8]) r.jersey = { name: lead[8] === this.YELLOW ? '옐로 저지' : lead[8] === this.GREEN ? '그린 저지' : '산악왕 저지', c: lead[8] };
+    if (lead[8]) r.jersey = { name: lead[8] === this.YELLOW ? '옐로 저지' : lead[8] === this.GREEN ? '그린 저지' : '산악왕 저지', c: lead[8], lead: true };
   },
   // 종합 순위: rows[i] = { i, name, me, c, t(시간 합 − 보너스), pts, kom }
   standings(t) {
@@ -82,16 +82,19 @@ const Tour = {
   gapStr(g) { return g < 0.05 ? '선두' : '+' + (g >= 60 ? Math.floor(g / 60) + ':' + String(Math.floor(g % 60)).padStart(2, '0') : g.toFixed(0) + '초'); },
   dot(c) { return '<i class="t-dot" style="background:' + c + '"></i>'; },
   // 홈 화면 카드
+  // 내 속도로 걸리는 시간(어림): 스테이지 하나, 투어 전체 설명
+  eta(st) { return ROUTES[st.route] ? Pack.eta(ROUTES[st.route], st.laps) : 0; },
+  info(D) { const a = D.stages.map(s => this.eta(s)), m = x => Math.round(x / 300) * 5; return D.stages.length + ' 스테이지 · 한 번에 ' + m(Math.min(...a)) + '~' + m(Math.max(...a)) + '분 · 모두 ' + Pack.etaTxt(a.reduce((x, y) => x + y, 0)); },
   homeHtml() {
     const t = this.cur(), past = Store.d.tours || [];
     if (!t) {
       let h = '<p class="t-lead">며칠에 걸쳐 스테이지를 하나씩 달려 종합 순위를 겨룹니다. 스프린터는 평지에서, 클라이머는 산에서 강해요.</p><div class="t-pick">';
-      for (const id in this.DEFS) { const d = this.DEFS[id]; h += '<button class="btn" data-tour="' + id + '"><b>' + d.name + '</b><small>' + d.desc + '</small></button>'; }
+      for (const id in this.DEFS) { const d = this.DEFS[id]; h += '<button class="btn" data-tour="' + id + '"><b>' + d.name + '</b><small>' + d.desc + '</small><small>' + this.info(d) + '</small></button>'; }
       h += '</div>'; if (past.length) { const p = past[0], d = this.DEFS[p.id]; h += '<p class="t-past">지난 투어: ' + (d ? d.name : '') + ' 종합 ' + p.gc + '위' + (p.wins ? ' · 스테이지 ' + p.wins + '승' : '') + ' (' + p.date + ')</p>'; }
       return h;
     }
     const D = this.DEFS[t.id], i = this.next(t), s = this.standings(t), me = s.gc.findIndex(x => x.me) + 1;
-    let h = '<div class="t-stages">' + D.stages.map((st, k) => { const done = t.st[k]; return '<div class="t-st' + (done ? ' done' : k === i ? ' now' : '') + '"><span>' + this.TYPE[st.type].icon + '</span><b>' + (k + 1) + '. ' + st.name + '</b><em>' + (done ? done.place + '위' : (ROUTES[st.route] ? (ROUTES[st.route].len * st.laps / 1000).toFixed(1) + ' km' : '')) + '</em></div>'; }).join('') + '</div>';
+    let h = '<div class="t-stages">' + D.stages.map((st, k) => { const done = t.st[k]; return '<div class="t-st' + (done ? ' done' : k === i ? ' now' : '') + '"><span>' + this.TYPE[st.type].icon + '</span><div><b>' + (k + 1) + '. ' + st.name + '</b><em>' + (ROUTES[st.route] ? (ROUTES[st.route].len * st.laps / 1000).toFixed(1) + ' km' + (done ? '' : ' · ' + Pack.etaTxt(this.eta(st))) : '') + '</em></div>' + (done ? '<em>' + done.place + '위</em>' : '') + '</div>'; }).join('') + '</div>';
     if (t.st.length) {
       h += '<div class="t-gc"><small>종합 순위 (' + t.st.length + ' / ' + D.stages.length + ' 스테이지)</small>';
       const show = s.gc.slice(0, 3); if (me > 3) show.push(s.gc[me - 1]);
@@ -99,7 +102,7 @@ const Tour = {
       h += '<p class="t-jer">' + this.dot(this.YELLOW) + '옐로 ' + s.gc[0].name + (s.pts[0].pts > 0 ? ' · ' + this.dot(this.GREEN) + '그린 ' + s.pts[0].name + ' ' + s.pts[0].pts + '점' : '') + (s.kom[0].kom > 0 ? ' · ' + this.dot(this.DOTS) + '산악왕 ' + s.kom[0].name + ' ' + s.kom[0].kom + '점' : '') + '</p></div>';
     }
     const st = D.stages[i];
-    h += '<div class="t-go"><button class="btn primary" id="btnTourGo">스테이지 ' + (i + 1) + ' 출발 — ' + this.TYPE[st.type].name + '</button><button class="btn ghost" id="btnTourQuit">투어 그만두기</button></div>';
+    h += '<div class="t-go"><button class="btn primary" id="btnTourGo">스테이지 ' + (i + 1) + ' 출발 — ' + this.TYPE[st.type].name + ' · ' + Pack.etaTxt(this.eta(st)) + '</button><button class="btn ghost" id="btnTourQuit">투어 그만두기</button></div>';
     return h;
   },
   // 결과 화면 카드

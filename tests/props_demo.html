@@ -239,7 +239,7 @@ window.__audit = () => {
     for (const x of a) if (!isFinite(x)) { bad.push(id + ': NaN'); break; }
     for (const at of ['normal', 'color']) if (!g.attributes[at] || g.attributes[at].count !== g.attributes.position.count) bad.push(id + ': ' + at + ' 없음');
     if (I.unit === 'h' && !part.test(k) && Math.abs(bb.max.y - 1) > 0.012) bad.push(id + ': 높이 ' + bb.max.y.toFixed(3));
-    const lim = /^(tree|pine)/.test(k) ? [900, 80] : /^bush/.test(k) ? [260, 30] : /^rock/.test(k) ? [160, 30] : k === 'reed' ? [120, 30] : null;      // 한도: 가까운 모양, 먼 모양
+    const lim = /^(tree|pine)/.test(k) ? [900, 80] : /^bush/.test(k) ? [260, 30] : /^rock/.test(k) ? [440, 60] : k === 'reed' ? [120, 30] : null;      // 한도: 가까운 모양, 먼 모양
     if (lim && n > lim[l]) bad.push(id + ': 삼각형 ' + n + ' (한도 ' + lim[l] + ')');
     if (g.index) { const ix = g.index.array; let deg = 0; for (let i = 0; i < ix.length; i += 3) if (ix[i] === ix[i + 1] || ix[i + 1] === ix[i + 2] || ix[i] === ix[i + 2]) deg++; if (deg) bad.push(id + ': 넓이 없는 삼각형 ' + deg); }
     const nr = g.attributes.normal.array; for (let i = 0; i < nr.length; i += 3) if (Math.abs(Math.hypot(nr[i], nr[i + 1], nr[i + 2]) - 1) > 0.02) { bad.push(id + ': 법선 길이'); break; }

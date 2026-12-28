@@ -27,7 +27,7 @@ async def main():
         check('최근 10개만 들고 있음', await ev("Diag.pk.length") == 10 and await ev("Diag.n") == 33)
         # 주행 15초 → 화면 속도 요약이 저장됨
         if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-        await pg.click('[data-mode="free"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+        await pg.click('[data-mode="free"]'); await pg.click('[data-route="river"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
         await ev("Sensors.simAuto = true; 0"); await pg.wait_for_timeout(17000)
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.wait_for_timeout(1500)
         last = await ev("JSON.parse(localStorage.getItem(Diag.KEY) || 'null')")

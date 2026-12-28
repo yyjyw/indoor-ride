@@ -15,7 +15,7 @@ def check(name, ok, detail=''):
 async def start(pg, route, mode='free'):
     await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]')
     if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=5000)
+    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
     assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
     await pg.evaluate('R.lock3d = true; Sensors.simAuto = true; Game.timeScale = 12')
 
@@ -37,7 +37,10 @@ async def main():
         routes = await pg.evaluate("ROUTE_DEFS.map(d => d.id)")
         slow = []
         for rid in routes:
-            await start(pg, rid); await pg.wait_for_timeout(1500)
+            await start(pg, rid)
+            try: await pg.wait_for_function('Game.ride.dist > 35 && G3.quads > 0', timeout=60000)      # PC 가 바쁘면 1.5초로는 모자란다
+            except Exception: pass
+            await pg.wait_for_timeout(400)
             st = await pg.evaluate("({rt: Game.ride.rt.id, g3: R.g3, quads: G3.quads, fint: +R.fint.toFixed(1), ms: +R.ms.toFixed(1), d: Math.round(Game.ride.dist)})")
             check(f'3D 켜짐·주행: {rid}', st['g3'] and st['d'] > 30 and st['quads'] > 0, st)
             if st['fint'] > 34: slow.append((rid, st['fint']))
@@ -86,8 +89,11 @@ async def main():
         pg.on('pageerror', lambda e: errs2.append(str(e)))
         await pg.add_init_script("const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return /webgl/.test(t) ? null : gc.call(this, t, o); };")
         await pg.goto(URL); await pg.wait_for_timeout(300)
-        await start(pg, 'jeju'); await pg.wait_for_timeout(800)
-        check('WebGL 이 없으면 처음부터 2D', await pg.evaluate('!R.g3 && !R.t3 && R.no3d && R.noT3 && Game.ride.dist > 20'), errs2[:3])
+        await start(pg, 'jeju')
+        try: await pg.wait_for_function('Game.ride.dist > 30', timeout=30000)      # PC 가 바쁘면 1초로는 모자란다
+        except Exception: pass
+        v = await pg.evaluate('({ g3: !!R.g3, t3: !!R.t3, no3d: !!R.no3d, noT3: !!R.noT3, dist: Math.round(Game.ride.dist) })')
+        check('WebGL 이 없으면 처음부터 2D 로 달림', not v['g3'] and not v['t3'] and v['no3d'] and v['noT3'] and v['dist'] > 20, (v, errs2[:3]))
         check('WebGL 없는 브라우저에서 오류 없음', not errs2, errs2[:3])
         await b.close()
     print('\n' + ('모두 통과' if not fails else '실패 %d건: %s' % (len(fails), ', '.join(fails))))

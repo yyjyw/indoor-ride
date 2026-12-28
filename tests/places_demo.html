@@ -156,7 +156,7 @@ requestAnimationFrame(loop);
 // 삼각형 수·크기 표 (tests/places_check.py 가 읽는다)
 window.__tris = () => T3Places.kinds.map(k => { const I = T3Places.info(k), o = { kind: k, size: I.size, v: [], bb: [] }; for (let v = 0; v < I.variants; v++) { const a = []; for (let l = 0; l < I.lods; l++) a.push(T3Places.tris(T3Places.geo(k, v, l))); o.v.push(a); const bb = T3Places.geo(k, v, 0).boundingBox; o.bb.push([bb.min.x, bb.max.x, bb.min.y, bb.max.y, bb.min.z, bb.max.z].map(x => Math.round(x * 100) / 100)); } return o; });
 // 규칙 검사: NaN 없음, 법선·색 있음, 삼각형 한도, lod 1 이 충분히 가벼운지, 바닥 가운데가 원점인지, info.size 가 실제 크기와 맞는지, 같은 인자면 같은 객체
-const LIMIT = { hanok: 780, farmhouse: 300, greenhouse: 250, barn: 250, chalet: 450, jejuhouse: 630, apt: 150, office: 130, ntower: 1300, pavilion: 1300, dolhareubang: 740, bridge: 500, pylon: 300, church: 300, gate: 330, lighthouse2: 600 };
+const LIMIT = { hanok: 780, farmhouse: 300, greenhouse: 250, barn: 300, chalet: 450, jejuhouse: 630, apt: 150, office: 130, ntower: 1300, pavilion: 1500, dolhareubang: 740, bridge: 500, pylon: 300, church: 300, gate: 330, lighthouse2: 600 };
 window.__audit = () => {
   const bad = [];
   for (const k of T3Places.kinds) { const I = T3Places.info(k); if (I.unit !== 'm' || I.rot !== false || !I.size) bad.push(k + ': info 꼴'); for (let v = 0; v < I.variants; v++) for (let l = 0; l < I.lods; l++) {

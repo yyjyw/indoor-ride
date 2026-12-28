@@ -1,5 +1,5 @@
 # 주행 중 퀘스트 검사: 종류별 성공·실패 판정, 연속 보상, 계기판, 결과 화면, 설정, 고급 3D 의 퀘스트 문
-#   python tests/quest_check.py
+#   python tests/quest_check.py [free|race|week|off ...]
 import asyncio, os, sys, pathlib, json
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -9,37 +9,36 @@ def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  ' + str(info)[:500]))
     if not ok: fails.append(name)
 
-async def main():
-    async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
-        pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
-        pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
-        ev = pg.evaluate
-        async def home(gfx='2d'):
-            await pg.goto((ROOT / 'index.html').as_uri()); await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(400)
-            await ev("window.said = []; Voice.say = (t, p) => { said.push(t); return true; }; R.lock3d = true; Store.d.settings.gfx = 'GFX'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.ftp = 200; Store.d.settings.ftpSet = true; 0".replace('GFX', gfx))
-            if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-        async def start(mode, route, wo=None):
-            await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
-            if wo: await pg.click(f'[data-wo="{wo}"]')
-            else: await pg.click(f'[data-route="{route}"]')
-            await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
-            await ev("Sensors.simAuto = false; Sensors.simTarget = 160; Game.timeScale = 8; 0"); await pg.wait_for_function("Game.ride.started && Game.ride.t > 6", timeout=20000)
-        # 퀘스트 하나를 정해서 내고 끝날 때까지 돌린다. 예고 중·진행 중의 모습과 끝난 기록을 돌려준다
-        async def run(kind, watts, scale=8, pre=''):
-            n0 = await ev("Game.ride.q.log.length")
-            await ev(f"{pre}Quest.force = '{kind}'; Sensors.simTarget = {watts}; Game.timeScale = {scale}; Game.ride.q.next = 0; 0")
-            await pg.wait_for_function("Game.ride.q.cur && Game.ride.q.cur.state === 'lead'", timeout=15000)
-            try: await pg.wait_for_selector('#questPanel:not(.hidden)', timeout=3000)      # 계기판은 조금 뒤에 갱신된다
-            except Exception: pass
-            lead = await ev("({ k: Game.ride.q.cur.k, text: Game.ride.q.cur.text, panel: !document.getElementById('questPanel').classList.contains('hidden') })")
-            await pg.wait_for_function("Game.ride.q.cur && Game.ride.q.cur.state !== 'lead'", timeout=20000)
-            mid = await ev("({ z: Game.ride.q.cur.z, dist: Game.ride.dist, name: document.getElementById('qName').textContent, val: document.getElementById('qVal').textContent })")
-            await pg.wait_for_function(f"Game.ride.q.log.length > {n0}", timeout=60000)
-            out = await ev("({ log: Game.ride.q.log[Game.ride.q.log.length - 1], combo: Game.ride.q.combo, xp: Game.ride.q.xp, n: Game.ride.q.n, ok: Game.ride.q.ok })")
-            await ev("Quest.force = ''; Game.timeScale = 8; 0"); await pg.wait_for_function("!Game.ride.q.cur", timeout=15000)
-            return lead, mid, out
+async def group(b, part):
+    ctx = await b.new_context(viewport={'width': 1280, 'height': 800}); pg = await ctx.new_page(); errs = []
+    pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+    ev = pg.evaluate
+    async def home(gfx='2d'):
+        await pg.goto((ROOT / 'index.html').as_uri()); await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(400)
+        await ev("window.said = []; Voice.say = (t, p) => { said.push(t); return true; }; R.lock3d = true; Store.d.settings.gfx = 'GFX'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.ftp = 200; Store.d.settings.ftpSet = true; 0".replace('GFX', gfx))
+        if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
+    async def start(mode, route, wo=None):
+        await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
+        if wo: await pg.click(f'[data-wo="{wo}"]')
+        else: await pg.click(f'[data-route="{route}"]')
+        await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
+        await ev("Sensors.simAuto = false; Sensors.simTarget = 160; Game.timeScale = 8; 0"); await pg.wait_for_function("Game.ride.started && Game.ride.t > 6", timeout=20000)
+    # 퀘스트 하나를 정해서 내고 끝날 때까지 돌린다. 예고 중·진행 중의 모습과 끝난 기록을 돌려준다
+    async def run(kind, watts, scale=8, pre=''):
+        n0 = await ev("Game.ride.q.log.length")
+        await ev(f"{pre}Quest.force = '{kind}'; Sensors.simTarget = {watts}; Game.timeScale = {scale}; Game.ride.q.next = 0; 0")
+        await pg.wait_for_function("Game.ride.q.cur && Game.ride.q.cur.state === 'lead'", timeout=15000)
+        try: await pg.wait_for_selector('#questPanel:not(.hidden)', timeout=3000)      # 계기판은 조금 뒤에 갱신된다
+        except Exception: pass
+        lead = await ev("({ k: Game.ride.q.cur.k, text: Game.ride.q.cur.text, panel: !document.getElementById('questPanel').classList.contains('hidden') })")
+        await pg.wait_for_function("Game.ride.q.cur && Game.ride.q.cur.state !== 'lead'", timeout=20000)
+        mid = await ev("({ z: Game.ride.q.cur.z, dist: Game.ride.dist, name: document.getElementById('qName').textContent, val: document.getElementById('qVal').textContent })")
+        await pg.wait_for_function(f"Game.ride.q.log.length > {n0}", timeout=60000)
+        out = await ev("({ log: Game.ride.q.log[Game.ride.q.log.length - 1], combo: Game.ride.q.combo, xp: Game.ride.q.xp, n: Game.ride.q.n, ok: Game.ride.q.ok })")
+        await ev("Quest.force = ''; Game.timeScale = 8; 0"); await pg.wait_for_function("!Game.ride.q.cur", timeout=15000)
+        return lead, mid, out
 
+    if part == 'free':
         # --- 자유 라이드: 시간·파워로 판정하는 퀘스트 ---
         await home(); await start('free', 'river')
         q0 = await ev("({ cur: Game.ride.q.cur, next: Game.ride.q.next, n: Game.ride.q.n })")
@@ -81,6 +80,7 @@ async def main():
         await pg.screenshot(path=str(SHOTS / 'quest-summary.jpg'), type='jpeg', quality=80, full_page=True)
         await pg.click('[data-act="home"]')
 
+    if part == 'race':
         # --- 레이스: 추격 ---
         await home(); await start('race', 'river')
         ahead = '(() => { const r = Game.ride, b = r.bots.find(x => x.fin == null); b.pos = r.dist + 25; b.v = r.v; })(); '      # 선수들은 곁에 붙어 달리므로 한 명을 25 m 앞에 세운다
@@ -104,6 +104,7 @@ async def main():
         check('스프린트 대결: 상대가 먼저 통과하면 실패', not out['log']['ok'], out)
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.click('[data-act="home"]')
 
+    if part == 'week':
         # --- 이번 주 챌린지 ---
         await home()
         st = await ev("chalStatus(Store.d)")
@@ -111,7 +112,7 @@ async def main():
         check('같은 주에는 같은 챌린지', json.dumps(await ev("chalStatus(Store.d).list.map(x => x.c.id)")) == json.dumps([x['c']['id'] for x in st['list']]))
         # 이번 주 기록을 넣어 하나를 거의 채워 두고, 짧게 타서 채운다
         c0 = st['list'][0]['c']
-        await ev("""(() => { const now = Date.now(), mk = o => Object.assign({ date: now - 3600e3, day: dayStr(), route: 'river', routeName: '강변', laps: 1, mode: 'free', dist: 1000, time: 300, climb: 0, kj: 10, avgP: 150, completed: false }, o);
+        await ev("""(() => { const now = Date.now(), mk = o => Object.assign({ date: Math.max(weekStart() + 1000, now - 3600e3), day: dayStr(), route: 'river', routeName: '강변', laps: 1, mode: 'free', dist: 1000, time: 300, climb: 0, kj: 10, avgP: 150, completed: false }, o);
           const big = mk({ dist: 59.9e3, climb: 399, time: 119.5 * 60, kj: 1199, newPr: 1, quest: { n: 9, ok: 9, xp: 0, best: 1 } });
           Store.d.history.unshift(big, mk({}), mk({ mode: 'workout', completed: true, woId: 'rec', newPr: 1 })); Store.save(); UI.renderHome(); })()""")
         st2 = await ev("chalStatus(Store.d)")
@@ -138,6 +139,7 @@ async def main():
         check('오르막 공략: 평균이 모자라면 실패', not out['log']['ok'], out)
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.click('[data-act="home"]')
 
+    if part == 'off':
         # --- 나오지 않는 때: 설정을 껐을 때, 워크아웃 ---
         await home(); await ev("document.getElementById('optQuest').click()"); check('설정에서 끌 수 있음', await ev("Store.d.settings.quest") is False)
         await start('free', 'river'); await ev("Game.ride.q.next = 0; Sensors.simTarget = 170; Game.timeScale = 20; 0"); await pg.wait_for_timeout(2500)
@@ -161,8 +163,14 @@ async def main():
             await pg.screenshot(path=str(SHOTS / 'quest-ok.jpg'), type='jpeg', quality=84)
             check('고급 3D: 퀘스트가 끝나면 문이 사라짐', not await ev("T3.gateG.visible"))
         else: print('SKIP 고급 3D 가 켜지지 않아 문 검사를 건너뜀')
-        check('콘솔 오류 없음', not errs, errs[:5])
-        await b.close()
+
+    check('콘솔 오류 없음 (' + part + ')', not errs, errs[:5]); await ctx.close()
+
+async def main():
+    parts = sys.argv[1:] or ['free', 'race', 'week', 'off']      # 묶음 네 개를 동시에 돌린다(하나만 돌리려면 이름을 적는다)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
+        await asyncio.gather(*[group(b, x) for x in parts]); await b.close()
     print('\n' + ('모두 통과' if not fails else f'실패 {len(fails)}건: ' + ', '.join(fails)))
     sys.exit(1 if fails else 0)
 asyncio.run(main())

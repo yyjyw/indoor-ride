@@ -102,7 +102,8 @@ const T3Life = (() => {
   }
   /* 꺾은선을 따라가는 대롱(팔다리·기둥·몸통). pts 점들, rad 반지름들(숫자 또는 [ru, rv] 타원), cols 고리마다 색(하나만 줘도 된다).
      단면 축: 대롱이 서 있으면 u = X, v = Z. XY 평면에 누워 있으면 u = 그 평면 안쪽, v = Z. (o.ref 를 X 로 주면 YZ 평면용: u = 평면 안쪽, v = X)
-     o.seg 마디마다 한 색, o.colf(i, k) 마디 i·옆면 k 의 색, o.cap 끝 막기, o.cap0 시작 막기, o.flat 각진 면, o.rot 단면 돌리기 */
+     o.seg 마디마다 한 색, o.colf(i, k) 마디 i·옆면 k 의 색, o.cap 끝 막기, o.cap0 시작 막기, o.flat 각진 면, o.rot 단면 돌리기,
+     o.spot { f(점 번호, 각도), c: [0 보다 큰 곳의 색, 나머지 색], l(각도) 밝기 }: 두 색의 경계를 삼각형 안에서 잘라 매끈하게(얼룩소) */
   function tube(b, pts, rad, sides, cols, o) {
     o = o || {}; const n = pts.length, rings = [], one = typeof cols[0] === 'number', ref = o.ref || (Math.abs(nrm(sub(pts[n - 1], pts[0]))[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]);
     for (let i = 0; i < n; i++) {
@@ -117,6 +118,13 @@ const T3Life = (() => {
     for (let i = 0; i < n - 1; i++) for (let k = 0; k < sides; k++) {
       const c0 = o.colf ? o.colf(i, k) : o.seg ? o.seg[i] : one ? cols : cols[i], c1 = o.colf || o.seg || one ? c0 : cols[i + 1];
       const A = rings[i][k], B = rings[i][(k + 1) % sides], C = rings[i + 1][(k + 1) % sides], D = rings[i + 1][k];
+      if (o.spot) {
+        const S = o.spot, w = (q, i, k) => { const a = k / sides * 2 * PI + (o.rot || 0); return { p: q.p, n: q.n, v: S.f(i, a) || 1e-6, l: S.l(a) }; }, a = w(A, i, k), e = w(B, i, k + 1), f = w(C, i + 1, k + 1), h = w(D, i + 1, k);
+        for (const T of [[a, e, f], [a, f, h]]) for (const s of [1, -1]) {
+          const P = []; for (let q = 0; q < 3; q++) { const u = T[q], v = T[(q + 1) % 3]; if (u.v * s > 0) P.push(u); if (u.v * v.v < 0) { const t = u.v / (u.v - v.v); P.push({ p: mix(u.p, v.p, t), n: nrm(mix(u.n, v.n, t)), l: u.l + (v.l - u.l) * t }); } }
+          const c = S.c[s > 0 ? 0 : 1]; for (let q = 1; q + 1 < P.length; q++) b.tri(P[0].p, P[q].p, P[q + 1].p, mul(c, P[0].l), mul(c, P[q].l), mul(c, P[q + 1].l), P[0].n, P[q].n, P[q + 1].n);
+        } continue;
+      }
       if (o.flat) { b.tri(A.p, B.p, C.p, c0, c0, c1); b.tri(A.p, C.p, D.p, c0, c1, c1); }
       else { b.tri(A.p, B.p, C.p, c0, c0, c1, A.n, B.n, C.n); b.tri(A.p, C.p, D.p, c0, c1, c1, A.n, C.n, D.n); }
     }
@@ -496,22 +504,26 @@ const T3Life = (() => {
     fx(b, 2.558, -0.42, 0.92, 0.42, 1.08, dk); fx(b, 2.558, -0.24, 0.5, 0.24, 0.62, hx('#f4f4f4'));                        // 그릴, 번호판(빈 판)
     return toZ(b);
   }
-  function bus(vr) {           // 시내버스 11 m. 문은 오른쪽(달리는 방향 기준)
-    const b = new Buf(), c = hx(['#2e9e57', '#2a63c4'][vr]), dk = hx(DARK), gl = hx(GLASS), roof = hx('#e7eaee'), hw = 1.25, zs = hw + 0.02, wr = 0.48, R = 0.54;
+  function bus(v) {            // 시내버스 11 m. 문은 오른쪽(달리는 방향 기준). 모양 2·3번은 밤 버스: 창에 불이 켜지고 앉은 사람이 비친다
+    const vr = v % 2, nt = v > 1, b = new Buf(), c = hx(['#2e9e57', '#2a63c4'][vr]), dk = hx(DARK), gl = hx(GLASS), lw = [3.6, 2.75, 1.4], roof = hx('#e7eaee'), hw = 1.25, zs = hw + 0.02, wr = 0.48, R = 0.54;
     const F = new Prof(dk).pt(-5.5, 0.38, dk).arch(-3.1, wr, R, 0.38).arch(3.6, wr, R, 0.38).pt(5.42, 0.38, dk).pt(5.5, 0.6, c).pt(5.5, 1.35, gl).pt(5.36, 3.0, dk).pt(5.2, 3.1, roof).pt(-5.42, 3.1, roof).pt(-5.5, 2.95, c);
     extrudeC(b, F.P, -hw, hw, F.K, c);
-    const W = (z, flip, x1) => { const cuts = [], cols = []; for (let i = 0; i < 8; i++) { cuts.push(i / 8 + 0.008, (i + 1) / 8 - 0.008); cols.push(gl, null); } cuts.push(1); strip(b, [-5.2, 1.5, z], [x1, 1.5, z], [-5.2, 2.5, z], [x1, 2.5, z], cuts, cols, flip); };
+    const W = (z, flip, x1) => { const cuts = [], cols = []; for (let i = 0; i < 8; i++) { cuts.push(i / 8 + 0.008, (i + 1) / 8 - 0.008); cols.push(nt ? mul(lw, 0.82 + 0.3 * ((i * 7 + (flip ? 3 : 0)) % 5) / 4) : gl, null); } cuts.push(1); strip(b, [-5.2, 1.5, z], [x1, 1.5, z], [-5.2, 2.5, z], [x1, 2.5, z], cuts, cols, flip); };
     W(zs, false, 4.1); W(-zs, true, 4.9);
     for (const x of [3.6, -3.1]) axle(b, x, wr, R, 0.38, hw, 0.3, 14, hx('#aeb4bd'));
     for (const s of [1, -1]) {
       sq(b, s, zs, -5.3, 1.08, 5.3, 1.3, hx('#f4f5f6'));                                           // 흰 띠
-      if (s > 0) for (const x of [4.25, 4.72, -0.3, 0.2]) sq(b, 1, zs + 0.012, x, 0.55, x + 0.44, 2.55, hx('#2a3a4a'));   // 문 두 개(두 짝씩)
+      if (nt) for (let i = 0; i < 8; i++) {                                                        // 창가에 앉은 사람 (어깨와 머리)
+        if ((i * 5 + (s > 0 ? 1 : 4) + vr * 3) % 7 > 3) continue; const x = -5.2 + (i + 0.5 + 0.12 * ((i * 3) % 3 - 1)) * (s > 0 ? 9.3 : 10.1) / 8, q = mul(hx(['#4d6a9c', '#a5524a', '#5d8a6c', '#b09468', '#7a6a94'][(i * 2 + vr + (s > 0 ? 1 : 0)) % 5]), 1.5), z = s * (zs + 0.008), E = [[-0.13, 0], [-0.1, 0.12], [0, 0.18], [0.1, 0.12], [0.13, 0]], F = (P, k) => { for (let j = 1; j + 1 < P.length; j++) s > 0 ? b.tri([P[0][0], P[0][1], z], [P[j][0], P[j][1], z], [P[j + 1][0], P[j + 1][1], z], k) : b.tri([P[0][0], P[0][1], z], [P[j + 1][0], P[j + 1][1], z], [P[j][0], P[j][1], z], k); };
+        F([[x - 0.34, 1.51], [x + 0.34, 1.51], [x + 0.29, 1.72], [x + 0.1, 1.81], [x - 0.1, 1.81], [x - 0.29, 1.72]], q); F([[x + 0.13, 1.95], [x - 0.13, 1.95], [x - 0.1, 1.83], [x, 1.78], [x + 0.1, 1.83]], mul(hx('#d9a98a'), 1.5)); F(E.slice().reverse().map(e => [x + e[0] * 1.08, 1.94 + e[1]]), hx(['#1d1a1c', '#33241c', '#4a4644'][(i + vr) % 3]));      // 어깨, 얼굴, 머리카락
+      }
+      if (s > 0) for (const x of [4.25, 4.72, -0.3, 0.2]) sq(b, 1, zs + 0.012, x, 0.55, x + 0.44, 2.55, nt ? mul(lw, 0.3) : hx('#2a3a4a'));   // 문 두 개(두 짝씩)
       const z0 = Math.min(s * 0.65, s * 1.1), z1 = Math.max(s * 0.65, s * 1.1);
-      fx(b, 5.515, z0, 0.7, z1, 0.9, hx('#fff6d8')); b.quad([-5.515, 0.75, z0], [-5.515, 0.75, z1], [-5.515, 0.95, z1], [-5.515, 0.95, z0], hx('#c81e2b'));
+      fx(b, 5.515, z0, 0.7, z1, 0.9, nt ? [6, 5.6, 4.6] : hx('#fff6d8')); b.quad([-5.515, 0.75, z0], [-5.515, 0.75, z1], [-5.515, 0.95, z1], [-5.515, 0.95, z0], nt ? [4, 0.25, 0.3] : hx('#c81e2b'));
       b.quad2([5.44, 2.2, s * hw], [5.44, 2.2, s * (hw + 0.11)], [5.44, 2.7, s * (hw + 0.11)], [5.44, 2.7, s * hw], dk);  // 거울
     }
-    b.quad([-5.515, 1.6, -1.0], [-5.515, 1.6, 1.0], [-5.515, 2.6, 1.0], [-5.515, 2.6, -1.0], gl);   // 뒷유리
-    b.quad([5.3, 2.985, 0.75], [5.3, 2.985, -0.75], [5.225, 3.105, -0.75], [5.225, 3.105, 0.75], hx('#f5a524'));   // 행선지 표시(글자 없음)
+    b.quad([-5.515, 1.6, -1.0], [-5.515, 1.6, 1.0], [-5.515, 2.6, 1.0], [-5.515, 2.6, -1.0], nt ? mul(lw, 0.9) : gl);   // 뒷유리
+    b.quad([5.3, 2.985, 0.75], [5.3, 2.985, -0.75], [5.225, 3.105, -0.75], [5.225, 3.105, 0.75], nt ? [5, 2.7, 0.5] : hx('#f5a524'));   // 행선지 표시(글자 없음)
     box(b, -2.6, 3.1, -0.8, 0.4, 3.32, 0.8, { side: hx('#c9ced6'), top: roof }, { nb: 1 });           // 에어컨
     return toZ(b);
   }
@@ -647,7 +659,7 @@ const T3Life = (() => {
     const { wh, len, ry, rz, leg, hl, hs } = S, yb = wh - ry, h2 = len / 2, cow = !!S.patch, holst = cow && !ci, dark = holst ? c2 : c, lite = holst ? c : cow ? c2 : c;     // 소: 0 = 얼룩소(흰 바탕에 짙은 얼룩), 1 = 누렁소
     const sock = cow ? (holst ? lite : mix(c, c2, 0.18)) : S.wool ? c2 : kind === 'horse' || ci ? c2 : c;
     // 얼룩은 자리로 정한다(가까운 모양과 먼 모양이 같은 자리에 얼룩을 갖는다). 배와 다리 안쪽은 어둡게 구워 둔다
-    const spot = (x, a) => holst && Math.sin(x * 4.3 + 0.6 + 1.5 * Math.sin(a + 0.8)) + Math.sin(a * 2 + x * 2.4 + 2.1) > 0.25 ? c2 : c, lit = a => 0.74 + 0.26 * cl(Math.cos(a) * 0.8 + 0.75, 0, 1);
+    const sv = (x, a) => Math.sin(x * 4.3 + 0.6 + 1.5 * Math.sin(a + 0.8)) + Math.sin(a * 2 + x * 2.4 + 2.1) + 0.34 * Math.sin(x * 11 + a * 3) - 0.25, spot = (x, a) => holst && sv(x, a) > 0 ? c2 : c, lit = a => 0.74 + 0.26 * cl(Math.cos(a) * 0.8 + 0.75, 0, 1);
     // 목과 머리: 풀 뜯을 때는 주둥이가 땅 가까이 오도록 목 각도를 푼다
     const nb = [h2 - 0.1 * len, yb + ry * (graze ? 0.15 : 0.38), 0], nk = S.nk * (graze ? 1.2 : 1), hd = graze ? -1.35 : S.hd;
     const na = graze ? -Math.asin(Math.max(-0.3, Math.min(0.97, (nb[1] - 0.05 - hl * Math.sin(1.35)) / nk))) : S.na;
@@ -659,7 +671,7 @@ const T3Life = (() => {
       const R = []; for (let t = 0; t <= B.length - 1 + 1e-6; t += step) R.push([0, 1, 2, 3].map(q => at(t, q)));
       const e0 = R[0], e1 = R[R.length - 1]; if (sides > 6) { R.unshift([e0[0] - 0.03, e0[1] * 0.8, e0[2] * 0.8, e0[3]]); R.push([e1[0] + 0.035, e1[1] * 0.8, e1[2] * 0.8, e1[3]]); } R.unshift([e0[0] - 0.052, e0[1] * 0.45, e0[2] * 0.45, e0[3]]); R.push([e1[0] + 0.062, e1[1] * 0.45, e1[2] * 0.45, e1[3]]); if (sides > 6) { R.unshift([e0[0] - 0.06, 0, 0, e0[3]]); R.push([e1[0] + 0.074, 0, 0, e1[3]]); }
       const ang = k => (k + 0.5) / sides * 2 * PI;
-      tube(b, R.map(q => [q[0] * len, yb + q[3] * ry, 0]), R.map(q => [ry * q[1], rz * q[2]]), sides, c, { cap: sides < 7, cap0: sides < 7, sl: 1, colf: (i, k) => mul(spot((R[i][0] + R[i + 1][0]) / 2 * len, ang(k)), lit(ang(k))), capc: mul(spot(h2, 1.6), 0.9), capc0: mul(spot(-h2, 1.6), 0.9) });
+      tube(b, R.map(q => [q[0] * len, yb + q[3] * ry, 0]), R.map(q => [ry * q[1], rz * q[2]]), sides, c, { cap: sides < 7, cap0: sides < 7, sl: 1, spot: sides > 6 ? { f: (i, a) => holst ? sv(R[i][0] * len, a) : -1, c: [c2, c], l: lit } : null, colf: (i, k) => mul(spot((R[i][0] + R[i + 1][0]) / 2 * len, ang(k)), lit(ang(k))), capc: mul(spot(h2, 1.6), 0.9), capc0: mul(spot(-h2, 1.6), 0.9) });
     };
     if (lod) {               // 멀리서: 몸통 6각 대롱, 목·머리 한 줄, 곧은 다리
       if (S.wool) blob(b, { c: [0, yb, 0], r: [h2 * 1.08, ry, rz], col: c }); else torso(cow ? 1 : 2, 6);
@@ -711,9 +723,24 @@ const T3Life = (() => {
     tube(b, [[0, 0.035, 0], [0, 0.3, 0], [0, 0.45, 0], [0, 0.72, 0]], [0.14, 0.095, 0.07, 0.025], 6, o, { seg: [o, w, o], cap: 1 });
     return b;
   }
-  function haybale(vr) {       // 원형 곤포: 0 흰 비닐로 싼 것, 1 볏짚, 2 흰 것 셋을 쌓은 더미
-    const b = new Buf(), w = hx('#f3f4f2'), st = hx('#d7b45a'), one = (x, y, straw) => tube(b, [[x, y, -0.6], [x, y, 0.6]], [0.65, 0.65], 12, w, { colf: (i, k) => straw ? mul(st, k % 2 ? 0.92 : 1) : mul(w, k % 3 ? 1 : 0.95), cap: 1, cap0: 1, capc: straw ? hx('#c49a3e') : hx('#f0f1ef'), capc0: straw ? hx('#c49a3e') : hx('#f0f1ef') });
-    if (vr === 2) { one(-0.66, 0.65); one(0.66, 0.65); one(0, 1.78); } else one(0, 0.65, vr === 1);
+  function haybale(vr, lod) {  // 원형 곤포: 0 흰 비닐로 싼 것, 1 볏짚(옆면에 말린 결), 2 흰 것 셋을 쌓은 더미. lod 1 은 먼 것(민무늬)
+    const b = new Buf(), w = hx('#f1f2f0'), st = hx('#d7b45a'), gap = hx('#a07c40'), r = rng(901 + vr);
+    const far = (x, y, c, e) => tube(b, [[x, y, -0.6], [x, y, 0.6]], [0.65, 0.65], 10, c, { cap: 1, cap0: 1, capc: e, capc0: e });
+    const wrap = (x, y) => {   // 비닐: 어깨가 둥글고, 감은 띠가 겹치고, 끝면의 주름이 가운데로 모인다
+      const Z = [-0.6, -0.59, -0.55, -0.45, -0.15, 0.15, 0.45, 0.55, 0.59, 0.6], R = [0, 0.36, 0.57, 0.645, 0.655, 0.655, 0.645, 0.57, 0.36, 0], N = 12, f = Array.from({ length: N }, (_, k) => (k % 2 ? 0.9 : 1) - r() * 0.05);
+      tube(b, Z.map(z => [x, y, z]), R, N, w, { sl: 1, colf: (i, k) => mul(w, i < 3 || i > 5 ? f[k] : [1, 0.94, 0.98][i - 3] - (k % 3 ? 0 : 0.03)) });
+    };
+    const straw = (x, y) => {
+      const N = 14, T = 3, M = N, R = 0.62, c = (q, k) => mul(q, k + r() * 0.16);
+      tube(b, [-0.6, -0.54, -0.18, 0.18, 0.54, 0.6].map(z => [x, y, z]), [R, 0.65, 0.655, 0.655, 0.65, R], N, st, { sl: 1, colf: (i, k) => c(st, [0.72, 0.9, 0.8, 0.9, 0.72][i]) });
+      for (const s of [-1, 1]) {      // 한 바퀴 돌 때마다 한 겹씩 커지는 소용돌이. 겹과 겹 사이는 어둡다
+        const P = (q, k) => { const u = cl((q + k / M) / T, 0, 1), a = k / M * 2 * PI * s, d = u * R; return [x + Math.cos(a) * d, y + Math.sin(a) * d, s * (0.575 + 0.025 * u)]; }, L = [];
+        for (let q = 0; q <= T * 2; q++) L.push(Array.from({ length: M }, () => q % 2 ? c(st, 0.88) : c(gap, 0.9)));
+        for (let q = 0; q < T * 2 + 2; q++) for (let k = 0; k < M; k++) { const q0 = Math.floor(q / 2) - 1 + (q % 2 ? 0.3 : 0), q1 = Math.floor((q + 1) / 2) - 1 + (q % 2 ? 0 : 0.3), k1 = (k + 1) % M, c0 = L[q % 2 ? 1 : 0], c1 = L[q % 2 ? 2 : 3], A = P(q0, k), B = P(q1, k), C = P(q1, k + 1), D = P(q0, k + 1); b.tri(A, B, C, c0[k], c1[k], c1[k1]); b.tri(A, C, D, c0[k], c1[k1], c0[k1]); }
+      }
+    };
+    if (vr === 1) lod ? far(0, 0.65, mul(st, 0.92), mix(st, gap, 0.45)) : straw(0, 0.65);
+    else for (const [x, y] of vr ? [[-0.66, 0.65], [0.66, 0.65], [0, 1.78]] : [[0, 0.65]]) lod ? far(x, y, mul(w, 0.96), mul(w, 0.92)) : wrap(x, y);
     return b;
   }
   function busstop() {         // 버스 정류장: 지붕·유리벽·의자·표지 기둥. 길이 3.5 m(Z), 열린 쪽이 +X
@@ -721,7 +748,21 @@ const T3Life = (() => {
     for (const z of [-1.55, 1.55]) for (const x of [-0.65, 0.6]) box(b, x - 0.035, -0.3, z - 0.035, x + 0.035, 2.4, z + 0.035, fr, { nb: 1 });
     box(b, -0.8, 2.4, -1.75, 0.85, 2.5, 1.75, { side: ac, top: hx('#374151'), bottom: hx('#e5e7eb') });
     b.quad2([-0.65, 0.35, 1.52], [-0.65, 0.35, -1.52], [-0.65, 2.25, -1.52], [-0.65, 2.25, 1.52], gls, mul(gls, 0.85));
-    b.quad2([-0.6, 0.35, -1.55], [0.3, 0.35, -1.55], [0.3, 2.25, -1.55], [-0.6, 2.25, -1.55], hx('#ff8a1f'), hx('#f2c230'));      // 옆 광고판(색만)
+    // 옆 광고판(밤에 켜진 등 상자): 앞뒤로 다른 그림
+    box(b, -0.62, 0.3, -1.6, 0.32, 2.3, -1.5, fr);
+    for (const s of [1, -1]) {
+      const z = -1.55 + s * 0.056, lit = 4.4, C = (h, k) => mul(hx(h), lit * (k || 1)), F = (P, c) => { for (let j = 1; j + 1 < P.length; j++) { const A = [P[0], P[j], P[j + 1]].map(p => [-0.15 + s * p[0], p[1], z + s * (p[2] || 0)]); b.tri(A[0], A[1], A[2], c.length > 3 ? c[0] : c, c.length > 3 ? c[j] : c, c.length > 3 ? c[j + 1] : c); } };
+      const R = (x0, y0, x1, y1, c, d) => F([[x0, y0, d], [x1, y0, d], [x1, y1, d], [x0, y1, d]], c), O = (x, y, rx, ry, c, d, n) => F(Array.from({ length: n || 14 }, (_, j) => [x + rx * Math.cos(j / (n || 14) * 2 * PI), y + ry * Math.sin(j / (n || 14) * 2 * PI), d]), c);
+      if (s > 0) {      // 감귤 주스: 노란 바탕, 큰 귤과 잎, 유리잔
+        const u = C('#ffd24a'), v = C('#fff3cf'); R(-0.42, 0.42, 0.42, 2.18, [v, v, u, u]); O(0.1, 1.5, 0.27, 0.27, C('#f47a12'), 0.004, 18); O(0.1, 1.5, 0.2, 0.2, C('#ffa63a'), 0.007, 18);
+        for (let j = 0; j < 8; j++) { const a = j / 8 * 2 * PI, e = 0.3; F([[0.1, 1.5, 0.01], [0.1 + 0.17 * Math.cos(a - e), 1.5 + 0.17 * Math.sin(a - e), 0.01], [0.1 + 0.17 * Math.cos(a + e), 1.5 + 0.17 * Math.sin(a + e), 0.01]], C('#ffd08a')); }
+        F([[0.1, 1.76, 0.01], [0.2, 1.8, 0.01], [0.3, 1.92, 0.01], [0.16, 1.9, 0.01]], C('#3f9a45')); F([[-0.3, 0.72, 0.012], [-0.08, 0.72, 0.012], [-0.04, 1.28, 0.012], [-0.34, 1.28, 0.012]], C('#ffffff')); F([[-0.285, 0.75, 0.015], [-0.095, 0.75, 0.015], [-0.065, 1.16, 0.015], [-0.315, 1.16, 0.015]], C('#ff9420')); F([[-0.16, 1.1, 0.018], [-0.12, 1.1, 0.018], [-0.02, 1.46, 0.018], [-0.06, 1.46, 0.018]], C('#e2483d'));
+      } else {      // 밤 자전거 길: 남색 하늘, 달, 산과 길, 자전거
+        const u = C('#1c2f73', 0.9), v = C('#e58a5b'); R(-0.42, 0.42, 0.42, 2.18, [v, v, u, u]); O(0.16, 1.82, 0.13, 0.13, C('#fff4c8'), 0.004); F([[-0.42, 1.05, 0.005], [-0.1, 1.42, 0.005], [0.16, 1.12, 0.005], [0.3, 1.26, 0.005], [0.42, 1.1, 0.005], [0.42, 0.42, 0.005], [-0.42, 0.42, 0.005]].reverse(), C('#33407f')); F([[-0.42, 0.42, 0.008], [0.42, 0.42, 0.008], [0.42, 0.86, 0.008], [-0.42, 0.72, 0.008]], C('#22b07d'));
+        for (const x of [-0.17, 0.17]) { O(x, 0.95, 0.13, 0.13, C('#ffffff'), 0.012, 12); O(x, 0.95, 0.1, 0.1, C('#33407f'), 0.015, 12); } for (const [x0, y0, x1, y1] of [[-0.17, 0.95, -0.02, 0.95], [-0.02, 0.95, 0.12, 1.2], [-0.08, 1.2, 0.12, 1.2], [-0.02, 0.95, -0.1, 1.26], [0.17, 0.95, 0.1, 1.27]]) { const l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l * 0.014, ny = (x1 - x0) / l * 0.014; F([[x0 - nx, y0 - ny, 0.018], [x1 - nx, y1 - ny, 0.018], [x1 + nx, y1 + ny, 0.018], [x0 + nx, y0 + ny, 0.018]], C('#ffd23f')); }
+      }
+      for (let j = 0; j < 3; j++) R(-0.3, 0.6 - j * 0.055, [0.3, 0.12, 0.2][j], 0.625 - j * 0.055, C(s > 0 ? '#7a4a12' : '#ffffff'), 0.02);      // 글자 줄
+    }
     box(b, -0.5, 0.42, -1.1, -0.12, 0.47, 1.1, { side: wood, top: mul(wood, 1.2) }); for (const z of [-0.9, 0.9]) box(b, -0.45, 0, z - 0.03, -0.17, 0.42, z + 0.03, fr, { nb: 1 });
     tube(b, [[0.55, -0.3, 2.3], [0.55, 2.2, 2.3]], [0.035, 0.035], 4, fr);
     for (const s of [-1, 1]) { disc(b, [0.55, 2.5, 2.3 + s * 0.02], [0, 0, s], 0.3, 10, hx('#1f6feb')); disc(b, [0.55, 2.5, 2.3 + s * 0.03], [0, 0, s], 0.17, 8, hx('#f4f4f4')); }
@@ -803,8 +844,8 @@ const T3Life = (() => {
   const BALC = [['#e5383b', '#f2c230', '#f8f8f4'], ['#1f6feb', '#19b8c9', '#f8f8f4'], ['#8b5cf6', '#ff8a1f', '#f2c230']];
   function hotair(vr) {        // 열기구 20 m. 원점은 바구니 바닥
     const b = new Buf(), C = BALC[vr].map(hx), br = hx('#8a5a30');
-    const Y = [3.6, 6, 9, 12.5, 15.5, 18.2, 19.6, 20], R = [1.5, 3.7, 6.0, 7.4, 7.2, 4.8, 1.8, 0];
-    tube(b, Y.map(y => [0, y, 0]), R, 12, C[0], { colf: (i, k) => i === 2 ? C[2] : C[(k + (i > 2 ? 1 : 0)) % 2] });
+    const Y = [3.6, 5.2, 7.2, 9.2, 11.2, 13.4, 15.6, 17.4, 18.9, 19.7, 20], R = [1.5, 3.05, 4.75, 6.1, 7.05, 7.45, 7.0, 5.75, 3.7, 1.9, 0];
+    tube(b, Y.map(y => [0, y, 0]), R, 20, C[0], { sl: 1, colf: (i, k) => mul(i === 3 || i === 4 ? C[2] : C[(k + (i > 4 ? 1 : 0)) % 2], k % 2 ? 0.96 : 1.04) });
     tray(b, -0.7, 0, -0.7, 0.7, 1.15, 0.7, 0.06, br, mul(br, 0.7), mul(br, 0.5));
     for (const x of [-1, 1]) for (const z of [-1, 1]) tube(b, [[x * 0.66, 1.1, z * 0.66], [x * 1.05, 3.65, z * 1.05]], [0.025, 0.025], 3, hx('#3a3f4a'));
     box(b, -0.2, 2.2, -0.2, 0.2, 2.5, 0.2, hx('#c9ced6'));
@@ -877,13 +918,13 @@ const T3Life = (() => {
     flag: I(1, 1, true, [0.15, 5.12, 0.15], { pivot: FLAG_PIVOT, parts: ['flag:cloth'] }), 'flag:cloth': I(6, 1, true, [0.15, 1.15, 1.5], { anim: 'wave', pivot: FLAG_PIVOT, part: true }),
     banner: I(4, 1, false, [0.85, 3.2, 0.32]), bunting: I(2, 1, false, [0.1, 2.8, 12], { len: 12 }),
     tent: I(3, 1, false, [3, 3, 3]), stage: I(2, 1, false, [2.5, 3.1, 5]),
-    car: I(5, 1, false, [2.05, 1.66, 4.35]), truck: I(3, 1, false, [2.05, 1.95, 5.15]), bus: I(2, 1, false, [2.6, 3.32, 11.05]), motorbike: I(2, 1, false, [0.65, 1.74, 2.1]),
+    car: I(5, 1, false, [2.05, 1.66, 4.35]), truck: I(3, 1, false, [2.05, 1.95, 5.15]), bus: I(4, 1, false, [2.6, 3.32, 11.05]), motorbike: I(2, 1, false, [0.65, 1.74, 2.1]),
     boat: I(2, 1, true, [2, 3.3, 6], { anim: 'sway', draft: 0.4 }), sailboat: I(2, 1, true, [1.56, 6, 4.2], { anim: 'sway', draft: 0.4 }), duckboat: I(2, 1, true, [1.8, 2.4, 3.75], { anim: 'sway', draft: 0.4 }),
     bird: I(2, 1, true, [0.18, 0.1, 0.75], { shadow: false, anim: 'flap', pivot: WING[0], parts: ['bird:wingL', 'bird:wingR'] }),
     'bird:wingL': I(2, 1, true, [0.8, 0.05, 0.25], { shadow: false, anim: 'flap', pivot: WING[0], part: true }), 'bird:wingR': I(2, 1, true, [0.8, 0.05, 0.25], { shadow: false, anim: 'flap', pivot: WING[1], part: true }),
     heron: I(1, 1, true, [0.75, 1, 0.2], { draft: 0.2 }),
     cow: I(2, 2, true, [2.5, 1.35, 0.8]), horse: I(4, 2, true, [2.35, 1.7, 0.6]), sheep: I(2, 2, true, [1.35, 0.75, 0.55]), dog: I(4, 2, true, [1, 0.7, 0.3]),
-    cone: I(1, 1, true, [0.38, 0.72, 0.38]), haybale: I(3, 1, true, [2.62, 2.43, 1.2]), busstop: I(1, 1, false, [1.65, 2.8, 4.1]), mailbox: I(1, 1, false, [0.47, 1.37, 0.56]), vending: I(3, 1, false, [0.77, 1.85, 1]),
+    cone: I(1, 1, true, [0.38, 0.72, 0.38]), haybale: I(3, 2, true, [2.62, 2.43, 1.2]), busstop: I(1, 1, false, [1.65, 2.8, 4.1]), mailbox: I(1, 1, false, [0.47, 1.37, 0.56]), vending: I(3, 1, false, [0.77, 1.85, 1]),
     bikerack: I(1, 1, false, [1.65, 1, 2.5]), scarecrow: I(1, 1, false, [0.72, 1.94, 1.75]), signboard: I(4, 1, false, [0.22, 3.35, 6.1]), picnic: I(4, 1, true, [2.6, 2.5, 2.6]), streetclock: I(1, 1, false, [0.72, 3.41, 0.22]),
     walker: I(1, 1, false, [0.6, 1.75, 0.46], { shadow: false, anim: 'walk' }),
     hotair: I(3, 1, true, [14.8, 20, 14.8], { shadow: false }), kite: I(2, 1, true, [1, 2.8, 0.2], { shadow: false }), paraglider: I(3, 1, true, [8, 7.5, 2.2], { shadow: false })
@@ -898,7 +939,7 @@ const T3Life = (() => {
       case 'boat': return boat(vr); case 'sailboat': return sailboat(vr); case 'duckboat': return duckboat(vr);
       case 'bird': return bird(vr); case 'bird:wingL': return wing(vr, -1); case 'bird:wingR': return wing(vr, 1); case 'heron': return heron();
       case 'cow': case 'horse': case 'sheep': case 'dog': return beast(kind, vr, lod, rnd);
-      case 'cone': return trafficCone(); case 'haybale': return haybale(vr); case 'busstop': return busstop(); case 'mailbox': return mailbox(); case 'vending': return vending(vr);
+      case 'cone': return trafficCone(); case 'haybale': return haybale(vr, lod); case 'busstop': return busstop(); case 'mailbox': return mailbox(); case 'vending': return vending(vr);
       case 'bikerack': return bikerack(); case 'scarecrow': return scarecrow(); case 'signboard': return signboard(vr); case 'picnic': return picnic(vr); case 'streetclock': return streetclock();
       case 'hotair': return hotair(vr); case 'kite': return kite(vr); case 'paraglider': return paraglider(vr);
     }

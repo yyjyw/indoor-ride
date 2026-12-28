@@ -21,6 +21,7 @@ FAKE = r'''(() => {
 
 async def main():
     H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT)); http.server.SimpleHTTPRequestHandler.log_message = lambda *a, **k: None
+    http.server.ThreadingHTTPServer.request_queue_size = 64      # 기본 5 로는 PC 가 바쁠 때 연결이 거절된다
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
@@ -32,8 +33,12 @@ async def main():
         async def reload(pg): await pg.reload(); await pg.wait_for_timeout(300); await pg.evaluate("R.lock3d = true; 0")
         async def go(pg, mode, route='river', sim=True, scale=1):
             if sim and await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-            await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+            await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
             if sim: await pg.evaluate(f"Sensors.simAuto = true; Game.timeScale = {scale}; 0")
+
+        async def until(pg, js, ms=8000):      # 정해진 시간 대신 그렇게 될 때까지 기다린다(PC 가 바쁘면 1초로는 모자란다)
+            try: await pg.wait_for_function(js, timeout=ms)
+            except Exception: pass
 
         async def sensors():
             pg = await page(); ev = pg.evaluate
@@ -46,7 +51,7 @@ async def main():
             check('센서: 이미 밟으며 출발해도 첫 화면을 준비한 시간은 세지 않는다', await ev("Game.warm === 0 && Game.ride.sp.length <= Math.ceil(Game.ride.t) + 1") and r['t'] <= r['t0'] / 1000 + 0.2, r)
             await ev("__b.p.fail = 1; __b.p.drop(); __b.h.fail = 1; __b.h.drop(); 0"); await pg.wait_for_timeout(700); a = await ev("[Game.ride.t, Game.ride.bots[0].pos, Game.ride.dist]"); await pg.wait_for_timeout(600); c = await ev("[Game.ride.t, Game.ride.bots[0].pos, Game.ride.dist]")
             check('센서: 레이스 중 끊기면 시간·봇·내가 함께 멈춘다', a == c and await ev("Sensors.retrying && Sensors.hRetry"), (a, c))
-            await pg.wait_for_function("Sensors.pConn && Sensors.hConn", timeout=10000); await ev("__b.k0 = Sensors.pkts; __b.feed(230); 0"); await pg.wait_for_timeout(1000); r = await ev("({ p: Sensors.pConn, h: Sensors.hConn, t: Game.ride.t, hr: Game.ride.hr, w: Game.ride.power })")
+            await pg.wait_for_function("Sensors.pConn && Sensors.hConn", timeout=10000); await ev("__b.k0 = Sensors.pkts; __b.feed(230); 0"); await until(pg, f"Game.ride.power === 230 && Game.ride.t > {c[0]}"); r = await ev("({ p: Sensors.pConn, h: Sensors.hConn, t: Game.ride.t, hr: Game.ride.hr, w: Game.ride.power })")
             check('센서: 둘 다 다시 붙고 레이스가 이어진다', r['p'] and r['h'] and r['t'] > c[0] and r['hr'] == 142 and r['w'] == 230, r)
             await ev("__b.p.same = true; __b.p.drop(); 0"); await pg.wait_for_timeout(500); n = await ev("(() => { clearInterval(__b.t); const k = Sensors.pkts; __b.p.ch.push([0, 0, 100, 0]); return Sensors.pkts - k; })()"); check('센서: 다시 이은 뒤 같은 값을 두 번 받지 않는다', n == 1, n)
             await ev("(async () => { const o = Sensors._openPower; let k = 0; Sensors._openPower = async function () { await o.call(this); if (k++ === 0) __b.p.drop(); }; __b.p.drop(); })()"); await pg.wait_for_timeout(2700)
@@ -54,8 +59,8 @@ async def main():
             r = await ev("(() => { const S = Sensors, v = a => new DataView(new Uint8Array(a).buffer), h = S.hrv; for (const a of [[], [1], [0], [1, 5], [0, 255]]) S._onHR(v(a)); for (const a of [[], [0x20], [0x3f, 0, 1, 0], [0xff, 0xff, 0xff, 0x7f, 1, 2]]) S._onPower(v(a)); return [S.hrv === h, S.raw]; })()"); check('센서: 잘린·엉뚱한 패킷에 오류가 나지 않는다', r[0], r)
             await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); check('센서: 오류 없음', not pg.errs, pg.errs[:3])
             # 램프 테스트 중 끊김
-            await pg.click('[data-act="home"]'); await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="ramp"]'); await ev("__b.feed(200); 0"); await pg.click('#btnStart'); await pg.wait_for_timeout(700)
-            await ev("Game.ride.wo.i = 5; Game.ride.wo.ts = 5; __b.p.fail = 99; __b.p.drop(); Game.timeScale = 20; 0"); await pg.wait_for_timeout(1500); check('센서: 램프 테스트 중 끊겨도 테스트가 끝나 버리지 않는다', await ev("!Game.ride.done && Game.ride.lost === true"))
+            await pg.click('[data-act="home"]'); await pg.click('[data-mode="workout"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click('[data-wo="ramp"]'); await ev("__b.feed(200); 0"); await pg.click('#btnStart'); await pg.wait_for_function("!!Game.ride && !Game.ride.done && Game.ride.started && Game.ride.t > 0.5", timeout=60000)      # 달리기 시작한 뒤에 끊는다
+            await ev("Game.ride.wo.i = 5; Game.ride.wo.ts = 5; __b.p.fail = 99; __b.p.drop(); Game.timeScale = 20; 0"); await until(pg, 'Game.ride.lost === true'); await pg.wait_for_timeout(1200); check('센서: 램프 테스트 중 끊겨도 테스트가 끝나 버리지 않는다', await ev("!Game.ride.done && Game.ride.lost === true"))
             await pg.context.close()
 
         async def storage():
@@ -85,7 +90,7 @@ async def main():
             check('옮긴 KOM 의 옛 기록만 지운다', k == [['dongbu:0', 'hills:0'], 231, 3], k)
             r = await ev("({ a: MyWo.parse('1시간 30분 70%', 200), b: MyWo.parse('3x10분 90%', 200), c: MyWo.parse('5분 50%, 3x(10분 90%, 2분 50%)', 200) })"); check('내 워크아웃: 「1시간 30분」을 읽고, 괄호 없는 되풀이는 알려 준다', r['a'].get('total') == 5400 and '괄호' in r['b'].get('err', '') and r['c'].get('total') == 300 + 36 * 60, r)
             await ev("Gpx.register({ id: 'gpxlong', name: '긴 코스', tag: '구릉', theme: 'hills', desc: '', sections: Array.from({ length: 60 }, (_, i) => [1000, i % 2 ? -0.02 : 0.02, 0]), timed: [] }); Store.d.settings.route = 'gpxlong'; Store.d.settings.gfx = '2d'; 0"); await pg.click('#btnSim'); await ev("UI.renderHome(); 0")
-            tx = await ev("(() => { document.getElementById('btnStart').click(); const c = document.getElementById('prep'); return c.classList.contains('hidden') ? '' : c.textContent; })()"); await pg.wait_for_selector('#ride:not(.hidden)'); check('긴 코스(60 km)는 준비 중이라고 알린 뒤 시작한다', '준비 중' in tx and await ev("Game.ride.rt.len > 59000"), tx)
+            tx = await ev("(() => { document.getElementById('btnStart').click(); const c = document.getElementById('prep'); return c.classList.contains('hidden') ? '' : c.textContent; })()"); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); check('긴 코스(60 km)는 준비 중이라고 알린 뒤 시작한다', '준비 중' in tx and await ev("Game.ride.rt.len > 59000"), tx)
             await pg.context.close()
 
         async def flow():
@@ -98,15 +103,15 @@ async def main():
             await ev("Game.ride.dist = 500; for (const b of Game.ride.bots) b.pos = 300; 0"); await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); check('중도에 그만둔 레이스는 우승·포디움이 아니다', await ev("!Store.d.ach.win && !Store.d.ach.podium"), await ev("Store.d.ach")); await pg.click('[data-act="home"]')
             check('홈 기록에도 순위를 적지 않는다', '1위' not in await pg.inner_text('#history'))
             await pg.click('[data-laps="3"]'); await go(pg, 'race', 'crit', scale=40); await pg.wait_for_selector('#summary:not(.hidden)', timeout=60000); s = await ev("Game.ride.segRes.map(x => [x.rank, x.of])"); check('여러 바퀴 레이스의 구간 순위가 인원수를 넘지 않는다', len(s) >= 3 and all(1 <= x[0] <= x[1] for x in s), s); await pg.click('[data-act="home"]')
-            await pg.click('[data-tour="mini"]'); await pg.click('[data-mode="free"]'); await pg.click('#btnTourGo'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_function("Game.ride.t > 100"); await ev("Game.timeScale = 1; Game.snap(); 0"); L = await ev("[Store.d.settings.laps, Store.d.settings.mode]"); await reload(pg); await pg.click('#btnSim'); await pg.click('[data-live="go"]'); await pg.click('#btnResume')
+            await pg.click('[data-tour="mini"]'); await pg.click('[data-mode="free"]'); await pg.click('#btnTourGo'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_function("Game.ride.t > 100"); await ev("Game.timeScale = 1; Game.snap(); 0"); L = await ev("[Store.d.settings.laps, Store.d.settings.mode]"); await reload(pg); await pg.click('#btnSim'); await pg.click('[data-live="go"]'); await pg.click('#btnResume')
             check('투어를 이어 타도 내 설정은 그대로', await ev("[Store.d.settings.laps, Store.d.settings.mode]") == L and await ev("!!Game.ride.tour && Game.ride.rt.id === 'crit'"), L)
             await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.click('[data-act="again"]'); check('투어 결과의 「한 번 더」는 같은 스테이지', await ev("!!Game.ride.tour && Game.ride.tour.i === 0 && Game.ride.mode === 'race'")); check('흐름: 오류 없음', not pg.errs, pg.errs[:3]); await pg.context.close()
 
         async def first():      # 앱을 켜고 첫 출발(덮개가 뜨는 때)이 투어·이어 타기인 경우, 두 번 누른 경우
             pg = await page(fake=False, gfx='3d'); ev = pg.evaluate; await pg.click('#btnSim'); await pg.click('[data-tour="mini"]'); await pg.click('[data-mode="free"]'); await pg.click('#btnTourGo')
-            check('첫 출발: 누르자마자 덮개가 뜬다', await ev("!document.getElementById('prep').classList.contains('hidden')")); await ev("document.getElementById('btnStart').click(); 0"); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_function("Game.warm === 0", timeout=20000)
+            check('첫 출발: 누르자마자 덮개가 뜬다', await ev("!document.getElementById('prep').classList.contains('hidden')")); await ev("document.getElementById('btnStart').click(); 0"); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); await pg.wait_for_function("Game.warm === 0", timeout=20000)
             check('첫 화면이 나오면 덮개가 걷힌다', await ev("UI.warmed === true && document.getElementById('prep').classList.contains('hidden')")); check('첫 출발이 투어여도 투어 스테이지로 출발한다(두 번 눌러도 한 번만)', await ev("!!Game.ride.tour && Game.ride.mode === 'race' && Game.ride.rt.id === 'crit' && !Tour.pending && !UI.prep")); await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_function("Game.ride.t > 100"); await ev("Game.timeScale = 1; Game.snap(); 0")
-            await reload(pg); await pg.click('#btnSim'); await pg.click('[data-live="go"]'); a = await ev("!document.getElementById('prep').classList.contains('hidden')"); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_function("Game.warm === 0", timeout=20000)
+            await reload(pg); await pg.click('#btnSim'); await pg.click('[data-live="go"]'); a = await ev("!document.getElementById('prep').classList.contains('hidden')"); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); await pg.wait_for_function("Game.warm === 0", timeout=20000)
             check('새로 연 앱에서 이어 타기: 덮개가 떴다 걷히고 일시정지로 열린다', a and await ev("Game.ride.paused && Game.ride.t > 100 && !!Game.ride.tour && document.getElementById('prep').classList.contains('hidden')")); await ev("Game.pause(false); 0"); await pg.click('#btnMenu'); await pg.click('#btnEnd'); await pg.wait_for_selector('#summary:not(.hidden)'); await pg.click('[data-act="home"]'); await pg.click('[data-mode="free"]')
             await pg.click('#btnStart'); check('두 번째 출발부터는 덮개 없이 바로 시작한다', await ev("document.getElementById('prep').classList.contains('hidden') && !!Game.ride && !Game.ride.done && !Game.ride.tour")); check('첫 출발: 오류 없음', not pg.errs, pg.errs[:3]); await pg.context.close()
 

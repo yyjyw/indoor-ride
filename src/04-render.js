@@ -9,7 +9,7 @@ const THEMES = {
   },
   hills: {
     sky: ['#e8743f', '#ffdca3'], haze: '#ffdcb0', grass: ['#93a84c', '#8a9f45'], road: ['#5d5952', '#58544e'], shoulder: ['#a8996b', '#a29365'], line: '#f5efe2', center: '#f2c230',
-    far: '#a4627c', near: '#6c7a3c', sun: [0.3, 0.72, '#fff1c4'], cloud: '#ffd9c2'
+    far: '#8d6a80', near: '#6c7a3c', sun: [0.3, 0.72, '#fff1c4'], cloud: '#ffd9c2'
   },
   alpine: {
     sky: ['#2a66b8', '#b3d7f3'], haze: '#d7e7f3', grass: ['#5c9a58', '#559252'], road: ['#676b72', '#62666d'], shoulder: ['#8d9388', '#878d82'], line: '#f6f6f6', center: '#f2c230',
@@ -37,7 +37,7 @@ const R = {
   c: null, g: null, W: 0, H: 0, f: 0, px: 1, draw: DRAW_MAX, sky: 0, pitch: 0, route: null, theme: null, layers: [], spr: {}, mix: new Map(),
   sx: new Float32Array(DRAW_MAX + 2), sy: new Float32Array(DRAW_MAX + 2), sw: new Float32Array(DRAW_MAX + 2), zc: new Float32Array(DRAW_MAX + 2), xw: new Float32Array(DRAW_MAX + 2),
   dyn: [], ms: 16, slow: 0,
-  g3: false, c3: null, cT: null, gT: null, no3d: false, q3: 0, fint: 16, slow3: 0, lock3d: false,   // 가벼운 3D(WebGL) 화면: 04b-gl.js
+  g3: false, c3: null, cT: null, gT: null, no3d: false, q3: 0, fint: 16, slow3: 0, slowN: 0, gaps: 0, at33: 0, cap30: false, lock3d: false,   // 가벼운 3D(WebGL) 화면: 04b-gl.js
   t3: false, cH: null, noT3: false, qH: 0,                                                          // 고급 3D(three.js) 화면: 04c-three.js
 
   init(canvas) { this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); for (let i = 0; i <= DRAW_MAX; i++) this.dyn.push([]); },
@@ -58,7 +58,7 @@ const R = {
   // 겹쳐 놓는 캔버스(고급 3D, 가벼운 3D, 맨 위의 이름표·바람)는 처음 쓸 때 만든다. 3D 를 못 쓰면 false.
   use3d(on) {
     const mk = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; return c; };
-    const lite = Store.d.settings.gfx === 'lite';
+    const lite = Store.d.settings.gfx === 'lite' || this.rest();
     if (on && !this.cT) { const cT = this.cT = mk(); this.c.insertAdjacentElement('afterend', cT); this.gT = cT.getContext('2d'); cT.width = this.W; cT.height = this.H; }
     if (on && !lite && !this.cH && !this.noT3) {
       const cH = mk(); this.c.insertAdjacentElement('afterend', cH); let ok = false;
@@ -84,7 +84,7 @@ const R = {
   back3d() { if (typeof Game !== 'undefined' && Game.running && Game.ride && Store.d.settings.gfx !== '2d') { this.setRoute(Game.ride.rt); this.resize(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); } },
   // 지금 코스의 3D 장면을 만든다. 고급 3D 를 못 만들면 가벼운 3D 로, 그것도 안 되면 2D 로.
   build3d() {
-    const rt = this.route; this.q3 = 0; this.fint = 16; this.slow3 = 0;
+    const rt = this.route; this.q3 = 0; this.fint = this.cap30 ? 33 : 16; this.slow3 = this.slowN = 0;
     if (this.t3) {
       try { const gq = Store.d.settings.gq; this.qH = gq === 'best' ? 0 : gq === 'smooth' ? 2 : gq === 'light' ? 3 : this.autoLv(); this.lv0 = this.qH; T3.level(this.qH);      // 화질을 직접 골랐으면 그 단계에서(선명하게 0 · 부드럽게 2 · 가볍게 3), 자동이면
         T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
@@ -97,10 +97,21 @@ const R = {
   },
   // 자동 화질의 시작 단계. 열·절전 때문에 하루 느렸던 기기가 낮은 단계에 굳지 않게, 사흘에 한 번은 한 단계 위에서 시작해 본다(1분을 버티면 그 단계로 올린다)
   autoLv() {
-    const S = Store.d.settings, base = T3.mobile ? 1 : 0, lv = clamp(Math.max(base, S.t3lv | 0), 0, 3); this.tryLv = 0;
+    const S = Store.d.settings, base = T3.mobile ? 1 : 0, lv = clamp(Math.max(base, S.t3lv | 0), 0, 4); this.tryLv = 0;
     if (lv > base && !this.lock3d && Date.now() - (S.t3try || 0) > 3 * 864e5) { S.t3try = Date.now(); this.tryLv = performance.now() + 60000; return lv - 1; }
-    return lv;
+    return Math.min(lv, 3);
   },
+  // 가장 낮은 단계로도 느려서 가벼운 3D 까지 내려간 기기(t3lv 4)는 다음부터 처음부터 가벼운 3D 로 켠다. 사흘에 한 번은 고급 3D 를 다시 시험해 본다(autoLv). 화질을 직접 고르면 따르지 않는다
+  rest() { const S = Store.d.settings; return !this.lock3d && !S.gq && (S.t3lv | 0) > 3 && Date.now() - (S.t3try || 0) < 3 * 864e5; },
+  // 화면이 느린지 잰다: 프레임 간격(고르게 한 값 fint)이 lim ms 를 넘는 상태가 hold ms 넘게 이어지면 true. 장수로 세면 느린 기기일수록 오래 걸려서 시간으로 센다
+  lag(lim, hold) {
+    const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn; this.gaps = iv >= 400 ? this.gaps + 1 : 0;
+    const t = iv < 400 ? iv : this.gaps > 3 ? 400 : 0; if (t > 0) this.fint = this.fint * 0.96 + t * 0.04; if (this.cap30 && this.fint < 25) this.cap30 = false;      // 0.4초 넘는 간격 하나는 일시정지나 가려짐 뒤의 첫 장이다. 네 번 이어지면 정말 느린 기기다
+    if (this.lock3d || !(this.fint > lim)) { this.slow3 = this.slowN = 0; return false; }
+    this.slow3 += t; return ++this.slowN > 8 && this.slow3 > hold;
+  },
+  // 가장 가볍게 그려도 33 ms 그대로가 이어지면 기기가 느린 것이 아니라 화면이 초당 30장으로 묶인 것이다(기기의 절전 모드). 그러면 화질을 낮춘 것이 헛일이므로 되돌린다
+  at30(on) { this.at33 = on && !this.cap30 && !Batt.slow() && this.fint > 32 && this.fint < 34.8 ? this.at33 + 1 : 0; return this.at33 > 120; },
   // 고급 3D 를 더 쓸 수 없을 때(느림·오류·GPU 끊김) 가벼운 화면으로 내려간다
   fall3d(msg) { this.noT3 = true; this.fell = true; this.use3d(true); this.build3d(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); if (msg && typeof Game !== 'undefined' && Game.toast) Game.toast(this.g3 ? '기기에 맞춰 가벼운 3D 화면으로 바꿨어요' : '기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); },
 
@@ -157,14 +168,15 @@ const R = {
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
     if (this.t3) {      // 고급 3D: 장면 전체를 three.js 가 그리고, 맨 위 캔버스에는 이름표·바람만
       {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로
-        const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
-        if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-        const gq = Store.d.settings.gq;      // 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다
+        const gq = Store.d.settings.gq, cap = this.cap30 || Batt.slow(), lim = this.qH > 2 ? 40 : gq === 'best' || cap ? 45 : 21, slow = this.lag(lim, 2200), tn = this.lastT;      // cap: 화면이 초당 30장으로 묶여 있다(절전 모드인 기기, 배터리 아끼기). 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다
         if (this.tryLv && tn > this.tryLv && !this.slow3) { this.tryLv = 0; Store.d.settings.t3lv = this.qH; Store.d.settings.t3try = 0; Store.save(); }      // 한 단계 위에서 1분을 버텼다 → 그 단계로 올리고, 다음 라이드에 또 한 단계 올려 본다
-        // 화면이 초당 30장으로 묶인 기기(절전 모드)는 가장 가벼운 단계에서도 33 ms 다 → 단계를 내린 것이 헛일이므로 처음 단계로 되돌린다
-        if (!this.lock3d && !this.cap30 && !gq && this.qH === 3 && this.lv0 < 3 && this.fint > 32 && this.fint < 34.8) { if (++this.at33 > 120) { this.cap30 = true; this.fint = 33; this.qH = this.lv0; T3.level(this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); } } else this.at33 = 0;
-        this.slow3 = !this.lock3d && this.fint > (this.qH < 3 ? (gq === 'best' || this.cap30 ? 45 : 21) : 40) ? this.slow3 + 1 : 0;
-        if (this.slow3 > 90) { this.slow3 = 0; this.fint = this.cap30 ? 33 : 16; this.tryLv = 0; if (this.qH < 3) { T3.level(++this.qH); T3.resize(W, H); if (!gq) { Store.d.settings.t3lv = this.qH; Store.save(); } } else { this.fall3d(true); return this.frame(v); } }
+        if (this.at30(!this.lock3d && !gq && this.qH === 3 && this.lv0 < 3)) { this.cap30 = true; this.fint = 33; this.qH = this.lv0; T3.level(this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); }
+        if (slow) {      // 조금 느리면 한 단계, 많이 느리면 두세 단계를 한 번에 내린다(하나씩 내리면 느린 기기에서는 오래 끊긴다)
+          const far = this.fint / lim, end = this.qH > 2; this.slow3 = this.slowN = 0; this.fint = cap ? 33 : 16; this.tryLv = 0;
+          if (!end) { this.qH = Math.min(3, this.qH + (far > 4 ? 3 : far > 1.7 ? 2 : 1)); T3.level(this.qH); T3.resize(W, H); }
+          if (!gq) { Store.d.settings.t3lv = end ? 4 : this.qH; if (end) Store.d.settings.t3try = Date.now(); Store.save(); }
+          if (end) { this.fall3d(true); return this.frame(v); }
+        }
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
       try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }
@@ -172,8 +184,7 @@ const R = {
       const tg = T3.tags.sort((a, b) => a.rel - b.rel), boxes = [];      // 이름표는 가까운 순서로 3개까지, 서로 겹치는 것은 건너뛴다
       for (const d of tg) {
         if (boxes.length >= 3) break; if (d.rel < 3 || d.rel > 90) continue;
-        const fs = clamp(d.sc * 0.26, 11 * this.px, 17 * this.px); g.font = '700 ' + fs + 'px system-ui, sans-serif';
-        const hw = (g.measureText(d.r.name + (d.r.sub ? '  ' + d.r.sub : '')).width + fs) / 2 + 3 * this.px;
+        const t = this.tagPic(d.r, d.sc), fs = t.fs, hw = t.w / 2 + 3 * this.px;
         if (boxes.some(b => Math.abs(b.x - d.x) < b.hw + hw && Math.abs(b.y - d.y) < fs * 1.7)) continue;
         boxes.push({ x: d.x, y: d.y, hw }); this.tag(d.x, d.y, d.r, d.sc);
       }
@@ -181,10 +192,8 @@ const R = {
       this.g = g0; return;
     }
     if (this.g3 && !this.lock3d) {      // 3D 가 느리면(초당 36장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 초당 24장이 안 되면 2D 로 돌아간다
-      const tn = performance.now(), iv = tn - (this.lastT || tn); this.lastT = tn;
-      if (iv > 0 && iv < 400) this.fint = this.fint * 0.96 + iv * 0.04;
-      this.slow3 = this.fint > (this.q3 ? 42 : 28) ? this.slow3 + 1 : 0;
-      if (this.slow3 > 120) { this.slow3 = 0; this.fint = 16; if (!this.q3) { this.q3 = 1; this.resize(); } else { this.use3d(false); this.fell = true; if (typeof Game !== 'undefined' && Game.toast) Game.toast('기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); } }
+      const cap = this.cap30 || Batt.slow(); if (this.at30(this.q3)) { this.cap30 = true; this.fint = 33; this.q3 = 0; this.resize(); }
+      if (this.lag(this.q3 || cap ? 42 : 28, 2500)) { this.slow3 = this.slowN = 0; this.fint = cap ? 33 : 16; if (!this.q3) { this.q3 = 1; this.resize(); } else { this.use3d(false); this.fell = true; if (typeof Game !== 'undefined' && Game.toast) Game.toast('기기에 맞춰 가벼운 2D 화면으로 바꿨어요'); } }
     }
     const camZ = ((v.camZ % L) + L) % L, base = Math.floor(camZ / SEG), frac = camZ - base * SEG;
     const camY = elevAt(rt, camZ) + CAM_H;
@@ -243,8 +252,7 @@ const R = {
     const boxes = [];      // 이름표는 가까운 순서로 3개까지, 서로 겹치는 것은 건너뛴다
     for (const d of tagged) {
       if (boxes.length >= 3) break;
-      const fs = clamp(d.sc * 0.26, 11 * this.px, 17 * this.px), y = d.py - 1.95 * d.sc;
-      g.font = '700 ' + fs + 'px system-ui, sans-serif'; const hw = (g.measureText(d.r.name + (d.r.sub ? '  ' + d.r.sub : '')).width + fs) / 2 + 3 * this.px;
+      const t = this.tagPic(d.r, d.sc), fs = t.fs, y = d.py - 1.95 * d.sc, hw = t.w / 2 + 3 * this.px;
       if (boxes.some(b => Math.abs(b.x - d.px) < b.hw + hw && Math.abs(b.y - y) < fs * 1.7)) continue;
       boxes.push({ x: d.px, y, hw }); d.tag = true;
     }
@@ -354,15 +362,18 @@ const R = {
     g.globalAlpha = 1;
   },
 
-  tag(x, y, r, sc) {
-    const g = this.g, fs = clamp(sc * 0.26, 11 * this.px, 17 * this.px);
-    g.font = '700 ' + fs + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const txt = r.name + (r.sub ? '  ' + r.sub : ''), tw = g.measureText(txt).width + fs, th = fs * 1.5;
-    g.globalAlpha = (r.alpha || 1) * 0.85; g.fillStyle = 'rgba(10,14,19,.78)';
-    rr(g, x - tw / 2, y - th, tw, th, th / 2); g.fill();
-    g.globalAlpha = r.alpha || 1; g.fillStyle = r.ghost ? '#cfe8ff' : '#fff'; g.fillText(txt, x, y - th / 2 + 0.5);
-    g.globalAlpha = 1;
-  }
+  // 이름표 그림. 글자 크기가 거리에 따라 조금씩 달라져서 프레임마다 글자를 재고 그리면 느린 기기에서 한 장의 1/10 이 들었다 → 1픽셀 단위로 맞춰 한 번 그려 두고 옮겨 찍는다
+  tagPic(r, sc) {
+    const fs = Math.round(clamp(sc * 0.26, 11 * this.px, 17 * this.px)), txt = r.name + (r.sub ? '  ' + r.sub : ''), key = fs + (r.ghost ? 'g' : '|') + txt, M = this.tagM || (this.tagM = new Map()); let t = M.get(key);
+    if (!t) {
+      if (M.size > 120) M.clear();
+      const c = document.createElement('canvas'), g = c.getContext('2d'), F = '700 ' + fs + 'px system-ui, sans-serif'; g.font = F; const w = g.measureText(txt).width + fs, h = fs * 1.5; c.width = Math.ceil(w) + 2; c.height = Math.ceil(h) + 2;
+      g.font = F; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(10,14,19,.66)'; rr(g, 1, 1, w, h, h / 2); g.fill(); g.fillStyle = r.ghost ? '#cfe8ff' : '#fff'; g.fillText(txt, 1 + w / 2, 1 + h / 2 + 0.5);
+      M.set(key, t = { c, w, h, fs });
+    }
+    return t;
+  },
+  tag(x, y, r, sc) { const t = this.tagPic(r, sc), g = this.g; g.globalAlpha = r.alpha || 1; g.drawImage(t.c, Math.round(x - t.w / 2 - 1), Math.round(y - t.h - 1)); g.globalAlpha = 1; }
 };
 
 function quad(g, x1, y1, x2, y2, x3, y3, x4, y4) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.lineTo(x4, y4); g.fill(); }

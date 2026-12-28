@@ -1,6 +1,7 @@
 /* ===== 라이드 진행 ===== */
 const Game = {
   ride: null, timeScale: 1, last: 0, hudT: 0, toastQ: [], toastUntil: 0, running: false,
+  minGap: 9.5, drawn: 0,      // minGap: 화면을 다시 그리는 가장 짧은 간격(ms). 초당 120번 바뀌는 태블릿에서는 하나 걸러 그린다(초당 60장이면 충분하고, 덜 뜨거워 오래 버틴다). 90번짜리는 그대로. drawn: 그린 장수
 
   // quiet: 화면을 만들지 않는다(중단된 라이드를 기록으로만 남길 때)
   start(quiet) {
@@ -30,20 +31,33 @@ const Game = {
     this.toastQ = []; this.toastUntil = 0; this.running = true; this.last = 0; this.warm = 3; this.warmN = 0; this.snapAt = Date.now();
     this.toast('페달을 밟으면 출발해요');
     HUD.setup(r);
-    if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); this.frame(ts); }; requestAnimationFrame(this._loop); }
+    if (!this._loop) { this._loop = ts => { requestAnimationFrame(this._loop); if (!this.warm && this.last && ts > this.last && ts - this.last < (Batt.slow() ? 28 : this.minGap)) return; this.drawn++; this.frame(ts); };      // 배터리를 아낄 때는 초당 30장쯤만 그린다
+      requestAnimationFrame(this._loop); }
   },
 
   /* --- 이어 타기: 타는 중에 15초마다 지금 상태를 따로 저장해 둔다. 브라우저가 닫히거나 새로고침돼도 홈 화면에서 이어 탈 수 있다 --- */
   LIVE: 'indoorRide.live',
+  // 1초마다 한 줄씩 길어지는 기록은 지난번까지 쓴 글에 늘어난 만큼만 이어 붙인다. 통째로 다시 쓰면 두 시간째에는 느린 태블릿이 15초마다 0.08초쯤 멈칫한다
+  LONG: ['sp', 'sc', 'sh', 'sd', 'se', 'sw', 'rec'], SKIP: ['rt', 'jersey', 'kit', 'ghost', 'res', 'wo', 'bots'],
+  longTxt(r) {
+    const X = this.txt && this.txt.r === r ? this.txt : (this.txt = { r }); let s = '';
+    for (const k of this.LONG) {
+      const v = r[k]; if (!Array.isArray(v)) continue; let c = X[k]; if (!c || c.v !== v || c.n > v.length) c = X[k] = { v, n: 0, s: '' };
+      if (v.length > c.n) { c.s += (c.n ? ',' : '') + JSON.stringify(v.slice(c.n)).slice(1, -1); c.n = v.length; }
+      s += ',"' + k + '":[' + c.s + ']';
+    }
+    return s;
+  },
   snap() {
     const r = this.ride; if (!r || r.done || !r.started || r.t < 30) return;
     try {
-      const o = {}; for (const k in r) if (k !== 'rt' && k !== 'jersey' && k !== 'ghost' && k !== 'res' && k !== 'wo') o[k] = r[k];
+      const o = {}; for (const k in r) if (!this.SKIP.includes(k) && !this.LONG.includes(k)) o[k] = r[k];
+      o.bots = r.bots.map(b => Object.assign({}, b, { kit: undefined }));      // 옷차림(그림이 딸려 있다)은 다시 만들면 된다
       o.rtId = r.rt.id; o.rtName = r.rt.def.name; o.at = Date.now(); o.sim = Sensors.src === 'sim'; if (r.wo) { o.woS = Object.assign({}, r.wo); o.woS.def = r.wo.def.id; }
-      localStorage.setItem(this.LIVE, JSON.stringify(o)); this.snapAt = Date.now();
+      localStorage.setItem(this.LIVE, JSON.stringify(o).slice(0, -1) + this.longTxt(r) + '}'); this.snapAt = Date.now();
     } catch (e) { }
   },
-  unsnap() { try { localStorage.removeItem(this.LIVE); } catch (e) { } },
+  unsnap() { this.txt = null; try { localStorage.removeItem(this.LIVE); } catch (e) { } },
   // 저장해 둔 것이 쓸 만하면 돌려준다(1분 넘게 탄 것, 코스·워크아웃이 아직 있는 것). 이어 타기는 6시간 안(fresh), 기록으로 저장하기는 30일까지
   saved() {
     try {
@@ -80,11 +94,14 @@ const Game = {
     const leanAt = (z, v) => clamp(curveAt(r.rt, z) * v * 2.6, -0.13, 0.13), gNow = gradeAt(r.rt, r.dist);
     const wantStand = r.started && r.v > 0.5 && (r.power > r.ftp * 1.18 || (gNow > 0.065 && r.cad > 0 && r.cad < 74)) ? 1 : 0;
     r.stand += (wantStand - r.stand) * Math.min(1, dtReal * 3.5);
-    const riders = [{ z: r.dist, x: r.x, phase: r.phase, color: r.jersey.c, effort: clamp(r.power / r.ftp, 0.2, 1.6), lean: leanAt(r.dist, r.v), stand: r.stand }];
+    r.low = (r.low || 0) + ((r.v > 6.5 && gNow < -0.025 && r.power < r.ftp * 0.9 ? 1 : 0) - (r.low || 0)) * Math.min(1, dtReal * 1.8);      // 내리막에서는 드롭을 잡고 엎드린다
+    if (!r.kit) { r.kit = T3Kit.mine(Store.d.settings, r.jersey.c, Store.d.totals.rides, r.jersey.lead); for (const b of r.bots) b.kit = T3Kit.bot(b.name, b.c, (BOTS.find(x => x.name === b.name) || b).c); }      // 옷차림(고급 3D 에서만 보인다)
+    const riders = [{ z: r.dist, x: r.x, phase: r.phase, color: r.jersey.c, kit: r.kit, effort: clamp(r.power / r.ftp, 0.2, 1.6), lean: leanAt(r.dist, r.v), stand: r.stand, low: r.low }];
     for (const b of r.bots) {
       if (b.fin != null && b.pos > r.total + 80) continue;
       b.st = (b.st || 0) + (((b.p > r.pace.ref * b.f * 1.22 || (b.p > 1 && gradeAt(r.rt, b.pos) > 0.06 && Math.sin(r.t / 9 + b.ph) > 0.35)) && b.fin == null ? 1 : 0) - (b.st || 0)) * Math.min(1, dtReal * 3.5);
-      riders.push({ z: b.pos, x: b.x, phase: b.phase, color: b.c, helmet: b.hc || '#22262c', name: b.name, sub: (b.p / r.weight).toFixed(1) + ' W/kg', effort: 0.6, lean: leanAt(b.pos, b.v), stand: b.st });
+      b.lw = (b.lw || 0) + ((b.v > 6.5 && gradeAt(r.rt, b.pos) < -0.025 && b.fin == null ? 1 : 0) - (b.lw || 0)) * Math.min(1, dtReal * 1.8);
+      riders.push({ z: b.pos, x: b.x, phase: b.phase, color: b.c, low: b.lw, kit: b.kit, helmet: b.hc || '#22262c', name: b.name, sub: Math.round(b.p) + ' W', effort: 0.6, lean: leanAt(b.pos, b.v), stand: b.st });
     }
     const gp = this.ghostPos(r.t); if (gp != null && r.started) riders.push({ z: gp, x: -0.25, phase: r.t * 9, color: '#9fd0ff', ghost: true, alpha: 0.5, name: '내 최고 기록' });
     let moto = null;      // 레이스: 선두보다 28 m 앞을 달리는 진행 오토바이 (고급 3D 에서만 그린다)
@@ -244,7 +261,7 @@ const Game = {
     }
   },
 
-  pause(on) { const r = this.ride; if (!r || r.done) return; r.paused = on; $('pause').classList.toggle('hidden', !on); $('btnRecon').classList.toggle('hidden', Sensors.src === 'sim' || Sensors.pConn); $('btnReconHr').classList.toggle('hidden', !Sensors.bleOk || Sensors.hConn); },
+  pause(on) { const r = this.ride; if (!r || r.done) return; r.paused = on; $('pause').classList.toggle('hidden', !on); $('btnRecon').classList.toggle('hidden', Sensors.src === 'sim' || Sensors.pConn); $('btnReconHr').classList.toggle('hidden', !Sensors.bleOk || Sensors.hConn); UI.hold(); },
 
   /* --- 종료 · 정산 --- */
   // quiet: 결과 화면을 띄우지 않는다. r.endAt: 중단된 라이드를 나중에 저장할 때 그 라이드가 끝난 때
@@ -258,7 +275,7 @@ const Game = {
     let np = 0; if (n >= 60) { let s = 0, q = 0, c = 0; for (let i = 0; i < n; i++) { s += r.sp[i]; if (i >= 30) s -= r.sp[i - 30]; if (i >= 29) { q += Math.pow(s / 30, 4); c++; } } np = Math.round(Math.pow(q / c, 0.25)); }
     const res = { date: endAt, day: today, route: r.rt.id, routeName: r.rt.def.name, laps: r.laps, mode: r.mode, completed, time, dist: r.dist, climb: r.climbed, ftp: r.ftp,
       avgP: n ? Math.round(sum(r.sp) / n) : 0, np, maxP: n ? Math.max(...r.sp) : 0, avgCad: cadOn.length ? Math.round(sum(cadOn) / cadOn.length) : 0, avgHr: hrOn.length ? Math.round(sum(hrOn) / hrOn.length) : 0,
-      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: quiet ? !!r.wasSim : Sensors.src === 'sim' || !!r.wasSim, pk: +Sensors.k().toFixed(3), rival: Math.round(r.pace.ref),
+      kj: Math.round(r.kj), best, segs: r.segRes, newPr: r.newPr, place: 0, field: 0, table: [], xp: 0, newAch: [], newFtp: 0, woScore: 0, woName: r.wo ? r.wo.def.name : '', woId: r.wo ? r.wo.def.id : '', levelUp: 0, ghostBeat: false, saved: false, sim: quiet ? !!r.wasSim : Sensors.src === 'sim' || !!r.wasSim, pk: +Sensors.k().toFixed(3), ease: Math.round((r.ease || 1) * 100), rival: Math.round(r.pace.ref),
       coachN: r.coachN, coach: r.coachN >= 30 ? Math.round(r.coachOk / r.coachN * 100) : 0,
       wcap: Math.round(r.wcap), wmin: Math.round(clamp(r.wlow / r.wcap, 0, 1) * 100), wover: r.wlow < 0 ? Math.round(-r.wlow) : 0, matches: r.matches, quest: Quest.result(r) };
     if (res.quest) res.questLog = r.q.log;
@@ -295,10 +312,11 @@ const Game = {
       for (const d in best) if (best[d] > (S.best[d] || 0)) S.best[d] = best[d];
       if (r.mode === 'race' && completed) { const k = r.rt.id + ':' + r.laps + easeTag(Math.round((r.ease || 1) * 100)), g = S.ghosts[k]; if (!g || time < g.time) { res.ghostBeat = !!g; S.ghosts[k] = { time: +time.toFixed(1), d: r.rec.slice(), date: today }; } }
       for (const a of ACHS) { if (S.ach[a.id]) continue; let ok = false; try { ok = a.test(S, res); } catch (e) { } if (ok) { S.ach[a.id] = today; res.newAch.push(a); } }
-      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; if (h.tour) h.tour = { i: h.tour.i, place: h.tour.place, gcPlace: h.tour.gcPlace, final: !!h.tour.final }; S.history.unshift(h); if (late) S.history.sort((a, b) => b.date - a.date); if (S.history.length > 40) S.history.length = 40;
+      const h = Object.assign({}, res); delete h.table; delete h.newAch; delete h.segs; delete h.track; delete h.prevBest; delete h.woSteps; delete h.questLog; delete h.chal; if (h.tour) h.tour = { i: h.tour.i, place: h.tour.place, gcPlace: h.tour.gcPlace, final: !!h.tour.final }; S.history.unshift(h); if (late) S.history.sort((a, b) => b.date - a.date); if (S.history.length > Log.MAX) S.history.length = Log.MAX;
     }
     if (Store.save()) this.unsnap(); else res.saveErr = true;
     res.track = { t0: r.t0wall, p: r.sp, c: r.sc, h: r.sh, d: r.sd, e: r.se, w: r.sw, gaps: r.gaps || [] };
+    if (res.saved) Log.put(res);      // 그래프·구간·순위표까지 남겨 나중에 다시 볼 수 있게
     r.res = res; if (quiet) return;
     if (completed && R.t3 && typeof T3 !== 'undefined') { try { T3.party(); } catch (e) { } }      // 완주 축하 색종이
     const show = () => { if (this.ride === r) { this.running = false; UI.showSummary(res); } };
@@ -341,7 +359,7 @@ const Profile = {
 /* ===== 주행 화면 계기판 ===== */
 const HUD = {
   setup(r) {
-    $('riders').classList.toggle('hidden', r.mode !== 'race'); $('riders').innerHTML = '';
+    $('riders').classList.toggle('hidden', r.mode !== 'race'); $('riders').innerHTML = ''; this.rk = ''; this.rkAt = -1e9;
     $('woPanel').classList.toggle('hidden', !r.wo);
     $('segPanel').classList.add('hidden'); $('toast').classList.add('hidden'); $('hDraft').classList.add('hidden'); $('hCoach').classList.add('hidden'); $('hTop').classList.add('hidden'); $('questPanel').classList.add('hidden'); $('questPanel').parentNode.classList.remove('q-on');
     $('simCtl').classList.toggle('hidden', Sensors.src !== 'sim');
@@ -352,12 +370,12 @@ const HUD = {
     r.pShow += (r.power - r.pShow) * 0.4;                                  // 화면 숫자는 살짝 부드럽게 (외발 파워미터는 값이 튄다)
     const p = Math.round(r.pShow), z = zoneOf(p, r.ftp), Z = ZONES[z];
     $('hPower').textContent = p; $('hPower').style.color = Z.c;
-    $('hZone').style.width = clamp(p / (r.ftp * 1.5) * 100, 0, 100) + '%'; $('hZone').style.background = Z.c;
+    $('hZone').style.transform = 'translateX(' + (clamp(p / (r.ftp * 1.5), 0, 1) * 100 - 100).toFixed(1) + '%)'; $('hZone').style.background = Z.c;
     $('hWkg').textContent = (p / r.weight).toFixed(1); $('hZoneName').textContent = Z.name;
     $('hCad').textContent = r.cad ? Math.round(r.cad) : '–'; $('hHr').textContent = r.hr || '–';
     $('hrBox').classList.toggle('hidden', !Sensors.hConn && !Sensors.hRetry);
     $('hAvg').textContent = r.sp.length ? Math.round(r.psum / r.sp.length) : '–';
-    { const q = clamp(r.wbal / r.wcap, 0, 1), pc = Math.round(q * 100), bb = $('hBatt'); if (pc !== r.battShown) { r.battShown = pc; bb.style.width = pc + '%'; bb.style.background = q > 0.5 ? '#3ddc84' : q > 0.25 ? '#ffd23f' : '#ff5d5d'; $('hBattPct').textContent = pc + '%'; $('battBox').classList.toggle('low', q <= 0.25); } }
+    { const q = clamp(r.wbal / r.wcap, 0, 1), pc = Math.round(q * 100), bb = $('hBatt'); if (pc !== r.battShown) { r.battShown = pc; bb.style.transform = 'translateX(' + (pc - 100) + '%)'; bb.style.background = q > 0.5 ? '#3ddc84' : q > 0.25 ? '#ffd23f' : '#ff5d5d'; $('hBattPct').textContent = pc + '%'; $('battBox').classList.toggle('low', q <= 0.25); } }
     // 오르막 코치
     const co = $('hCoach'), showCo = r.coachT > 0 && r.started && r.cad > 0;
     co.classList.toggle('hidden', !showCo);
@@ -404,14 +422,15 @@ const HUD = {
       $('woStep').textContent = st[2]; $('woTarget').textContent = tg; $('woLeft').textContent = fmtTime(st[0] - w.ts);
       $('woNext').textContent = nx ? '다음: ' + nx[2] + ' ' + Math.round(nx[1] * r.ftp) + ' W' : '마지막 단계';
       const diff = p - tg, ok = Math.abs(diff) <= woTol(tg);
-      $('woMark').style.left = clamp(50 + diff / woTol(tg) * 10, 2, 98) + '%';      // 초록 띠(가운데 ±10%)의 끝이 곧 허용 폭의 끝
-      $('woMark').style.background = ok ? '#3ddc84' : diff < 0 ? '#4aa3ff' : '#ff8a8a';
+      $('woMark').style.transform = 'translateX(' + clamp(50 + diff / woTol(tg) * 10, 2, 98).toFixed(1) + '%)';      // 초록 띠(가운데 ±10%)의 끝이 곧 허용 폭의 끝
+      $('woMark').style.color = ok ? '#3ddc84' : diff < 0 ? '#4aa3ff' : '#ff8a8a';
       const rp = woRpm(st[2]), cadLo = rp && r.cad > 0 && r.cad < rp.lo, cadHi = rp && r.cad > rp.hi;      // 회전수 훈련: 구형 로라에서는 기어로 회전수를 맞춘다
       $('woHint').textContent = cadLo ? '기어 가볍게 · 회전수 ▲' : cadHi ? '기어 무겁게 · 회전수 ▼' : ok ? '좋아요, 유지!' : diff < 0 ? '조금 더 세게 ▲' : '조금 살살 ▼';
       $('woProg').style.width = (w.el / w.total * 100) + '%';
     }
-    // 순위표
-    if (r.mode === 'race') {
+    // 순위표: 줄을 통째로 새로 만들므로 0.5초에 한 번, 바뀌었을 때만
+    if (r.mode === 'race' && Math.abs(ts - this.rkAt) > 450) {
+      this.rkAt = ts;
       const list = r.bots.map(b => ({ name: b.name, c: b.c, pos: b.pos, wkg: (b.p / r.weight).toFixed(1), fin: b.fin != null }));
       list.push({ name: '나', me: true, c: r.jersey.c, pos: r.dist, wkg: (r.power / r.weight).toFixed(1) });
       list.sort((a, b) => b.pos - a.pos);
@@ -424,7 +443,7 @@ const HUD = {
       }
       const gp = Game.ghostPos(r.t);
       if (gp != null) { h += '<div class="rk gh"><i style="background:#9fd0ff"></i><span class="n">내 최고 기록</span><span class="g">' + gapTx(gp - r.dist) + '</span></div>'; }
-      $('riders').innerHTML = h;
+      if (h !== this.rk) { this.rk = h; $('riders').innerHTML = h; }
     }
     Profile.draw(r, r.started ? Game.ghostPos(r.t) : null);
     // 알림

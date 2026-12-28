@@ -36,6 +36,7 @@ async def main():
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     handler = functools.partial(Quiet, directory=str(ROOT))
+    http.server.ThreadingHTTPServer.request_queue_size = 64      # 기본 5 로는 PC 가 바쁠 때 연결이 거절된다
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler); threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
     async with async_playwright() as p:
@@ -52,6 +53,7 @@ async def main():
         await pg.click('#btnLeg'); check('연결 전: 재기를 열지 않고 알려 준다', await pg.is_hidden('#leg') and '연결' in await pg.inner_text('#legInfo'), await pg.inner_text('#legInfo'))
         await pg.click('#btnPower'); await pg.wait_for_function('Sensors.pConn')
         await pg.click('#btnLeg'); t = await pg.inner_text('#leg'); check('재기 안내: 고정 로라에서만, 평로라·통증 주의', await pg.is_visible('#leg') and '고정하는 로라에서만' in t and '평로라' in t and '아프면' in t)
+        check('오늘 영점을 안 맞췄으면 먼저 하라고 하고, 맞췄으면 안 한다', '영점 조정' in t and await ev("(() => { const S = Store.d.settings, z = S.zeroAt; S.zeroAt = Date.now(); Leg.open(); const r = !document.getElementById('leg').innerText.includes('영점'); S.zeroAt = z; Leg.open(); return r; })()"))
 
         # 3) 재기: 로라 특성·비율·페달 설정을 바꿔 가며 실제 비율이 나오는지
         async def run(o): await ev("Leg.begin(); 0"); return await ev(f"__run({o})")

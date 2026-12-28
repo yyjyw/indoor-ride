@@ -17,9 +17,14 @@ def check(name, ok, detail=''):
 async def start(pg, route, mode='free', ts=12):
     await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()"); await pg.click(f'[data-route="{route}"]')
     if await pg.evaluate("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=30000)      # PC 가 바쁘면 첫 출발의 셰이더 준비가 8초를 넘기도 한다
+    await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)      # PC 가 바쁘면 첫 출발의 셰이더 준비가 8초를 넘기도 한다
     assert await pg.evaluate(f"Game.ride.rt.id === '{route}' && !Game.ride.done"), '라이드가 시작되지 않음: ' + route
     await pg.evaluate(f'R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; 0')
+
+# 실제로 달릴 때까지 기다린다(정해진 시간만 기다리면 PC 가 바쁠 때 거리가 모자란다)
+async def ran(pg, m=20, ms=15000):
+    try: await pg.wait_for_function(f'!!Game.ride && Game.ride.dist > {m}', timeout=ms); return True
+    except Exception: return False
 
 # 길가 사물의 낮은 부분(길바닥에서 2.2 m 아래)이 갓길 안(4.42 m)으로 들어온 개수. 표지봉은 원래 갓길에 선다
 EDGE = """id => { Store.d.settings.route = id; Store.d.settings.mode = 'free'; UI.renderHome(); UI.show('ride'); Game.start(); const rt = T3.rt, P = rt.t3.props, o = {}, q = {}, out = {}; let n = 0;
@@ -39,15 +44,34 @@ async def home(pg):
 
 def real(errs): return [e for e in errs if 'context' not in e.lower() and 'VALIDATE_STATUS' not in e]
 
-async def lag(pg, cond):      # 느린 기기 흉내: 프레임 간격을 길게 두고 단계가 바뀔 때까지 기다린다(PC 가 바빠도 결과가 같게)
-    await pg.evaluate('R.fint = 1e6; 0')
+async def lag(pg, cond, ms=25):      # 느린 기기 흉내: 프레임 간격을 ms 로 못 박고 단계가 바뀔 때까지 기다린다(PC 가 바빠도 결과가 같게)
+    await pg.evaluate("v => { Object.defineProperty(R, 'fint', { get: () => v, set() { }, configurable: true }); }", ms)
     try: await pg.wait_for_function(cond, timeout=30000)
     except Exception: pass
-    await pg.wait_for_timeout(300)
+    await pg.evaluate("Object.defineProperty(R, 'fint', { value: 16, writable: true, configurable: true, enumerable: true }); 0"); await pg.wait_for_timeout(300)
+
+# 아주 느린 기기: 여러 단계를 한 번에 내리고, 한 장에 0.45초가 걸려도 알아차리며, 가벼운 3D 까지 내려간 것은 다음에 켤 때도 기억한다
+async def slowdev(b):
+    cx = await b.new_context(viewport={'width': 960, 'height': 600}); errs = []
+    async def page(js=''):
+        q = await cx.new_page(); q.on('pageerror', lambda e: errs.append('PAGE ' + str(e)))
+        await q.goto(URL); await q.wait_for_timeout(300); await q.evaluate(js + "; Store.d.settings.sound = false; Store.save(); 0"); await start(q, 'river', 'free', 1); return q
+    q = await page(); lv = []
+    for ms in (60, 120): await q.evaluate('R.lock3d = false; R.qH = 0; T3.level(0); R.resize(); 0'); await lag(q, 'R.qH > 0', ms); lv.append(await q.evaluate('R.qH'))
+    check('많이 느리면 한 번에 두 단계, 아주 느리면 가장 낮은 단계로', lv == [2, 3], lv)
+    await q.evaluate('''R.qH = 0; T3.level(0); R.resize(); window.T0 = performance.now(); { const d = T3.draw; T3.draw = function () { const t = performance.now(); while (performance.now() - t < 450); return d.apply(this, arguments); }; } 0''')
+    try: await q.wait_for_function('!R.t3 && R.g3', timeout=60000)
+    except Exception: pass
+    st = await q.evaluate("[R.t3, R.g3, Store.d.settings.t3lv, Math.round((performance.now() - T0) / 100) / 10]"); check('한 장에 0.45초가 걸리는 기기도 15초 안에 가벼운 3D 로 내려가고 기억한다', not st[0] and st[1] and st[2] == 4 and st[3] < 15, st); await q.close()
+    q = await page(); check('다음에 켜면 처음부터 가벼운 3D', await q.evaluate('!R.t3 && R.g3 && !R.cH')); await q.close()
+    q = await page('Store.d.settings.t3try = Date.now() - 4 * 864e5'); check('사흘이 지나면 고급 3D 의 가장 낮은 단계를 다시 시험한다', await q.evaluate('R.t3 && R.qH === 3 && R.tryLv > 0'), await q.evaluate('[R.t3, R.qH, R.tryLv]')); await q.close()
+    q = await page("Store.d.settings.t3try = Date.now(); Store.d.settings.gq = 'smooth'"); check('화질을 직접 고르면 고급 3D 로', await q.evaluate('R.t3 && R.qH === 2')); check('느린 기기 흉내: 페이지 오류 없음', not errs, errs[:3]); await cx.close()
 
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**LAUNCH)
+        await slowdev(b)
+        if 'slow' in sys.argv: await b.close(); print('실패:', fails or '없음'); sys.exit(1 if fails else 0)
         pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
         pg.on('pageerror', lambda e: errs.append('PAGE ' + str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
         await pg.goto(URL); await pg.wait_for_timeout(400)
@@ -56,7 +80,7 @@ async def main():
         routes = await pg.evaluate("ROUTE_DEFS.map(d => d.id)"); slow = []
         sky = {}
         for rid in routes:
-            await start(pg, rid, 'race'); await pg.wait_for_timeout(1800)
+            await start(pg, rid, 'race'); await pg.wait_for_timeout(1800); await ran(pg, 30)
             st = await pg.evaluate("({t3: R.t3, tris: T3.tris, calls: T3.calls, fint: +R.fint.toFixed(1), ms: +R.ms.toFixed(1), d: Math.round(Game.ride.dist), chunks: T3.chunks.size, riders: T3.riders.length})")
             check(f'고급 3D 켜짐·주행: {rid}', st['t3'] and st['d'] > 30 and st['tris'] > 10000 and st['chunks'] >= 8 and st['riders'] >= 2, st)
             sky[rid] = await pg.evaluate(SKY)      # 하늘에서 구름이 덮은 넓이(%)
@@ -75,8 +99,8 @@ async def main():
         await pg.wait_for_function("Game.ride.dist > Game.ride.rt.len + 300", timeout=60000)
         st = await pg.evaluate("({t3: R.t3, tris: T3.tris, chunks: T3.chunks.size, ox: Math.round(T3.ox), fin: isFinite(T3.cam.position.x + T3.cam.position.z)})")
         # 라이더가 길에 붙어 보이는지: 바퀴 바닥과 길 면의 차이, 바퀴 밑 접지 그림자(그림자를 끈 단계에서도)
-        gr = await pg.evaluate('''(() => { const g = T3.riders[0].obj.group; g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g, true), rc = new THREE.Raycaster(new THREE.Vector3(g.position.x, g.position.y + 5, g.position.z), new THREE.Vector3(0, -1, 0)), h = rc.intersectObjects(T3.world.children, true)[0], A = T3.rdBlob.instanceMatrix.array;
-          return { gap: +(bb.min.y - h.point.y).toFixed(3), blob: T3.rdBlob.count, off: +Math.hypot(A[12] - g.position.x, A[14] - g.position.z).toFixed(2), far: T3.sun.shadow.camera.far - 200 >= T3.shR * Math.hypot(T3.sunDir.x, T3.sunDir.z) / T3.sunDir.y, bias: +(-T3.sun.shadow.bias * (T3.sun.shadow.camera.far - T3.sun.shadow.camera.near)).toFixed(3) }; })()''')
+        gr = await pg.evaluate('''(() => { const o = T3.riders[0], g = o.obj.group, w = o.wm.mesh; g.position.copy(w.position); g.rotation.copy(w.rotation); g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g, true); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); const rc = new THREE.Raycaster(new THREE.Vector3(w.position.x, w.position.y + 5, w.position.z), new THREE.Vector3(0, -1, 0)), h = rc.intersectObjects(T3.world.children, true)[0], A = T3.rdBlob.instanceMatrix.array;
+          return { gap: +(bb.min.y - h.point.y).toFixed(3), blob: T3.rdBlob.count, off: +Math.hypot(A[12] - w.position.x, A[14] - w.position.z).toFixed(2), far: T3.sun.shadow.camera.far - 200 >= T3.shR * Math.hypot(T3.sunDir.x, T3.sunDir.z) / T3.sunDir.y, bias: +(-T3.sun.shadow.bias * (T3.sun.shadow.camera.far - T3.sun.shadow.camera.near)).toFixed(3) }; })()''')
         check('자전거 바퀴가 길에 닿아 있고 밑에 접지 그림자가 있음(그림자 보정 6 cm 안)', abs(gr['gap']) < 0.05 and gr['blob'] >= 1 and gr['off'] < 0.3 and gr['bias'] < 0.06 and gr['far'], gr)
         check('하늘: 코스마다 구름이 있고 다 덮지는 않음', all(2 <= v <= 75 for v in sky.values()), sky)
         check('한 바퀴를 넘어가도 계속 그림', st['t3'] and st['tris'] > 10000 and st['chunks'] >= 8 and st['fin'], st)
@@ -111,7 +135,7 @@ async def main():
         check('단계 3: 잎·바위 결은 끄고, 라이더 밑 접지 그림자는 남김', await pg.evaluate('R.qH === 3 && T3.rdBlob.count >= 1 && !(T3.matSw && T3.matSw.defines.T3_MOT)'))
         check('더 느리면 그림자를 끔(단계 3)', await pg.evaluate('R.qH === 3 && R.t3 && !T3.rd.shadowMap.enabled'))
         check('내려간 단계를 기억함', await pg.evaluate('Store.d.settings.t3lv') == 3)
-        await lag(pg, '!R.t3')
+        await lag(pg, '!R.t3', 45)
         check('그래도 느리면 가벼운 3D 로 내려가 계속 달림', await pg.evaluate("!R.t3 && R.g3 && R.cH.style.display === 'none' && Game.ride.dist > 0"))
         d1 = await pg.evaluate('Game.ride.dist'); await pg.wait_for_timeout(500)
         check('내려간 뒤에도 진행', await pg.evaluate('Game.ride.dist') > d1)
@@ -156,9 +180,15 @@ async def main():
         await pg.route('**/three.min.js', lambda r: r.abort())
         await pg.goto(URL); await pg.wait_for_timeout(400)
         no = await pg.evaluate("typeof THREE === 'undefined'")
-        await start(pg, 'jeju'); await pg.wait_for_timeout(800)
-        check('three.min.js 가 없으면 가벼운 3D 로 시작', no and await pg.evaluate('!R.t3 && R.g3 && R.noT3 && Game.ride.dist > 20'), [no, errs4[:3]])
+        await start(pg, 'jeju'); far = await ran(pg)
+        check('three.min.js 가 없으면 가벼운 3D 로 시작', no and far and await pg.evaluate('!R.t3 && R.g3 && R.noT3'), [no, errs4[:3]])
         check('three.min.js 가 없어도 페이지 오류 없음', not errs4, errs4[:3])
+        # WebGL2 가 없는 오래된 기기: 셰이더가 깨진 채로 고급 3D 를 켜지 않는다
+        pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs5 = []
+        pg.on('pageerror', lambda e: errs5.append('PAGE ' + str(e))); pg.on('console', lambda m: errs5.append(m.text[:200]) if m.type == 'error' else None)
+        await pg.add_init_script("{ const f = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, o) { return k === 'webgl2' ? null : f.call(this, k, o); }; }")
+        await pg.goto(URL); await pg.wait_for_timeout(400); await start(pg, 'jeju'); far = await ran(pg)
+        check('WebGL2 가 없으면 가벼운 3D 로 시작, 오류 없음', far and await pg.evaluate('!R.t3 && R.g3 && R.noT3') and not errs5, [await pg.evaluate('[R.t3, R.g3, R.noT3, Math.round(Game.ride.dist)]'), errs5[:3]])
         await b.close()
     print('\n' + ('모두 통과' if not fails else '실패 %d건: %s' % (len(fails), ', '.join(fails))))
     sys.exit(1 if fails else 0)

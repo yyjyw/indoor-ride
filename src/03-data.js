@@ -123,6 +123,8 @@ function stepSpeed(v, power, grade, mass, cda, dt) {
 const CDA = 0.35;
 // 평지를 시속 kmh 로 꾸준히 달릴 때 드는 파워(W). stepSpeed 와 같은 식이라, 바람·신호·노면이 있는 실제 길에서는 이보다 더 든다
 function flatPower(kmh, mass) { const v = kmh / 3.6; return (mass * 9.81 * 0.005 + 0.5 * 1.2 * CDA * v * v) * v / 0.975; }
+// 거꾸로: 이 파워로 평지를 꾸준히 달릴 때의 속도(km/h)
+function flatSpeed(W, mass) { let a = 3, b = 70; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (flatPower(m, mass) < W) a = m; else b = m; } return (a + b) / 2; }
 // FTP 를 모를 때: 평지 평균 속도를 내는 파워가 FTP 의 75% 쯤이라고 보고 어림한다
 function estFtp(S) { return clamp(Math.round(flatPower(S.flat || 20, S.weight + S.bike) / 0.75 / 5) * 5, 40, 500); }
 
@@ -196,7 +198,8 @@ function planLabel(x) { if (x.wo) { const w = WORKOUTS.find(w => w.id === x.wo);
 /* --- 이번 주 챌린지: 주마다(월요일 시작) 아래에서 세 개가 뽑힌다. 이번 주 기록을 더해서 채우면 하나에 +150 XP --- */
 const CHALLENGES = [
   { id: 'rides3', icon: '🚴', text: '이번 주에 3번 타기', goal: 3, unit: '번', val: a => a.length },
-  { id: 'km60', icon: '🛣️', text: '이번 주에 60 km 달리기', goal: 60, unit: 'km', val: a => a.reduce((s, h) => s + h.dist / 1000, 0) },
+  { id: 'km60', icon: '🛣️', text: '이번 주에 60 km 달리기', goal: 60, goalOf: S => Math.max(20, Math.round(flatSpeed(S.ftp * 0.75, S.weight + S.bike) * 2 / 5) * 5), unit: 'km',      // 평소 파워로 두 시간 달리는 거리. 힘에 맞춰 달라진다
+    val: a => a.reduce((s, h) => s + h.dist / 1000, 0) },
   { id: 'climb400', icon: '⛰️', text: '이번 주에 400 m 오르기', goal: 400, unit: 'm', val: a => a.reduce((s, h) => s + (h.climb || 0), 0) },
   { id: 'time120', icon: '⏱️', text: '이번 주에 2시간 타기', goal: 120, unit: '분', val: a => a.reduce((s, h) => s + (h.time || 0) / 60, 0) },
   { id: 'quest10', icon: '🎯', text: '주행 중 퀘스트 10개 성공', goal: 10, unit: '개', val: a => a.reduce((s, h) => s + (h.quest ? h.quest.ok : 0), 0) },
@@ -210,7 +213,7 @@ function chalStatus(D, extra) {
   const wk = weekStart(), rides = D.history.filter(h => h.date >= wk); if (extra) rides.unshift(extra);
   const r = rng(Math.floor(wk / 864e5) + 17), pool = CHALLENGES.slice(), pick = []; while (pick.length < 3) pick.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   const paid = D.chal && D.chal.week === wk ? D.chal.done : {};
-  return { week: wk, list: pick.map(c => { if (c.goalOf) { const g = c.goalOf(D.settings); c = Object.assign({}, c, { goal: g, text: c.text.replace('1200', g) }); } const v = c.val(rides); return { c, v: Math.min(v, c.goal), done: v >= c.goal, paid: !!paid[c.id] }; }) };
+  return { week: wk, list: pick.map(c => { if (c.goalOf) { const g = c.goalOf(D.settings); c = Object.assign({}, c, { goal: g, text: c.text.replace(String(c.goal), g) }); } const v = c.val(rides); return { c, v: Math.min(v, c.goal), done: v >= c.goal, paid: !!paid[c.id] }; }) };
 }
 function planStatus(D) {
   const S = D.settings, plan = PLANS.find(p => p.id === S.plan); if (!plan) return null;

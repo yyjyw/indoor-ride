@@ -57,7 +57,7 @@ async def main():
         # 실제 주행 한 번을 돌려 앱이 만든 결과 전체를 다시 계산한다
         await ev("R.lock3d = true; Store.d.settings.sound = false; Store.d.settings.gfx = '2d'; Store.d.settings.quest = false; Store.d.settings.ftp = 210; Store.d.settings.ftpSet = true; 0")
         if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-        await pg.click('[data-mode="race"]'); await pg.click('[data-route="hills"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+        await pg.click('[data-mode="race"]'); await pg.click('[data-route="hills"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
         await ev("Sensors.simAuto = true; Game.timeScale = 40; 0"); await pg.wait_for_selector('#summary:not(.hidden)', timeout=110000)
         res = await ev("(() => { const r = Game.ride.res; return { p: r.track.p, d: r.track.d, e: r.track.e, w: r.track.w, np: r.np, avg: r.avgP, kj: r.kj, climb: r.climb, dist: r.dist, time: r.time, tss: r.tss, ifv: r.ifv, wcap: r.wcap, len: Game.ride.rt.len, gain: Game.ride.rt.gain, table: r.table.map(t => t.t), place: r.place }; })()")
         sp = res['p']; check('주행: NP', abs(res['np'] - np_ref(sp)) <= 1, (res['np'], np_ref(sp)))

@@ -12,6 +12,7 @@
 <body>
 <div id="info"></div>
 <script src="../three.min.js"></script>
+<script src="../src/04d-kit.js"></script>
 <script src="../src/04d-rider.js"></script>
 <script>
 /* 라이더 모델만 따로 보는 화면. 주소 뒤에 ?view=behind&phase=90&stand=1&lean=0.1&effort=1&steer=0&lod=0&n=1&anim=1&debug=back&info=0
@@ -20,7 +21,7 @@
    fov·at·eye 를 주면 그 시점의 화각·바라보는 곳·카메라 자리를 바꾼다(가까이 당겨 보기). */
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 const S = { view: Q.get('view') || 'behind', phase: num('phase', 35), stand: num('stand', 0), lean: num('lean', 0), effort: num('effort', 0.7), steer: num('steer', 0),
-  lod: num('lod', 0), n: num('n', 1), anim: num('anim', 0), debug: Q.get('debug') || '', info: num('info', 1), fov: 0, at: null, eye: null, helmet: '', jersey: '' };
+  lod: num('lod', 0), n: num('n', 1), anim: num('anim', 0), debug: Q.get('debug') || '', info: num('info', 1), fov: 0, at: null, eye: null, helmet: '', jersey: '', look: Q.get('look') || '', low: num('low', 0) };
 const errors = []; window.addEventListener('error', e => errors.push(String(e.message)));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -48,6 +49,16 @@ let riders = [], t0 = performance.now();
 const backMat = new THREE.MeshBasicMaterial({ color: '#ff00ff', side: THREE.BackSide });
 function build() {
   for (const r of riders) r.dispose(); riders = [];
+  // look: 'all' = 다른 선수 8명(04d-kit.js 의 LOOKS), 이름 하나, 'me:무늬' = 내 옷차림
+  if (S.look) {
+    const C = { 느긋이: '#8ecae6', 산책러: '#b8e986', 꾸준이: '#f6c453', 바람돌이: '#f28482', 언덕왕: '#a78bfa', 새벽반: '#5eead4', 다크호스: '#e5e7eb', 번개: '#fb7185' }, me = S.look.startsWith('me:') ? S.look.slice(3).split(',') : null;
+    const list = me ? me.map(d => T3Kit.mine({ kit: T3Kit.DESIGNS.findIndex(q => q.id === d), helmet: 0, bikeC: 0, nick: '여름' }, S.jersey || '#ff8a1f', 6)) : S.look === 'all' ? Object.keys(C).map(n => T3Kit.bot(n, C[n])) : [T3Kit.bot(S.look, C[S.look])];
+    list.forEach((K, k) => {
+      const r = T3Rider.make(Object.assign({}, K, { kit: 1, map: T3Kit.tex(K), lod: S.lod })), cols = Math.min(4, list.length); r.low = K.pose === 1 ? 1 : K.pose === 2 ? -1 : 0;
+      r.group.scale.set(K.size[0] * K.size[1], K.size[0], K.size[0]); r.group.position.set(list.length === 1 ? 0 : (k % cols - (cols - 1) / 2) * 1.05, 0, list.length === 1 ? 0 : -Math.floor(k / cols) * 2.4); r.k = k; scene.add(r.group); riders.push(r);
+    });
+    return;
+  }
   for (let k = 0; k < S.n; k++) {
     const r = T3Rider.make({ jersey: S.jersey || JERSEYS[k % JERSEYS.length], shorts: '#16181d', helmet: S.helmet || (k % 3 === 1 ? '#22252b' : '#f4f4f4'), skin: k % 4 === 2 ? '#a9744f' : '#e2b08e', bike: k % 2 ? '#c9ced6' : '#20242c', lod: S.lod });
     r.group.position.set(S.n === 1 ? 0 : (k % 3 - 1) * 1.1, 0, S.n === 1 ? 0 : -Math.floor(k / 3) * 2.6);
@@ -60,7 +71,7 @@ function pose(now) {
   const t = S.anim ? (now - t0) / 1000 : 0;
   for (const r of riders) {
     const ph = S.phase * Math.PI / 180 + t * 9.4 + r.k * 1.3;
-    r.update({ phase: ph, stand: S.stand, lean: S.lean, effort: S.effort, steer: S.steer, wheel: ph * 2.6, dt: 1 / 60 });
+    r.update({ phase: ph, stand: S.stand, lean: S.lean, effort: S.effort, steer: S.steer, low: S.low || r.low || 0, wheel: ph * 2.6, dt: 1 / 60 });
   }
 }
 function frame(now) {
@@ -72,10 +83,11 @@ function frame(now) {
   document.getElementById('info').style.display = S.info ? '' : 'none';
   document.getElementById('info').textContent = `view ${S.view}  phase ${S.phase}°  stand ${S.stand}  lean ${S.lean}  effort ${S.effort}  lod ${S.lod}  삼각형 ${riders[0] ? riders[0].tris : 0}  그리기 ${renderer.info.render.calls}`;
 }
-window.setScene = (o) => { const re = o && ['lod', 'n', 'debug', 'helmet', 'jersey'].some(k => o[k] !== undefined && o[k] !== S[k]); Object.assign(S, o || {}); if (re || !riders.length) build(); frame(); return true; };
+window.setScene = (o) => { const re = o && ['lod', 'n', 'debug', 'helmet', 'jersey', 'look'].some(k => o[k] !== undefined && o[k] !== S[k]); Object.assign(S, o || {}); if (re || !riders.length) build(); frame(); return true; };
+window.atlas = (name, c) => T3Kit.paint(T3Kit.bot(name, c)).toDataURL();
 window.setView = (name) => window.setScene({ view: name });
 window.stats = () => ({ tris: [0, 1].map(l => { const r = T3Rider.make({ lod: l }); const n = r.tris; r.dispose(); return n; }),
-  meshes: [0, 1].map(l => { const r = T3Rider.make({ lod: l }); let n = 0; r.group.traverse(o => { if (o.isMesh) n++; }); r.dispose(); return n; }),
+  meshes: [0, 1].map(l => { const r = T3Rider.make({ lod: l }); let n = 0; r.group.traverse(o => { if (o.isMesh && o.visible) n++; }); r.dispose(); return n; }),
   parts: (l) => { const r = T3Rider.make({ lod: l || 0 }), out = []; r.group.traverse(o => { if (o.isMesh) out.push(o.geometry.index.count / 3); }); r.dispose(); return out; }, calls: renderer.info.render.calls, sceneTris: renderer.info.render.triangles, errors });
 // update 1000번에 걸리는 시간(ms)
 window.bench = (lod) => { const r = T3Rider.make({ lod: lod || 0 }), o = { phase: 0, stand: 0, lean: 0, effort: 1, wheel: 0, steer: 0, dt: 0.016 }; const a = performance.now(); for (let k = 0; k < 1000; k++) { o.phase = k * 0.1; o.stand = (k % 7) / 6; o.lean = Math.sin(k) * 0.1; o.wheel = k * 0.3; r.update(o); } const ms = performance.now() - a; r.dispose(); return +ms.toFixed(2); };

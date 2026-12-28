@@ -25,7 +25,7 @@ async def main():
         check('미니 투어: 스테이지 4개와 출발 버튼', await ev("document.querySelectorAll('#tourBox .t-st').length") == 4 and '스테이지 1 출발' in await pg.inner_text('#btnTourGo') and await ev("Store.d.tour.id") == 'mini')
 
         async def go():
-            await pg.click('#btnTourGo'); await pg.wait_for_selector('#ride:not(.hidden)'); await ev("Sensors.simAuto = false; 0")
+            await pg.click('#btnTourGo'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); await ev("Sensors.simAuto = false; 0")
         async def finish():
             await pg.wait_for_selector('#summary:not(.hidden)', timeout=120000); return await ev("Game.ride.res")
         async def last700(w): await pg.wait_for_function('Game.ride.total - Game.ride.dist < 700', timeout=120000); await ev(f'Sensors.simTarget = {w}; 0')      # 상대는 내 파워를 따라오므로 순위는 막판에 갈린다
@@ -77,7 +77,7 @@ async def main():
         check('홈 화면: 지난 투어 결과와 새 투어 고르기', '지난 투어' in await pg.inner_text('#tourBox') and await ev("document.querySelectorAll('#tourBox [data-tour]').length") == 2)
         # --- 그만두기, 보통 레이스에는 영향 없음 ---
         await pg.click('#tourBox [data-tour="grand"]'); check('그랜드 투어: 스테이지 7개', await ev("document.querySelectorAll('#tourBox .t-st').length") == 7)
-        await pg.click('[data-mode="race"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)')
+        await pg.click('[data-mode="race"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
         check('투어 중에도 보통 레이스는 투어와 무관', await ev("Game.ride.tour == null && Game.ride.rt.id === 'river'"))
         await pg.click('#btnMenu'); await pg.click('#btnEnd'); await finish(); await pg.click('[data-act="home"]')
         check('보통 레이스는 스테이지로 기록되지 않음', await ev("Store.d.tour.st.length") == 0)
@@ -87,7 +87,7 @@ async def main():
         await ev("Store.d.settings.gfx = '3d'; UI.renderHome(); 0"); await pg.click('[data-mode="free"]')
         got = {}
         for gq, lv in [('light', 3), ('smooth', 2), ('best', 0)]:
-            await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click(f'#gqRow [data-gq="{gq}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)'); await pg.wait_for_timeout(1500)
+            await pg.evaluate("document.getElementById('cardSet').open = true"); await pg.click(f'#gqRow [data-gq="{gq}"]'); await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000); await pg.wait_for_timeout(1500)
             got[gq] = await ev("({ t3: R.t3, q: R.qH, set: Store.d.settings.gq })")
             await pg.click('#btnMenu'); await pg.click('#btnEnd'); await finish(); await pg.click('[data-act="home"]')
         if all(v['t3'] for v in got.values()): check('화질 설정: 가볍게 3 · 부드럽게 2 · 선명하게 0 단계로 시작', got['light']['q'] == 3 and got['smooth']['q'] == 2 and got['best']['q'] == 0, got)

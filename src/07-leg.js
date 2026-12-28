@@ -17,7 +17,7 @@ const Leg = {
     if (!(Sensors.src === 'ble' && Sensors.pConn)) return false;
     this.s = { i: -1 }; $('leg').classList.remove('hidden');
     $('leg').innerHTML = '<div class="leg-box"><h2>왼발 비율 재기</h2><p>두 발의 힘이 다르면 왼발 값에 2를 곱해도 전체 파워가 맞지 않아요. 2분쯤이면 내 비율을 잴 수 있어요.</p>'
-      + '<ol><li>10분쯤 몸을 푼 다음에 재요. 로라가 데워져야 저항이 일정해요.</li><li>힘이 살짝 드는 가벼운 기어에 놓고, 끝날 때까지 <b>기어를 바꾸지 마세요</b>.</li><li>두 발 25초 → 왼발만 20초 → 두 발 15초. 화면에 나오는 회전수만 지키면 돼요.</li></ol>'
+      + '<ol>' + (Sensors.zeroAgo() === '오늘' ? '' : '<li>영점이 조금만 틀어져도 비율이 달라져요. 이 창을 닫고 센서 칸의 <b>영점 조정</b>부터 하는 게 좋아요.</li>') + '<li>10분쯤 몸을 푼 다음에 재요. 로라가 데워져야 저항이 일정해요.</li><li>힘이 살짝 드는 가벼운 기어에 놓고, 끝날 때까지 <b>기어를 바꾸지 마세요</b>.</li><li>두 발 25초 → 왼발만 20초 → 두 발 15초. 화면에 나오는 회전수만 지키면 돼요.</li></ol>'
       + '<p class="leg-warn">⚠️ <b>뒷바퀴를 고정하는 로라에서만</b> 재세요. 통 위에서 균형을 잡는 평로라에서 한 발로 타면 넘어져요. 무릎이나 다리가 아프면 바로 멈추세요. 이럴 때는 재지 말고, 아는 비율을 숫자로 넣어 주세요.</p>'
       + '<div class="row end"><button class="btn ghost" data-leg="close">닫기</button><button class="btn" data-leg="go">고정 로라예요. 시작</button></div></div>';
     return true;
@@ -73,6 +73,6 @@ const Leg = {
   },
   click(e) {
     const b = e.target.closest('[data-leg]'); if (!b) return; const a = b.dataset.leg;
-    if (a === 'close') this.close(); else if (a === 'go') this.begin(); else if (a === 'ready' && this.s) { this.s.lead = 0.01; } else if (a === 'save') { UI.setMeter({ legL: this.out.pct }); this.close(); }
+    if (a === 'close') this.close(); else if (a === 'go') this.begin(); else if (a === 'ready' && this.s) { this.s.lead = 0.01; } else if (a === 'save') { UI.setMeter({ legL: this.out.pct }); First.set(3); this.close(); }
   }
 };

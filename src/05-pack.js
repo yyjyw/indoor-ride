@@ -20,6 +20,16 @@ const Pack = {
     const n = a.length; a.sort((x, y) => x - y);
     return { w: n ? (a[(n - 1) >> 1] + a[n >> 1]) / 2 : S.ftp * 0.75, n };
   },
+  // 이 코스를 laps 바퀴 도는 데 걸릴 시간(초)의 어림값: 평소 파워로, 무리와 함께일 때는 절반쯤 바람을 피하며 달린다고 본다. 코스 카드·출발 단추·투어에 보여 준다
+  _eta: new Map(),
+  eta(rt, laps, alone) {
+    const S = Store.d.settings, W = Math.max(15, this.base(Store.d, Sensors.src === 'sim').w), m = S.weight + S.bike, e = S.ease ? S.ease / 100 : 1, k = [rt.id, rt.len, Math.round(W), m, e, !!alone].join('|');
+    let q = this._eta.get(k); if (q == null) { const c = CDA * (alone ? 1 : 1 - 0.27 * this.DR); let v = 0, d = 0; q = 0; while (d < rt.len && q < 5 * 3600) { const g = gradeAt(rt, d); v = stepSpeed(v, W, g > 0 ? g * e : g, m, c, 1); d += v; q++; } if (this._eta.size > 200) this._eta.clear(); this._eta.set(k, q); }
+    return q * (laps || 1);
+  },
+  DR: 0.5,
+  // 「약 22분」「약 1시간 5분」: 20분 아래는 1분, 그 위는 5분 단위로 (어림값이라 잘게 적지 않는다)
+  etaTxt(sec) { let m = Math.max(1, Math.round(sec / 60)); if (m > 20) m = Math.round(m / 5) * 5; return '약 ' + (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + m % 60 + '분' : '') : m + '분'); },
   init(r) {
     const b = this.base(Store.d, Sensors.src === 'sim');
     r.pace = { base: b.w, n: b.n, ref: b.w, own: b.w, sec: 0, k: r.mode === 'free' ? 1 : [1, 0.7, 0.55][b.n] || 0.45 };
