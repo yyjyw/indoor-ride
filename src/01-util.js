@@ -86,6 +86,7 @@ const Sound = {
   },
   start() { this.beep(660, 0.15); this.beep(880, 0.25, 0.16); },
   good() { this.beep(660, 0.12); this.beep(880, 0.12, 0.13); this.beep(1175, 0.3, 0.26); },
+  win() { [[523, 0], [659, 0.13], [784, 0.26], [1047, 0.42], [784, 0.6], [1047, 0.74]].forEach(([f, d], k) => this.beep(f, k === 5 ? 0.7 : 0.14, d)); },
   tick() { this.beep(520, 0.08); },
   go() { this.beep(1040, 0.35); },
   soft() { this.beep(440, 0.12, 0, 0.08); }

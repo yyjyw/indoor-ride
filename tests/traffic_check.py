@@ -1,4 +1,4 @@
-# 움직이는 것들 검사(고급 3D): 맞은편 차로의 차(자유 라이드·워크아웃에서만, 라이더를 뚫지 않고 비켜 지나감, 밤에는 전조등),
+# 움직이는 것들 검사(고급 3D): 맞은편 차로의 차(자유 라이드·워크아웃에서만, 라이더를 뚫지 않고 비켜 지나감, 밤에는 전조등. 한강 자전거길에는 없다), 맞은편에서 오는 자전거,
 # 길가를 걷거나 뛰는 사람, 물 위를 오가는 배, 길을 가로지르는 새. 코스 12개에서 콘솔 오류가 없는지, 한 바퀴를 넘겨도 이어지는지,
 # 일시정지하면 멈추는지, 품질 단계를 내리면 줄어드는지, 그리기 호출·삼각형이 얼마나 느는지 본다. 화면은 tests/shots/traffic-*.jpg
 #   python tests/traffic_check.py [코스 ...]      (크롬 지정: 환경변수 CHROME. 코스를 주면 그 코스만, motion 을 주면 코스별 검사를 빼고 뒷부분만, motion1·motion2 를 주면 그 뒷부분을 둘로 나눠 돌린다)
@@ -14,11 +14,13 @@ def check(name, ok, info=''):
 
 # 그릴 때마다 차와 라이더 사이의 틈(m), 걷는 사람과 길가 사물 사이의 거리(m)를 잰다
 HOOK = """
-window.TR = { gap: 9, pass: 0, nan: 0, post: 9, sq: 0, prop: 9, propK: '', wn: 0 };
+window.TR = { cgap: 9, cpass: 0, both: 0, gap: 9, pass: 0, nan: 0, post: 9, sq: 0, prop: 9, propK: '', wn: 0 };
 { const o = T3.liveDraw; T3.liveDraw = function (v, dt, camS, camSeg) { o.call(this, v, dt, camS, camSeg); const S = this.lv, T = window.TR;
   for (const c of S.cars) { if (!c.on || !c.mesh.visible) continue; if (!isFinite(c.mesh.position.x + c.mesh.position.y + c.mesh.position.z)) T.nan++; T.post = Math.min(T.post, c.lx - c.hw + 3.74);
     for (let k = 0; k < v.riders.length; k++) { const r = v.riders[k], ob = this.riders[k]; if (!ob || ob.lx == null) continue; if (ob.sq > T.sq) T.sq = ob.sq;
       if (Math.abs(r.z - c.z) < c.len / 2 + 1.1) { T.gap = Math.min(T.gap, (ob.lx - 0.3) - (c.lx + c.hw)); T.pass++; } } }
+  if (S.cars.some(c => c.on && c.z > v.riders[0].z) && (S.cyc || []).some(c => c.on && c.z > v.riders[0].z)) T.both++;
+  for (const c of S.cyc || []) { if (!c.on) continue; if (!isFinite(c.z + c.v + c.ph)) T.nan++; for (let k = 0; k < v.riders.length; k++) { const r = v.riders[k], ob = this.riders[k]; if (ob && ob.lx != null && Math.abs(r.z - c.z) < 1.9) { T.cgap = Math.min(T.cgap, (ob.lx - 0.26) - (c.lx + 0.26)); T.cpass++; } } }
   if (this.wkM) { const A = this.wkM.instanceMatrix.array, L = this.rt.t3.props, pc = this.pc, n = pc.n; T.wn = Math.max(T.wn, this.wkM.count); let q = 0;
     for (const w of S.walk) { if (!w.on) continue; const x = A[q * 16 + 12] + this.ox, y = A[q * 16 + 13], z = A[q * 16 + 14] + this.oz; q++; if (!isFinite(x + y + z)) { T.nan++; continue; }
       const j = Math.floor(w.z / SEG), lap = Math.floor(j / n);
@@ -42,7 +44,7 @@ async def main():
             await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
             if mode != 'workout': await pg.click(f'[data-route="{route}"]')
             await pg.click('#btnStart'); await pg.wait_for_selector('#ride:not(.hidden)', timeout=60000)
-            await ev(f"R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; TR.gap = 9; TR.pass = 0; TR.post = 9; TR.sq = 0; TR.prop = 9; TR.wn = 0; 0")
+            await ev(f"R.lock3d = true; Sensors.simAuto = true; Game.timeScale = {ts}; TR.gap = TR.cgap = 9; TR.pass = TR.cpass = TR.both = 0; TR.post = 9; TR.sq = 0; TR.prop = 9; TR.wn = 0; 0")
             await pg.wait_for_function("Game.ride.started && R.t3 && T3.lv && T3.tris > 1000", timeout=60000)
         async def home():
             await ev('Game.timeScale = 1; 0')
@@ -53,10 +55,18 @@ async def main():
                 await pg.wait_for_timeout(100)
         # (다니던 차를 치우고) 차 한 대를 불러 rel(m) 앞까지 오기를 기다린다. 돌려주는 값: 그 차의 상태
         async def car(rel=40, timeout=40000):
-            await ev("for (const c of T3.lv.cars) if (c.on) { c.on = false; c.mesh.visible = false; } T3.lv.t = 0; 0")      # 다니던 차는 치우고 새로 한 대
+            await ev("for (const c of T3.lv.cars) if (c.on) { c.on = false; c.mesh.visible = false; } for (const c of T3.lv.cyc) c.on = false; T3.lv.ct = 1e9; T3.lv.t = 0; 0")      # 다니던 차와 자전거는 치우고 새로 한 대(자전거가 오는 동안에는 차가 나오지 않는다)
             await pg.wait_for_function("T3.lv.cars.some(c => c.on)", timeout=5000)
             await pg.wait_for_function(f"(() => {{ const c = T3.lv.cars.filter(c => c.on).sort((a, b) => a.z - b.z)[0]; return !c || c.z - Game.ride.dist < {rel}; }})()", timeout=timeout)
             return await ev("(() => { const c = window.CAR = T3.lv.cars.filter(c => c.on).sort((a, b) => a.z - b.z)[0]; return c ? { k: c.k, rel: +(c.z - Game.ride.dist).toFixed(1), lx: +c.lx.toFixed(2), vis: c.mesh.visible, kmh: +(c.sp * 3.6).toFixed(0) } : null; })()")
+        # 맞은편 자전거 한 무리를 불러 60 m 앞에서부터 지나갈 때까지 달린다. 돌려주는 값: 몇 명, 처음과 1초 뒤 자리, 라이더와의 틈, 보였는지
+        async def bikes(shotname=None):
+            await ev("for (const c of T3.lv.cars) if (c.on) { c.on = false; c.mesh.visible = false; } T3.lv.t = 1e9; for (const c of T3.lv.cyc) c.on = false; T3.lv.ct = 0; TR.cgap = 9; TR.cpass = 0; 0")
+            await pg.wait_for_function("T3.lv.cyc.some(c => c.on)", timeout=8000); await ev("T3.lv.ct = 1e9; { const z = Math.min(...T3.lv.cyc.filter(c => c.on).map(c => c.z)); for (const c of T3.lv.cyc) if (c.on) c.z += Game.ride.dist + 60 - z; } 0")
+            o = await ev("(() => { const L = T3.lv.cyc.filter(c => c.on); return { n: L.length, z: L[0].z - Game.ride.dist, abs: L[0].z, lx: L.map(c => +c.lx.toFixed(2)), k: L[0].k, t: T3.time }; })()"); await pg.wait_for_timeout(450)
+            o.update(await ev(f"({{ abs2: T3.lv.cyc.find(c => c.k === {o['k']}).z, drawn: T3.meetO.filter(q => q && q.fm && q.fm[1] && q.fm[1].mesh.visible).length }})"))
+            if shotname: await pg.wait_for_function("T3.lv.cyc.filter(c => c.on).every(c => c.z - Game.ride.dist < 14)", timeout=20000); await shot(shotname)
+            await pg.wait_for_function("!T3.lv.cyc.some(c => c.on)", timeout=30000); o.update(await ev("({ cgap: +TR.cgap.toFixed(2), cpass: TR.cpass, both: TR.both, nan: TR.nan })")); return o
         STAT = "({ t3: R.t3, calls: T3.calls, tris: T3.tris, clash: T3.lv.clash, walk: T3.wkM ? T3.wkM.count : -1, lanes: T3.rt.t3.walk.ok, L: T3.rt.t3.walk.L, ships: T3.rt.t3.ships.length, shipsVis: T3.rt.t3.ships.filter(s => s.vis).length, wake: T3.wakeM.count, lights: T3.carL.visible, gap: +TR.gap.toFixed(2), pass: TR.pass, post: +TR.post.toFixed(2), sq: +TR.sq.toFixed(2), nan: TR.nan, prop: +TR.prop.toFixed(2), propK: TR.propK, wn: TR.wn, night: !!T3.P.night, water: !!T3.P.water })"
 
         await load()
@@ -66,11 +76,18 @@ async def main():
         # --- 1. 코스마다: 자유 라이드에서 차가 맞은편 차로로 지나가고, 라이더와 닿지 않고, 오류가 없다 ---
         for rid in routes:
             n0 = len(errs); await start(rid); await pg.wait_for_timeout(900)
-            c = await car(34); await ev('Game.timeScale = 1; 0'); await pg.wait_for_timeout(120); await shot(rid)
-            await ev('Game.timeScale = 4; 0'); await pg.wait_for_function("!CAR.on || CAR.z < Game.ride.dist - 8", timeout=20000)      # 지나갈 때까지
-            st = await ev(STAT); table.append((rid, st, c))
-            check(f'{rid}: 차가 맞은편 차로로 지나감, 닿지 않음, 오류 없음', st['t3'] and c and c['vis'] and c['lx'] < -1.5 and st['pass'] > 0 and st['gap'] > 0.5 and st['post'] > 0.05 and st['clash'] == 0 and st['nan'] == 0 and len(errs) == n0,
-                  {'car': c, 'gap': st['gap'], 'post': st['post'], 'pass': st['pass'], 'clash': st['clash'], 'errs': errs[n0:n0 + 3]})
+            if rid == 'hangang':      # 자전거길: 차는 한 대도 나오지 않는다
+                for _ in range(3): await ev('for (const c of T3.lv.cyc) c.on = false; T3.lv.ct = 1e9; T3.lv.t = 0; 0'); await pg.wait_for_timeout(350)
+                c = None; nc = await ev('T3.lv.cars.filter(c => c.on).length'); check('hangang: 자전거길에는 차가 없다', nc == 0, nc)
+            else:
+                c = await car(34); await ev('Game.timeScale = 1; 0'); await pg.wait_for_timeout(120); await shot(rid)
+                await ev('Game.timeScale = 4; 0'); await pg.wait_for_function("!CAR.on || CAR.z < Game.ride.dist - 8", timeout=20000)      # 지나갈 때까지
+                st = await ev(STAT); table.append((rid, st, c))
+                check(f'{rid}: 차가 맞은편 차로로 지나감, 닿지 않음, 오류 없음', st['t3'] and c and c['vis'] and c['lx'] < -1.5 and st['pass'] > 0 and st['gap'] > 0.5 and st['post'] > 0.05 and st['clash'] == 0 and st['nan'] == 0 and len(errs) == n0,
+                      {'car': c, 'gap': st['gap'], 'post': st['post'], 'pass': st['pass'], 'clash': st['clash'], 'errs': errs[n0:n0 + 3]})
+            m = await bikes(rid + '-bike'); st = await ev(STAT)
+            check(f'{rid}: 맞은편 자전거가 왼쪽 차로로 다가와 닿지 않고 지나감, 차와 함께 오지 않음', m['n'] >= 1 and m['drawn'] == m['n'] and m['abs2'] < m['abs'] - 0.8 and max(m['lx']) < -1.4 and min(m['lx']) > -3.2 and m['cpass'] > 0 and m['cgap'] > 0.2 and m['both'] == 0 and m['nan'] == 0 and len(errs) == n0, {**m, 'errs': errs[n0:n0 + 3]}); c = c or {'k': '-', 'kmh': 0}
+            if rid == 'hangang': table.append((rid, st, c))
             check(f'{rid}: 걷는 사람이 사물에 박히지 않음', st['prop'] > 0.3, {'prop': st['prop'], 'k': st['propK'], 'walkers': st['wn'], 'lanes': st['lanes'], 'L': st['L']})
             if st['night']: check(f'{rid}: 밤에는 전조등이 켜짐', await ev("T3.lv.cars.some(c => c.on) ? T3.carL.visible : true") and st['lights'] is not None, st['lights'])
             await home()
@@ -82,9 +99,9 @@ async def main():
         if ONLY != ['motion2']:
             # --- 2. 강변 자유 라이드: 움직임·비켜 주기·일시정지·품질 단계·시점 ---
             n0 = len(errs); await start('river', 'free', 1); await pg.wait_for_timeout(1500)
-            c = await car(150); await shot('pass-a'); s0 = await ev("({ z: T3.lv.cars.find(c => c.on).z, d: Game.ride.dist })"); await pg.wait_for_timeout(1500); await shot('pass-b')
-            s1 = await ev("({ z: T3.lv.cars.find(c => c.on).z, d: Game.ride.dist })")
-            check('차가 반대 방향으로 시속 40~70 km 로 다가옴', 11 * 1.2 < s0['z'] - s1['z'] < 19.5 * 1.9 and 39 <= c['kmh'] <= 71, {'moved': round(s0['z'] - s1['z'], 1), 'kmh': c['kmh']})
+            c = await car(150); await shot('pass-a'); s0 = await ev("({ z: T3.lv.cars.find(c => c.on).z, d: Game.ride.dist, t: Game.ride.t })"); await pg.wait_for_timeout(1500); await shot('pass-b')
+            s1 = await ev("({ z: T3.lv.cars.find(c => c.on).z, d: Game.ride.dist, t: Game.ride.t })")
+            check('차가 반대 방향으로 시속 40~70 km 로 다가옴', 10.5 < (s0['z'] - s1['z']) / max(0.1, s1['t'] - s0['t']) < 20.5 and 39 <= c['kmh'] <= 71, {'moved': round(s0['z'] - s1['z'], 1), 'sec': round(s1['t'] - s0['t'], 2), 'kmh': c['kmh']})      # 기다린 시간이 아니라 주행 시계로 잰다(PC 가 바쁘면 더 오래 지난다)
             await pg.wait_for_function("T3.lv.cars.some(c => c.on && c.z - Game.ride.dist < 26)", timeout=20000); await shot('pass-c')
             sq = await ev("T3.riders.map(o => o ? [+o.sq.toFixed(2), +o.lx.toFixed(2)] : null)")
             check('차가 오면 왼쪽을 달리던 동행이 오른쪽 차로로 붙음', all(o and o[0] > 0.95 and o[1] > -0.2 for o in sq), sq)
@@ -156,9 +173,9 @@ async def main():
         if ONLY != ['motion1']:
             # --- 3. 레이스에는 차가 없다(진행 오토바이는 그대로), 걷는 사람·배는 있다 ---
             n0 = len(errs); await start('river', 'race', 2); await pg.wait_for_timeout(1200)
-            for _ in range(3): await ev("T3.lv.t = 0; 0"); await pg.wait_for_timeout(400)
-            rc = await ev("({ cars: T3.lv.cars.filter(c => c.on || (c.mesh && c.mesh.visible)).length, moto: !!(T3.motoM && T3.motoM.visible), walk: T3.wkM.count, ships: T3.rt.t3.ships.filter(s => s.vis).length, sq: Math.max(...T3.riders.map(o => o ? o.sq || 0 : 0)) })")
-            check('레이스: 차 없음, 진행 오토바이 있음, 걷는 사람·배 있음, 라이더 자리는 그대로', rc['cars'] == 0 and rc['moto'] and rc['walk'] >= 1 and rc['ships'] >= 1 and rc['sq'] == 0 and len(errs) == n0, rc); await shot('race'); await home()
+            for _ in range(3): await ev("T3.lv.t = T3.lv.ct = 0; 0"); await pg.wait_for_timeout(400)
+            rc = await ev("({ bikes: T3.lv.cyc.filter(c => c.on).length, cars: T3.lv.cars.filter(c => c.on || (c.mesh && c.mesh.visible)).length, moto: !!(T3.motoM && T3.motoM.visible), walk: T3.wkM.count, ships: T3.rt.t3.ships.filter(s => s.vis).length, sq: Math.max(...T3.riders.map(o => o ? o.sq || 0 : 0)) })")
+            check('레이스: 차·맞은편 자전거 없음, 진행 오토바이 있음, 걷는 사람·배 있음, 라이더 자리는 그대로', rc['cars'] == 0 and rc['bikes'] == 0 and rc['moto'] and rc['walk'] >= 1 and rc['ships'] >= 1 and rc['sq'] == 0 and len(errs) == n0, rc); await shot('race'); await home()
 
             # --- 4. 워크아웃에도 차가 다닌다 ---
             n0 = len(errs); await start('', 'workout', 2); await pg.wait_for_timeout(800); c = await car(40); await ev('Game.timeScale = 1; 0'); await pg.wait_for_timeout(120); await shot('workout')

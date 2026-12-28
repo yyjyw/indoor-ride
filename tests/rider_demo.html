@@ -112,6 +112,18 @@ window.smooth = () => {
   }
   r.dispose(); return out;
 };
+// 멈춰 서서 한 발을 딛는 자세: 딛은 신발의 가장 낮은 점(0 이면 땅), 팔다리가 닿는 정도, 발을 올리는 동안(0.02 씩) 부품이 가장 크게 움직인 거리
+window.waiting = () => {
+  const out = { sole: [], reach: [0, 0], step: 0, nan: 0 }, v = new THREE.Vector3();
+  for (const lod of [0, 1]) for (const foot of [0, 1]) for (const low of [0, -1]) for (let p = 0; p < 360; p += 45) {
+    const r = T3Rider.make({ lod }), prev = []; r.update({ phase: p * Math.PI / 180, wait: 1, foot, low, effort: 0.6 }); r.group.updateMatrixWorld(true);
+    let lo = 9; r.group.traverse(o => { if (!o.isMesh || !o.visible) return; for (const e of o.matrixWorld.elements) if (!isFinite(e)) out.nan++; const P = o.geometry.attributes.position, wh = r.wheels.includes(o); if (wh) return; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if ((foot ? v.x : -v.x) > 0.2) lo = Math.min(lo, v.y); } });
+    out.sole.push(+lo.toFixed(4)); out.reach[0] = Math.max(out.reach[0], r.reach[0], r.reach[1]); out.reach[1] = Math.max(out.reach[1], r.reach[2], r.reach[3]);
+    for (let w = 1; w >= -0.001; w -= 0.02) { r.update({ phase: p * Math.PI / 180, wait: Math.max(0, w), foot, low, effort: 0.6 }); r.group.updateMatrixWorld(true); let i = 0; r.group.traverse(o => { if (!o.isMesh) return; const e = o.matrixWorld.elements, q = prev[i]; if (q) out.step = Math.max(out.step, Math.hypot(e[12] - q[0], e[13] - q[1], e[14] - q[2])); prev[i++] = [e[12], e[13], e[14]]; }); }
+    r.dispose();
+  }
+  out.sole = [Math.min(...out.sole), Math.max(...out.sole)]; return out;
+};
 build();
 if (S.anim) (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now()); else frame();
 addEventListener('resize', () => frame());

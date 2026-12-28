@@ -36,14 +36,16 @@ const Pack = {
   },
   // 출발 자리: 4명씩 두 줄, 센 선수가 앞줄
   grid(r, list, buddy) {
-    return list.map((b, i) => ({ name: b.name, f: b.f, k: b.k, c: b.c, off: buddy ? [3, 8, 13][i] : 0, pos: buddy ? 4 + i * 2.6 : 3.2 + (i > 3 ? 2.7 : 0) + (i % 4) * 0.35, x: buddy ? [0.12, 0.38, 0.64][i] : -0.42 + (i % 4) * 0.3, v: 0, p: 0, dr: 0, phase: i * 1.7, ph: i * 2.1, tw: 36 + (i * 17) % 23, fin: null, ahead: true, buddy: !!buddy }));
+    return list.map((b, i) => ({ name: b.name, f: b.f, k: b.k, c: b.c, off: buddy ? [3, 8, 13][i] : 0, pos: buddy ? 4 + i * 2.6 : 3.2 + (i > 3 ? 2.7 : 0) + (i % 4) * 0.35, x: buddy ? [0.12, 0.38, 0.64][i] : -0.42 + (i % 4) * 0.3, v: 0, p: 0, dr: 0, phase: i & 1 ? 2.4416 : -0.7, ph: i * 2.1, tw: 36 + (i * 17) % 23, fin: null, ahead: true, wv: i & 3, buddy: !!buddy }));
   },
   // 1초마다: 오늘 내는 파워(4분 평균)를 재고 기준 파워를 옮긴다. 막판 800 m 에서는 고정한다(끝까지 힘을 낸 만큼 순위가 오르게)
   tick(r) {
     const p = r.pace; if (!p) return;
-    { let n = 0; for (const b of r.bots.filter(b => b.pos > r.dist && b.fin == null).sort((a, b) => a.pos - b.pos)) b.mate = n++ < 3; for (const b of r.bots) if (b.pos <= r.dist) b.mate = false; }      // 바로 앞의 셋
+    { let n = 0; for (const b of r.bots.filter(b => b.pos > r.dist && b.fin == null && !b.atk).sort((a, b) => a.pos - b.pos)) b.mate = n++ < 3; for (const b of r.bots) if (b.pos <= r.dist || b.atk) b.mate = false; }      // 바로 앞의 셋(치고 나간 선수는 빼고)
+    try { Atk.tick(r); } catch (e) { if (r.atk) { r.atk.cur = null; r.atk.next = r.t + 60; } for (const b of r.bots) b.atk = null; }      // 어택·선두 그룹 (여기서 난 오류로 주행이 멈추지 않게)
     if (r.t < 20 || r.zeroT > 4) return;
-    p.sec++; p.own += (r.power - p.own) / Math.min(240, p.sec);
+    const hard = (r.q && r.q.cur && r.q.cur.state === 'run') || (r.atk && r.atk.cur && r.atk.cur.joined);      // 퀘스트나 어택에 힘을 낸 동안은 더 낸 만큼을 세지 않는다 → 도전했다고 상대가 세지지 않는다
+    p.sec++; p.own += ((hard ? Math.min(r.power, p.own) : r.power) - p.own) / Math.min(240, p.sec);
     if (r.total && r.total - r.dist < 800) return;
     p.ref = Math.max(15, p.base + (p.own - p.base) * (p.own < p.base ? Math.max(p.k, 0.75) : p.k) * Math.min(1, p.sec / 90));      // 힘든 날에는 더 많이 맞춰 준다
   },
@@ -53,8 +55,11 @@ const Pack = {
     let P = W * (1 + K.up * Math.tanh(g * 25)) * (1 + K.wave * Math.sin(r.t / (b.tw || 45) + b.ph) + 0.025 * Math.sin(r.t / 11 + b.ph * 2.3)) * Math.min(1, 0.5 + r.t / 20);
     const left = r.total ? r.total - b.pos : 1e9, gap = (b.pos - r.dist) / clamp(r.v / 5.5, 0.35, 1.2), far = 15;      // gap: 평지 시속 20 km 로 달릴 때의 거리로 고친 간격
     if (b.buddy) { const d = (b.pos - r.dist - (b.off || 5)) / clamp(r.v / 5.5, 0.5, 1.2); return P * (d > 2 ? 1 - clamp((d - 2) / 20, 0, 0.6) : d < -2 ? 1 + clamp((-d - 2) / 25, 0, 0.5) : 1); }      // 동행: 저마다 제 자리(나보다 off 미터 앞)를 지킨다
-    if (left < 300) P *= K.fin;
+    const tired = b.tired > r.t ? 0.94 : 1, c = r.atk && r.atk.cur;      // 방금 치고 나갔다 온 선수는 지쳐 있다 → 무리 뒤로 처지며 순서가 바뀐다
+    if (left < 300) P *= K.fin * tired;
+    else if (b.atk) P *= Atk.mul(r, b, gap);      // 치고 나간 선수(05-race.js)는 아래의 무리 규칙을 따르지 않는다
     else {
+      P *= tired * (c ? Atk.rest(r, c, gap) : 1);
       const lp = b.pos % r.rt.len, soft = left < 1000 ? 0.5 : 1; for (const s of r.segs) if (s.d.type === 'sprint' && lp >= s.d.start && lp < s.d.start + s.d.len) P *= K.seg;
       if (gap > far || (b.mate && gap > 6)) P *= 1 - soft * (b.mate ? clamp((gap - 6) / 70, 0, g < -0.015 ? 0.8 : 0.35) : clamp((gap - far) / 200, 0, 0.35)); else if (gap < -far) P *= 1 + soft * clamp((-gap - far) / 250, 0, 0.2);
     }

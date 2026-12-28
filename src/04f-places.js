@@ -515,7 +515,7 @@ const T3Places = (() => {
      가로로는 그림 전체가 되풀이되고(wrapS), 세로로는 띠 높이만큼만 있어서 벽을 8층(12층) 이하 띠로 잘라 붙인다. 벽 색은 꼭짓점 색으로 입힌다. */
   const PLAIN = [0.125, 0.09375];
   function cityTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), r = rng(7723);
+    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }), r = rng(7723);
     g.fillStyle = '#f3f0e9'; g.fillRect(0, 0, 512, 208);
     const GL = ['#4f6578', '#5b7286', '#465a6c', '#566c80', '#7d93a4', '#93a7b5', '#cdc8ba'];
     for (let row = 0; row < 8; row++) for (let cm = 0; cm < 8; cm++) {
@@ -882,7 +882,7 @@ const T3Places = (() => {
      그림 한 장(4×3칸)에 기와·강판·돌·널·회벽·짚·콘크리트·너와·벽돌·서까래·유리창을 그려 두고, 물체의 실제 좌표(m)와 면의 방향으로 읽어 색에 곱한다(칸마다 평균이 1 이라 멀리서는 색이 그대로다).
      벽: 가로 = 벽을 따라, 세로 = 높이. 지붕: 가로 = 용마루를 따라, 세로 = 비탈 아래쪽으로 */
   function surfTex() {
-    const px = typeof T3 !== 'undefined' && T3.mobile ? 128 : 256, c = document.createElement('canvas'); c.width = 4 * px; c.height = 3 * px; const g = c.getContext('2d'), r = rng(5231), Z = 100; g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height);      // 빈 칸도 가운데 밝기(멀리서 이웃 칸과 섞인다)
+    const px = typeof T3 !== 'undefined' && T3.mobile ? 128 : 256, c = document.createElement('canvas'); c.width = 4 * px; c.height = 3 * px; const g = c.getContext('2d', { willReadFrequently: true }), r = rng(5231), Z = 100; g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height);      // 빈 칸도 가운데 밝기(멀리서 이웃 칸과 섞인다)
     const cell = (k, base, fn) => { g.save(); g.setTransform(px / Z, 0, 0, px / Z, (k % 4) * px, Math.floor(k / 4) * px); g.beginPath(); g.rect(0, 0, Z, Z); g.clip(); g.fillStyle = base; g.fillRect(0, 0, Z, Z); fn(); g.restore(); };
     const G = (v, a) => 'rgba(' + v + ',' + v + ',' + v + ',' + a + ')', R = (v, a, x, y, w, h) => { g.fillStyle = G(v, a); g.fillRect(x, y, w, h); }, W = (x, y, w, h, st) => { const q = g.createLinearGradient(x, 0, x + w, 0); st.forEach((s, i) => q.addColorStop(i / (st.length - 1), G(s, 1))); g.fillStyle = q; g.fillRect(x, y, w, h); };
     const wrapY = (y, h, fn) => { fn(y); if (y + h > Z) fn(y - Z); }, blot = (n, lo, hi, a) => { for (let i = 0; i < n; i++) { const x = r() * Z, y = r() * Z, d = lo + r() * (hi - lo), v = r() < 0.5 ? 0 : 255; for (const dx of [-Z, 0, Z]) for (const dy of [-Z, 0, Z]) { if (x + dx < -d || x + dx > Z + d || y + dy < -d || y + dy > Z + d) continue; const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, d); q.addColorStop(0, G(v, a)); q.addColorStop(1, G(v, 0)); g.fillStyle = q; g.fillRect(x + dx - d, y + dy - d, 2 * d, 2 * d); } } };

@@ -86,6 +86,9 @@ async def main():
         sm = await pg.evaluate('smooth()')
         print('1° 걸음의 최대 움직임', sm)
         check('자세가 튀지 않음 (1° 에 2 cm 미만)', sm['max'] < 0.02, sm)
+        wt = await pg.evaluate('waiting()'); print('멈춰 서서 한 발 딛기', wt)
+        check('딛은 발이 땅에 닿는다(±1.5 cm), 팔다리가 닿는다', -0.015 < wt['sole'][0] and wt['sole'][1] < 0.015 and wt['reach'][0] <= 0.99 and wt['reach'][1] <= 0.999 and wt['nan'] == 0, wt)
+        check('발을 올리는 동안 튀지 않는다(한 걸음에 3 cm 미만)', wt['step'] < 0.03, wt['step'])
         ms = [await pg.evaluate('bench(0)') for _ in range(3)], [await pg.evaluate('bench(1)') for _ in range(3)]
         print('update 1000번(ms)  lod0 =', ms[0], '  lod1 =', ms[1])
         check('update 1000번 < 20 ms', min(ms[0]) < 20, ms[0])

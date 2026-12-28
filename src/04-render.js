@@ -64,7 +64,7 @@ const R = {
       const cH = mk(); this.c.insertAdjacentElement('afterend', cH); let ok = false;
       try { ok = typeof T3 !== 'undefined' && T3.init(cH); } catch (e) { console.warn('고급 3D 를 켜지 못했습니다: ' + e.message); }
       if (ok) { this.cH = cH; cH.addEventListener('webglcontextlost', e => { e.preventDefault(); T3.ok = false; this.noT3 = this.gone = true; if (this.t3) this.fall3d(); });
-        cH.addEventListener('webglcontextrestored', () => { if (!this.gone) return; this.gone = false; T3.ok = true; this.noT3 = false; for (const o of T3.riders) T3.unsnap(o); this.back3d(); }); }      // 그래픽 칩이 돌아오면 고급 3D 로 되돌아간다
+        cH.addEventListener('webglcontextrestored', () => { if (!this.gone) return; this.gone = false; T3.ok = true; this.noT3 = false; for (const o of [...T3.riders, ...(T3.meetO || [])]) if (o) T3.unsnap(o); this.back3d(); }); }      // 그래픽 칩이 돌아오면 고급 3D 로 되돌아간다
       else { cH.remove(); this.noT3 = true; }
     }
     this.t3 = !!(on && !lite && this.cH && T3.ok && !this.noT3);
@@ -77,9 +77,11 @@ const R = {
     this.g3 = !!(on && !this.t3 && this.c3 && G3.ok);
     if (this.cH) this.cH.style.display = this.t3 ? 'block' : 'none';
     if (this.c3) this.c3.style.display = this.g3 ? 'block' : 'none';
-    if (this.cT) this.cT.style.display = this.t3 || this.g3 ? 'block' : 'none';
+    if (this.cT) this.cT.style.display = this.t3 || this.g3 ? 'block' : 'none'; this.vig();
     return this.t3 || this.g3;
   },
+  // 화면 가장자리를 살짝 어둡게: 단계 0 은 후처리가 하고, 후처리가 없는 단계 1~3 은 맨 위 캔버스의 바탕으로 한 겹 얹는다
+  vig() { if (this.cT) { const b = this.t3 && !T3.fb ? 'radial-gradient(ellipse 72% 72% at 50% 50%, rgba(6,14,34,0) 58%, rgba(6,14,34,.14) 100%)' : ''; if (this._vg !== b) this.cT.style.background = this._vg = b; } },
   // 끊겼던 GPU 연결이 돌아왔을 때: 달리는 중이면 장면을 다시 만든다
   back3d() { if (typeof Game !== 'undefined' && Game.running && Game.ride && Store.d.settings.gfx !== '2d') { this.setRoute(Game.ride.rt); this.resize(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); } },
   // 지금 코스의 3D 장면을 만든다. 고급 3D 를 못 만들면 가벼운 3D 로, 그것도 안 되면 2D 로.
@@ -168,7 +170,7 @@ const R = {
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
     if (this.t3) {      // 고급 3D: 장면 전체를 three.js 가 그리고, 맨 위 캔버스에는 이름표·바람만
       {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로
-        const gq = Store.d.settings.gq, cap = this.cap30 || Batt.slow(), lim = this.qH > 2 ? 40 : gq === 'best' || cap ? 45 : 21, slow = this.lag(lim, 2200), tn = this.lastT;      // cap: 화면이 초당 30장으로 묶여 있다(절전 모드인 기기, 배터리 아끼기). 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다
+        const gq = Store.d.settings.gq, cap = this.cap30 || Batt.slow(), q = typeof Game !== 'undefined' && Game.ride, show = q && (q.ini || q.fin3), lim = this.qH > 2 ? (show ? 60 : 40) : gq === 'best' || cap || show ? 45 : 21, slow = this.lag(lim, 2200), tn = this.lastT;      // cap: 화면이 초당 30장으로 묶여 있다(절전 모드인 기기, 배터리 아끼기). 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다. show: 출발·완주 장면은 다 모여서 가장 무겁지만 몇 초뿐이라, 그것 때문에 달리는 내내 화질이 내려가지 않게 너그럽게 본다
         if (this.tryLv && tn > this.tryLv && !this.slow3) { this.tryLv = 0; Store.d.settings.t3lv = this.qH; Store.d.settings.t3try = 0; Store.save(); }      // 한 단계 위에서 1분을 버텼다 → 그 단계로 올리고, 다음 라이드에 또 한 단계 올려 본다
         if (this.at30(!this.lock3d && !gq && this.qH === 3 && this.lv0 < 3)) { this.cap30 = true; this.fint = 33; this.qH = this.lv0; T3.level(this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); }
         if (slow) {      // 조금 느리면 한 단계, 많이 느리면 두세 단계를 한 번에 내린다(하나씩 내리면 느린 기기에서는 오래 끊긴다)
@@ -180,15 +182,15 @@ const R = {
       }
       const hyF = H > W * 1.2 ? 0.5 : W > H * 1.9 ? 0.4 : 0.44;
       try { T3.draw(v, hyF, f); } catch (e) { console.warn('고급 3D 그리기 오류: ' + e.message); this.fall3d(true); return this.frame(v); }
-      g = this.g = this.gT; g.clearRect(0, 0, W, H);
+      this.vig(); g = this.g = this.gT; g.clearRect(0, 0, W, H);
       const tg = T3.tags.sort((a, b) => a.rel - b.rel), boxes = [];      // 이름표는 가까운 순서로 3개까지, 서로 겹치는 것은 건너뛴다
       for (const d of tg) {
-        if (boxes.length >= 3) break; if (d.rel < 3 || d.rel > 90) continue;
+        if (boxes.length >= (d.ini ? 9 : 3)) break; if (!d.ini && (d.rel < 3 || d.rel > 90)) continue;      // 출발 장면에서는 선수들을 모두 소개한다
         const t = this.tagPic(d.r, d.sc), fs = t.fs, hw = t.w / 2 + 3 * this.px;
         if (boxes.some(b => Math.abs(b.x - d.x) < b.hw + hw && Math.abs(b.y - d.y) < fs * 1.7)) continue;
         boxes.push({ x: d.x, y: d.y, hw }); this.tag(d.x, d.y, d.r, d.sc);
       }
-      this.wind(v, H * hyF); if (th.petals && !T3.airOn) this.petals(v);      // 꽃잎은 3D 화면이 직접 날린다
+      if (!T3.finB) this.wind(v, H * hyF); if (th.petals && !T3.airOn) this.petals(v);      // 꽃잎은 3D 화면이 직접 날린다
       this.g = g0; return;
     }
     if (this.g3 && !this.lock3d) {      // 3D 가 느리면(초당 36장 아래가 몇 초 이어지면) 먼저 해상도를 낮추고, 그래도 초당 24장이 안 되면 2D 로 돌아간다
@@ -313,7 +315,7 @@ const R = {
         if (sp && zc[n] > 1.5) {
           const sc = f / zc[n], fade = n > draw - 45 ? (draw - n) / 45 : 1;
           for (let k = 0; k < sp.length; k++) {
-            const s = sp[k], im = getSprite(s.k), hpx = s.h * sc; if (hpx < 2.5) continue;
+            const s = sp[k], im = getSprite(s.k === 'arch:finish' && n === -Math.floor(v.camZ / SEG) ? 'arch:start' : s.k), hpx = s.h * sc; if (hpx < 2.5) continue;
             const wpx = hpx * im.aspect, cx = x1 + s.o * w1;
             if (cx + wpx < 0 || cx - wpx > W) continue;
             const ao = Math.abs(s.o), yb = y1 - w1 * (s.o < 0 ? slL[i] : slR[i]) * clamp(ao - T_IN, 0, TW);   // 비탈 위에 세운다
@@ -364,11 +366,11 @@ const R = {
 
   // 이름표 그림. 글자 크기가 거리에 따라 조금씩 달라져서 프레임마다 글자를 재고 그리면 느린 기기에서 한 장의 1/10 이 들었다 → 1픽셀 단위로 맞춰 한 번 그려 두고 옮겨 찍는다
   tagPic(r, sc) {
-    const fs = Math.round(clamp(sc * 0.26, 11 * this.px, 17 * this.px)), txt = r.name + (r.sub ? '  ' + r.sub : ''), key = fs + (r.ghost ? 'g' : '|') + txt, M = this.tagM || (this.tagM = new Map()); let t = M.get(key);
+    const fs = Math.round(clamp(sc * 0.26, 11 * this.px, 17 * this.px)), txt = r.name + (r.sub ? '  ' + r.sub : ''), key = fs + (r.own ? 'm' : r.ghost ? 'g' : r.say ? 's' : '|') + txt, M = this.tagM || (this.tagM = new Map()); let t = M.get(key);
     if (!t) {
       if (M.size > 120) M.clear();
       const c = document.createElement('canvas'), g = c.getContext('2d'), F = '700 ' + fs + 'px system-ui, sans-serif'; g.font = F; const w = g.measureText(txt).width + fs, h = fs * 1.5; c.width = Math.ceil(w) + 2; c.height = Math.ceil(h) + 2;
-      g.font = F; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(10,14,19,.66)'; rr(g, 1, 1, w, h, h / 2); g.fill(); g.fillStyle = r.ghost ? '#cfe8ff' : '#fff'; g.fillText(txt, 1 + w / 2, 1 + h / 2 + 0.5);
+      g.font = F; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = r.own ? '#ffb224' : r.say ? 'rgba(255,255,255,.92)' : 'rgba(10,14,19,.66)'; rr(g, 1, 1, w, h, h / 2); g.fill(); g.fillStyle = r.ghost ? '#cfe8ff' : r.say || r.own ? '#16181d' : '#fff'; g.fillText(txt, 1 + w / 2, 1 + h / 2 + 0.5);      // say: 맞은편에서 오는 사람이 건네는 말(흰 말풍선)
       M.set(key, t = { c, w, h, fs });
     }
     return t;
@@ -513,6 +515,7 @@ function getSprite(key) {
     g.fillStyle = '#e5484d'; g.fillRect(44, 150, 52, 44); g.fillRect(38, 260, 64, 44); g.fillRect(40, 70, 60, 20); g.fillStyle = '#fff3c4'; g.fillRect(52, 36, 36, 34); g.fillStyle = '#e5484d'; g.beginPath(); g.moveTo(44, 36); g.lineTo(70, 6); g.lineTo(96, 36); g.fill();
   });
   else if (key === 'arch:finish') s = arch('FINISH', '#ffffff', '#111', true);
+  else if (key === 'arch:start') s = arch('START', '#ffffff', '#111', true);
   else if (key === 'arch:sprint') s = arch('SPRINT', '#22b07d', '#fff');
   else if (key === 'arch:kom') s = arch('KOM', '#e5484d', '#fff');
   else if (key === 'arch:end') s = arch('구간 끝', '#ffffff', '#111', true);

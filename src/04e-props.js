@@ -253,7 +253,7 @@ const T3Props = (() => {
   };
   // v: 변형마다 [꼴, 어두운, 중간, 밝은, 꼴 고치기]. alt: 덩이마다 altP 확률로 섞어 쓰는 색(색이 조금씩 다른 잎 뭉치), dark: 그늘의 세기, sph: 법선을 수관 쪽으로 섞는 몫
   const LEAF = {
-    tree: { trunk: '#6b4a2f', altP: 0.5, altMix: [0.3, 0.8], alt: [['#33782f', '#52a046', '#8ecb62'], ['#236c48', '#35905a', '#62ba7a']],
+    tree: { trunk: '#74573c', altP: 0.5, altMix: [0.3, 0.8], alt: [['#33782f', '#52a046', '#8ecb62'], ['#236c48', '#35905a', '#62ba7a']],
       v: [['round', '#2a7440', '#3f9a52', '#6cbf6c'], ['wide', '#2b7a45', '#42a055', '#7cc873'], ['round', '#34803b', '#4f9f4c', '#84c060', { n: 4, fork: 0.24, cy: 0.66, ry: 0.33, ring: 0.54, lean: 0.07, up: 3 }]] },
     tree2: { trunk: '#77705f', altP: 0.4, altMix: [0.3, 0.8], alt: [['#33782f', '#4f9a44', '#80c25e']],
       v: [['poplar', '#2c7a42', '#38904c', '#5cb265'], ['poplar', '#2a7446', '#35894a', '#56ad62', { rx: 0.165, taper: 0.86 }], ['poplar', '#327c3c', '#449748', '#6cb85e', { rx: 0.165, taper: 1.15 }]] },
@@ -261,11 +261,11 @@ const T3Props = (() => {
       v: [['round', '#b5532a', '#d9772b', '#f0a13a'], ['wide', '#a13b28', '#cb552a', '#ec8638'], ['round', '#bd6a26', '#e08a2c', '#f6b848', { n: 4, fork: 0.25, ring: 0.54, lean: 0.06, up: 3 }]] },
     treeB: { trunk: '#5d4130', altP: 0.5, altMix: [0.45, 1], alt: [['#b5642a', '#d98a2e', '#f0b040'], ['#6a7a30', '#8f9c3a', '#b8c058'], ['#a88c22', '#dcb62e', '#f6dc5c']],
       v: [['round', '#8a7a2a', '#c7a02e', '#e8c64a'], ['tall', '#9a8426', '#d6ae30', '#f2d65a'], ['wide', '#7f7f2e', '#b3a436', '#dcc850']] },
-    treeC: { trunk: '#4a332b', dark: 0.2, sph: 0.86, ct: 1.4, var: 0.1, altP: 0.5, altMix: [0.2, 0.55], alt: [['#f0b0c8', '#fbdfe8', '#fffafb'], ['#e58fb0', '#f4b0c8', '#fdd3e0']],
+    treeC: { trunk: '#6e554b', dark: 0.2, sph: 0.86, ct: 1.4, var: 0.1, altP: 0.5, altMix: [0.2, 0.55], alt: [['#f0b0c8', '#fbdfe8', '#fffafb'], ['#e58fb0', '#f4b0c8', '#fdd3e0']],
       v: [['cloud', '#e37fa9', '#f6adc8', '#ffd9e8'], ['round', '#dd74a1', '#f3a3c2', '#fdd0e2', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['cloud', '#e795b6', '#f8b9d0', '#ffe2ee', { n: 3, ring: 0.62, fork: 0.22, lean: 0.07 }]] },
-    treeC2: { trunk: '#4a332b', dark: 0.2, sph: 0.86, ct: 1.4, var: 0.1, altP: 0.4, altMix: [0.2, 0.5], alt: [['#e9a3bf', '#f7c2d6', '#ffe6f0']],
+    treeC2: { trunk: '#6e554b', dark: 0.2, sph: 0.86, ct: 1.4, var: 0.1, altP: 0.4, altMix: [0.2, 0.5], alt: [['#e9a3bf', '#f7c2d6', '#ffe6f0']],
       v: [['cloud', '#e39cba', '#fbdde8', '#ffffff'], ['round', '#e9a8c2', '#f9d4e2', '#fff8fb', { fork: 0.26, n: 4, ring: 0.54, arch: -0.01, tw: 1.1 }], ['wide', '#e6a3bf', '#fce4ed', '#ffffff', { fork: 0.25, arch: -0.01 }]] },
-    treeF: { trunk: '#4f3a28', altP: 0.5, altMix: [0.3, 0.8], alt: [['#255f2c', '#377c38', '#5a9c4a'], ['#195a3c', '#26754c', '#3c9662']],
+    treeF: { trunk: '#64503a', altP: 0.5, altMix: [0.3, 0.8], alt: [['#255f2c', '#377c38', '#5a9c4a'], ['#195a3c', '#26754c', '#3c9662']],
       v: [['tall', '#2a6a36', '#3f8a45', '#62ab5a'], ['round', '#2f6e36', '#478f46', '#70b45c', { fork: 0.33 }], ['tall', '#256238', '#378046', '#57a058', { fork: 0.26, rx: 0.27, up: 3 }]] },
     treeN: { trunk: '#2b2622', altP: 0.4, altMix: [0.3, 0.8], alt: [['#2c5a3a', '#3f7a4c', '#5f9a5c']],
       v: [['round', '#28503a', '#3a7048', '#5c945a'], ['wide', '#264c38', '#386c46', '#588e56'], ['tall', '#2a543c', '#3c744a', '#60985c']] }
@@ -319,7 +319,7 @@ const T3Props = (() => {
     for (const m of limbs) {
       const f = 0.8 + 0.2 * (li++ / Math.max(1, limbs.length - 1)), s = [F[0] * f, G.fork * f, F[2] * f], e = [m.c[0] - (m.c[0] - C[0]) * 0.2, m.c[1] - m.r[1] * m.under * 0.3, m.c[2] - (m.c[2] - C[2]) * 0.2];
       if (m.limb === 1) wood(b, [s, [s[0] + (e[0] - s[0]) * 0.55 + j(0.015), s[1] + (e[1] - s[1]) * 0.5 + G.arch, s[2] + (e[2] - s[2]) * 0.55 + j(0.015)], e], [0.022 * tw, 0.016 * tw, 0.008 * tw], 3, (i, k) => mul(bk, [0.85, 0.78, 0.5][i] * st[k]));
-      else wood(b, [[s[0] + (e[0] - s[0]) * 0.3, s[1] + (e[1] - s[1]) * 0.25, s[2] + (e[2] - s[2]) * 0.3], e], [0.012 * tw, 0.005 * tw], 3, (i, k) => mul(bk, (i ? 0.55 : 0.78) * st[k]));
+      else wood(b, [s, e], [0.015 * tw, 0.005 * tw], 3, (i, k) => mul(bk, (i ? 0.55 : 0.78) * st[k]));
     }
     inner(M, 0.84); foliage(b, M, Object.assign({}, P, { dim: cell === 1 ? 0.92 : 0.7, cell })); M.forEach(m => { m.r = m.r.map(x => x / 0.84); }); cards(b, M, P, G.cards || 10, cell, 0.64);      // 판이 늘 카메라를 보므로(face) 적은 수로도 덮인다. 늘리면 겹쳐 그리는 양이 바로 는다
     return b;
@@ -544,7 +544,7 @@ const T3Props = (() => {
   const SHOPS = [['카페', '#3a2418', '#ffdca0', 'cafe'], ['편의점', '#0c6b4a', '#ffffff', 'mart'], ['치킨', '#b8281c', '#ffe45c', 'bar'], ['자전거', '#16458f', '#ffffff', 'bike'], ['약국', '#e6f4ec', '#0a8a44', 'med'], ['분식', '#f2bd2c', '#8f1d16', 'bar'], ['꽃집', '#efbfd1', '#74204a', 'flower'], ['서점', '#26304a', '#f5dfae', 'book']];
   const VSIGNS = [['노래방', '#2b1250', '#ff8ae4'], ['당구장', '#0b4a38', '#f2fff8'], ['치과', '#e8f1fb', '#1a6fbe'], ['미술', '#f0c437', '#3a2b12'], ['한의원', '#5a2a1c', '#ffe9c0'], ['태권도', '#e9edf5', '#bd1f2b'], ['피자', '#c2331f', '#fff3c8'], ['안경', '#103a5c', '#a6ecff']];
   function bldTex() {
-    const px = typeof T3 !== 'undefined' && T3.mobile ? 128 : 192, S = 64, q = px / S, c = document.createElement('canvas'); c.width = 8 * px; c.height = BR * px; const g = c.getContext('2d'), r = rng(4117); g.scale(q, q); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const px = typeof T3 !== 'undefined' && T3.mobile ? 128 : 192, S = 64, q = px / S, c = document.createElement('canvas'); c.width = 8 * px; c.height = BR * px; const g = c.getContext('2d', { willReadFrequently: true }), r = rng(4117); g.scale(q, q); g.textAlign = 'center'; g.textBaseline = 'middle';
     const R = (col, x, y, w, h, a) => { g.globalAlpha = a === undefined ? 1 : a; g.fillStyle = col; g.fillRect(x, y, w, h); g.globalAlpha = 1; }, O = (col, x, y, d, a) => { g.globalAlpha = a === undefined ? 1 : a; g.fillStyle = col; g.beginPath(); g.arc(x, y, d, 0, 6.2832); g.fill(); g.globalAlpha = 1; };
     const V = (x, y, w, h, st, a) => { const k = g.createLinearGradient(0, y, 0, y + h); st.forEach((s, i) => k.addColorStop(i / (st.length - 1), s)); g.globalAlpha = a === undefined ? 1 : a; g.fillStyle = k; g.fillRect(x, y, w, h); g.globalAlpha = 1; };
     const L = (col, w, p, a) => { g.globalAlpha = a === undefined ? 1 : a; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); p.forEach((e, i) => i ? g.lineTo(e[0], e[1]) : g.moveTo(e[0], e[1])); g.stroke(); g.globalAlpha = 1; };
@@ -788,7 +788,7 @@ const T3Props = (() => {
 
   /* --- 재질 --- */
   function glowTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), rg = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d', { willReadFrequently: true }), rg = g.createRadialGradient(64, 64, 2, 64, 64, 64);
     g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
     rg.addColorStop(0, '#fff6dc'); rg.addColorStop(0.1, '#ffdf9e'); rg.addColorStop(0.28, '#7a5a2c'); rg.addColorStop(0.6, '#22180a'); rg.addColorStop(1, '#000000');
     g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
@@ -798,7 +798,7 @@ const T3Props = (() => {
      빨강 = 밝기(1 배 = 128), 초록 = 채워진 곳, 파랑 = 꽃 자리(들꽃의 꽃잎만 인스턴스 색을 받는다). 빈 곳도 중간 밝기로 칠해 멀리서 가장자리가 검어지지 않는다 */
   function leafTex() {
     if (TEX.leaf) return TEX.leaf;
-    const Q = 256, c = document.createElement('canvas'); c.width = Q * 4; c.height = Q * 2; const g = c.getContext('2d'), r = rng(5), col = (v, m) => 'rgb(' + Math.round(cl(v, 0, 255)) + ',255,' + (m ? 255 : 0) + ')';
+    const Q = 256, c = document.createElement('canvas'); c.width = Q * 4; c.height = Q * 2; const g = c.getContext('2d', { willReadFrequently: true }), r = rng(5), col = (v, m) => 'rgb(' + Math.round(cl(v, 0, 255)) + ',255,' + (m ? 255 : 0) + ')';
     g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, Q * 4, Q * 2);
     const cell = (k, f) => { g.save(); g.beginPath(); g.rect((k % 4) * Q, (k >> 2) * Q, Q, Q); g.clip(); g.translate((k % 4) * Q + Q / 2, (k >> 2) * Q + Q / 2); f(); g.restore(); };
     const leaf = (x, y, a, L, W, v) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col(v); g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(-L * 0.1, -W * 1.5, L, 0); g.quadraticCurveTo(-L * 0.1, W * 1.5, -L, 0); g.fill(); g.strokeStyle = col(v * 0.78); g.lineWidth = 1.4; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L * 0.8, 0); g.stroke(); g.restore(); };
@@ -853,13 +853,13 @@ const T3Props = (() => {
 
   /* --- 아치: 길을 가로지르는 문 (실제 크기). 기둥 안쪽 너비 9.3 m, 현수막 아래 4.8 m, 전체 높이 6.6 m --- */
   const ARCH = {
-    finish: { text: 'FINISH', bg: '#15181d', fg: '#ffffff', acc: '#f2c230' }, kom: { text: 'KOM', bg: '#e5484d', fg: '#ffffff', acc: '#e5484d' },
+    finish: { text: 'FINISH', bg: '#15181d', fg: '#ffffff', acc: '#f2c230' }, start: { text: 'START', bg: '#15181d', fg: '#ffffff', acc: '#f2c230' }, kom: { text: 'KOM', bg: '#e5484d', fg: '#ffffff', acc: '#e5484d' },
     sprint: { text: 'SPRINT', bg: '#22b07d', fg: '#ffffff', acc: '#22b07d' }, end: { text: '끝', bg: '#6b7280', fg: '#ffffff', acc: '#6b7280' }
   };
   function bannerTex(type) {
-    const A = ARCH[type], c = document.createElement('canvas'); c.width = 1024; c.height = 176; const g = c.getContext('2d'), W = 1024, H = 176;
+    const A = ARCH[type], c = document.createElement('canvas'); c.width = 1024; c.height = 176; const g = c.getContext('2d', { willReadFrequently: true }), W = 1024, H = 176;
     g.fillStyle = A.bg; g.fillRect(0, 0, W, H);
-    if (type === 'finish') { for (const x0 of [0, W - 264]) for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { g.fillStyle = (i + k) % 2 ? '#f4f4f4' : '#15181d'; g.fillRect(x0 + i * 44, k * 44, 44, 44); } }
+    if (type === 'finish' || type === 'start') { for (const x0 of [0, W - 264]) for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { g.fillStyle = (i + k) % 2 ? '#f4f4f4' : '#15181d'; g.fillRect(x0 + i * 44, k * 44, 44, 44); } }
     else if (type === 'kom') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 250, H); g.fillRect(W - 250, 0, 250, H); g.fillStyle = '#e5484d'; for (const x0 of [0, W - 250]) for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x0 + 34 + i * 60 + (k % 2) * 30 - 8, 30 + k * 58, 19, 0, 6.3); g.fill(); } }
     else if (type === 'sprint') { g.fillStyle = 'rgba(255,255,255,.9)'; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = s < 0 ? 60 + i * 64 : W - 60 - i * 64; g.beginPath(); g.moveTo(x - s * 26, 22); g.lineTo(x + s * 30, H / 2); g.lineTo(x - s * 26, H - 22); g.lineTo(x - s * 58, H - 22); g.lineTo(x - s * 2, H / 2); g.lineTo(x - s * 58, 22); g.fill(); } }
     else { g.fillStyle = 'rgba(255,255,255,.22)'; for (const x0 of [0, W - 240]) for (let i = -2; i < 6; i++) { g.beginPath(); g.moveTo(x0 + i * 60, H); g.lineTo(x0 + i * 60 + 30, H); g.lineTo(x0 + i * 60 + 120, 0); g.lineTo(x0 + i * 60 + 90, 0); g.fill(); } g.fillStyle = A.bg; g.fillRect(240, 0, W - 480, H); }
@@ -870,6 +870,25 @@ const T3Props = (() => {
   }
   // 하나씩 그리는 것(아치·표지판)의 재질: 인스턴스로 그리는 사물과 나눠 쓰면 three.js 가 매 장 셰이더를 다시 고른다
   const one = () => MAT.one || (MAT.one = new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // 기둥을 감싼 천: 옆면마다 세로로 쓴 글자와 아래쪽 빗금. 위아래 그림 한 장을 네 면이 함께 쓴다
+  function poleTex(key) {
+    const A = ARCH[key], c = document.createElement('canvas'); c.width = 128; c.height = 680; const g = c.getContext('2d', { willReadFrequently: true }), W = 128, H = 680, fin = key === 'finish', dk = '#15181d', bg = fin ? '#f3f5f8' : A.bg, fg = fin ? dk : '#ffffff';
+    g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(20,28,44,.07)'; for (let y = 0; y < H; y += 85) g.fillRect(0, y, W, 2);
+    if (fin) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { g.fillStyle = (i + k) % 2 ? '#f4f4f4' : dk; g.fillRect(i * 32, k * 32, 32, 32); }
+    g.save(); g.beginPath(); g.rect(0, H - 150, W, 150); g.clip(); g.fillStyle = fin ? '#1f6feb' : 'rgba(255,255,255,.92)'; g.fillRect(0, H - 150, W, 150); g.fillStyle = fin ? '#ff8a1f' : A.acc; for (let y = H - 260; y < H + 40; y += 76) { g.beginPath(); g.moveTo(0, y + 70); g.lineTo(W, y); g.lineTo(W, y + 38); g.lineTo(0, y + 108); g.fill(); } g.restore(); g.fillStyle = dk; g.fillRect(0, H - 156, W, 6);
+    g.save(); g.translate(W / 2 + 2, fin ? 336 : 268); g.rotate(-Math.PI / 2); g.fillStyle = fg; g.font = '900 62px system-ui, "Segoe UI", "Malgun Gothic", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fin ? 'INDOOR RIDE' : A.text, 0, 0, fin ? 360 : 420); g.restore();
+    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, 5, H); g.fillRect(W - 5, 0, 5, H);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
+  const poleMat = key => MAT['pole|' + key] || (MAT['pole|' + key] = new THREE.MeshLambertMaterial({ map: TEX['pole|' + key] = poleTex(key), emissive: 0xffffff, emissiveMap: TEX['pole|' + key], emissiveIntensity: 0.16 }));
+  function poleGeo() {      // 기둥 두 개의 네 면(밑동의 색 띠 위부터 가로 보까지)
+    if (GEO.pole) return GEO.pole; const P = [], N = [], U = [], I = [], y0 = 0.3, y1 = 4.8, e = 0.008;
+    const q = (ax, az, bx, bz, nx, nz) => { const n = P.length / 3; P.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az); for (let k = 0; k < 4; k++) N.push(nx, 0, nz); U.push(0, 0, 1, 0, 1, 1, 0, 1); I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+    for (const s of [-1, 1]) { const a = Math.min(s * 4.65, s * 5.25) - e, b = Math.max(s * 4.65, s * 5.25) + e, z = 0.3 + e; q(a, z, b, z, 0, 1); q(b, -z, a, -z, 0, -1); q(b, z, b, -z, 1, 0); q(a, -z, a, z, -1, 0); }
+    const g = GEO.pole = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+  }
+  // 현수막의 재질. 밤에도 글자가 읽히게 조금 빛난다
+  const bannerMat = key => MAT['arch|' + key] || (MAT['arch|' + key] = new THREE.MeshLambertMaterial({ map: TEX['arch|' + key] = bannerTex(key), emissive: 0xffffff, emissiveMap: TEX['arch|' + key], emissiveIntensity: 0.3 }));
   function arch(type) {
     const A = ARCH[type] || ARCH.end, key = ARCH[type] ? type : 'end';
     if (!GEO['arch|' + key]) {
@@ -883,12 +902,12 @@ const T3Props = (() => {
       box(b, -5.25, 4.8, -0.3, 5.25, 6.6, 0.3, { side: d, top: hx('#3a404b') });                // 가로 보 (앞뒤에 현수막을 붙인다)
       for (const x of [-3.5, 0, 3.5]) box(b, x - 0.22, 6.6, -0.12, x + 0.22, 6.72, 0.12, hx('#f4f4f4'), { nb: 1 });   // 위쪽 조명 상자
       GEO['arch|' + key] = finish(b, false);
-      MAT['arch|' + key] = new THREE.MeshLambertMaterial({ map: TEX['arch|' + key] = bannerTex(key), emissive: 0xffffff, emissiveMap: TEX['arch|' + key], emissiveIntensity: 0.3 });   // 밤에도 글자가 읽히게 조금 빛난다
       GEO.banner = GEO.banner || new THREE.PlaneGeometry(10.5, 1.8);
     }
-    const grp = new THREE.Group(), frame = new THREE.Mesh(GEO['arch|' + key], one()), f = new THREE.Mesh(GEO.banner, MAT['arch|' + key]), k = new THREE.Mesh(GEO.banner, MAT['arch|' + key]);
+    const grp = new THREE.Group(), frame = new THREE.Mesh(GEO['arch|' + key], one()), f = new THREE.Mesh(GEO.banner, bannerMat(key)), k = new THREE.Mesh(GEO.banner, bannerMat(key));
     f.position.set(0, 5.7, 0.31); k.position.set(0, 5.7, -0.31); k.rotation.y = Math.PI;
-    frame.castShadow = true; frame.receiveShadow = true; grp.add(frame, f, k); grp.userData = { type: key, frame, banners: [f, k] };
+    const pole = new THREE.Mesh(poleGeo(), poleMat(key)); pole.receiveShadow = true; pole.userData.flat = true;      // 기둥에 붙은 천이라 그림자는 기둥이 드리운다
+    frame.castShadow = true; frame.receiveShadow = true; grp.add(frame, f, k, pole); grp.userData = { type: key, frame, banners: [f, k] }; if (key === 'finish') grp.userData.start = on => { f.material = k.material = bannerMat(on ? 'start' : 'finish'); };
     return grp;
   }
 
@@ -902,7 +921,7 @@ const T3Props = (() => {
     }
     const key = 'sign|' + text;
     if (!MAT[key]) {
-      const c = document.createElement('canvas'); c.width = 320; c.height = 192; const g = c.getContext('2d');
+      const c = document.createElement('canvas'); c.width = 320; c.height = 192; const g = c.getContext('2d', { willReadFrequently: true });
       g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, 320, 192); g.fillStyle = '#1f6feb'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 304, 176, 20) : g.rect(8, 8, 304, 176); g.fill();
       g.fillStyle = '#fff'; g.font = '800 96px system-ui, "Segoe UI", "Malgun Gothic", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 102, 280);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;

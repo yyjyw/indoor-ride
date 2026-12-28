@@ -177,7 +177,7 @@ const G3 = {
 
   atlas(rt) {
     const gl = this.gl, keys = new Set();
-    for (const list of [rt.spr, rt.spr3]) for (const sp of list) if (sp) for (const s of sp) keys.add(s.k);
+    for (const list of [rt.spr, rt.spr3]) for (const sp of list) if (sp) for (const s of sp) keys.add(s.k); keys.add('arch:start');
     const items = [...keys].map(k => ({ k, im: getSprite(k) }));
     { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), rg = x.createRadialGradient(32, 32, 2, 32, 32, 31); rg.addColorStop(0, 'rgba(0,0,0,.42)'); rg.addColorStop(0.6, 'rgba(0,0,0,.26)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(0, 0, 64, 64); items.push({ k: '_sh', im: { img: c, aspect: 1 } }); }   // 땅 그림자
     items.sort((a, b) => b.im.img.height - a.im.img.height);
@@ -239,7 +239,7 @@ const G3 = {
     gl.disableVertexAttribArray(pt.ac); gl.disableVertexAttribArray(pt.ae);
 
     // 길가 사물 (먼 것부터, 반투명 겹침)
-    const sv = this.sv, uv = this.uv, half = W / 2, ts = uv._sh, night = !!th.night; let n4 = 0, s6 = 0;
+    const sv = this.sv, uv = this.uv, half = W / 2, ts = uv._sh, night = !!th.night; let n4 = 0, s6 = 0; const n0 = -Math.floor(v.camZ / SEG);      // n0: 출발선이 있는 칸(첫 바퀴의 문은 START)
     for (let n = DRAW_MAX - 1; n >= 1 && n4 < this.MAXQ; n--) {
       const i = (base + n) % N, a = rt.spr[i], b = rt.spr3[i]; if (!a && !b) continue;
       const z = n * SEG - frac; if (z < 1.5) continue;
@@ -247,7 +247,7 @@ const G3 = {
       for (let li = 0; li < 2; li++) {
         const list = li ? b : a; if (!list) continue;
         for (let k = 0; k < list.length && n4 < this.MAXQ; k++) {
-          const s = list[k], t = uv[s.k]; if (!t) continue;
+          const s = list[k], t = uv[s.k === 'arch:finish' && n === n0 ? 'arch:start' : s.k]; if (!t) continue;
           const hpx = s.h * sc; if (hpx < 2.5) continue;
           const w = s.h * t[4], X = X0 + s.om, cx = X * sc; if (cx + w * sc < -half || cx - w * sc > half) continue;
           let al = fade; if (s.arch) al *= clamp((z - 9) / 12, 0, 1); if (al <= 0.02) continue;

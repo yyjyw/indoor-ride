@@ -28,17 +28,18 @@ const Log = {
     let o; try { o = JSON.parse(JSON.stringify(Object.assign({}, res, { track: null, prevBest: undefined, saveErr: undefined }))); o.track = Object.assign({}, res.track, { h: res.track.h.map(x => x || 0) }); } catch (e) { return Promise.resolve(false); }
     return this.run('readwrite', s => { s.put(o); const q = s.getAllKeys(); q.onsuccess = () => { for (const k of q.result.slice(0, Math.max(0, q.result.length - this.MAX))) s.delete(k); }; }).then(() => { this.count(); return true; }, () => false);
   },
+  photo(res) { return this.run('readwrite', s => { const q = s.get(res.date); q.onsuccess = () => { if (q.result) { q.result.photo = res.photo; s.put(q.result); } }; }).catch(() => { }); },      // 완주 사진은 결과보다 몇 초 늦게 나온다
   get(date) { return this.run('readonly', s => s.get(date)); },
   del(date) { return this.run('readwrite', s => { s.delete(date); }).then(() => this.count(), () => { }); },
   clear() { return this.run('readwrite', s => { s.clear(); }).then(() => { this.n = 0; }, () => { }); },
-  list() { return this.run('readonly', s => s.getAll(), 20000).catch(() => []); },
+  list() { return this.run('readonly', s => s.getAll(), 20000).then(a => a.map(o => { delete o.photo; return o; }), () => []); },      // 백업에 넣을 것. 사진은 뺀다(한 장에 100 KB 쯤이라 파일이 너무 커진다)
   // 백업 파일에서 온 것으로 통째로 바꾼다. 넣은 수를 돌려준다
   load(list) { const a = (Array.isArray(list) ? list : []).map(o => this.clean(o)).filter(Boolean).slice(-this.MAX); return this.run('readwrite', s => { s.clear(); for (const o of a) s.put(o); }, 20000).then(() => a.length, () => 0); },
   // 꼴을 맞춘다: 깨진 칸은 비우고, 글자에서는 꺾쇠와 따옴표를 뺀다(백업 파일의 글자가 화면 코드로 읽히지 않게)
   clean(o) {
     if (!o || typeof o !== 'object' || !Number.isFinite(o.date)) return null;
     const t = o.track, r = JSON.parse(JSON.stringify(Object.assign({}, o, { track: null })), (k, v) => typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v), num = a => Array.isArray(a) && a.every(Number.isFinite), n = t && num(t.p) ? t.p.length : 0;
-    for (const k of ['table', 'newAch', 'segs']) if (!Array.isArray(r[k])) r[k] = []; if (!r.best || typeof r.best !== 'object') r.best = {};
+    for (const k of ['table', 'newAch', 'segs']) if (!Array.isArray(r[k])) r[k] = []; if (!r.best || typeof r.best !== 'object') r.best = {}; if (r.photo && !/^data:image\/jpeg;base64,[\w+/=]+$/.test(r.photo)) delete r.photo;
     r.track = n > 0 && Number.isFinite(t.t0) && ['c', 'h', 'd', 'e'].every(k => num(t[k]) && t[k].length === n) ? { t0: t.t0, p: t.p, c: t.c, h: t.h, d: t.d, e: t.e, w: num(t.w) ? t.w : [], gaps: Array.isArray(t.gaps) ? t.gaps.filter(g => num(g) && g.length > 1) : [] } : null;
     return r;
   },

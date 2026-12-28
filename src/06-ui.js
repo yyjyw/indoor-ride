@@ -99,18 +99,21 @@ const UI = {
       this.gfxLabel();
       this.keepAwake(true); Game.pause(true); Batt.start();      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
       };
-      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { this.cover(true, ''); setTimeout(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }, 80); }
+      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }, 80); }
     });
     document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
     $('ride').addEventListener('contextmenu', e => e.preventDefault());      // 길게 눌렀을 때 뜨는 메뉴
+    $('ride').addEventListener('click', e => { if (Game.ride && Game.ride.ini && !e.target.closest('button,input,.sim,.overlay')) Game.iniEnd(Game.ride); });      // 출발 장면도 누르면 바로 평소 화면으로
+    $('ride').addEventListener('click', () => { const r = Game.ride; if (r && r.done && r.skip && Date.now() - r.res.date > 1200) r.skip(); });      // 완주 장면은 눌러서 건너뛸 수 있다
     // 안드로이드 뒤로 가기: 달리는 중에 잘못 눌러도 앱을 나가지 않고 일시정지 메뉴가 뜬다. 결과 화면에서는 홈으로
-    window.addEventListener('popstate', () => { this.trap = false; if (!$('summary').classList.contains('hidden')) this.goHome(); else if (!$('ride').classList.contains('hidden') && Game.ride && !Game.ride.done) { this.gfxLabel(); Game.pause(true); } });
+    window.addEventListener('popstate', () => { this.trap = false; if (!$('summary').classList.contains('hidden')) this.goHome(); else if (!$('ride').classList.contains('hidden') && Game.ride) { if (!Game.ride.done) { this.gfxLabel(); Game.pause(true); } else if (Game.ride.skip) { this.setTrap(); Game.ride.skip(); } } });
     $('woCats').addEventListener('click', e => { const b = e.target.closest('[data-wcat]'); if (!b) return; this.woCat = b.dataset.wcat; this.renderHome(); });
     $('todayRec').addEventListener('click', e => {      // 추천대로 모드·워크아웃(또는 코스)을 고른다
       if (!e.target.closest('[data-rec]') || !this.rec) return; const p = this.rec.pick; S.mode = p.mode; if (p.wo && WORKOUTS.some(w => w.id === p.wo)) { S.workout = p.wo; this.woCat = ''; } if (p.route && ROUTES[p.route]) S.route = p.route;
-      Store.save(); this.renderHome(); try { $('btnStart').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (er) { }
+      Store.save(); this.renderHome(); try { this.heroShow(); } catch (er) { }
     });
+    this.heroInit();
     $('modeTabs').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b) return; S.mode = b.dataset.mode; Store.save(); this.renderHome(); });
     $('routes').addEventListener('click', e => {
       const del = e.target.closest('[data-del]');      // 내 코스 지우기
@@ -151,7 +154,7 @@ const UI = {
     $('planList').addEventListener('click', e => {      // 계획의 훈련을 누르면 그 훈련으로 맞춰 준다
       const b = e.target.closest('[data-pi]'), st = planStatus(Store.d); if (!b || !st) return; const x = st.items[+b.dataset.pi].x;
       if (x.wo) { S.mode = 'workout'; S.workout = x.wo; } else { S.mode = 'free'; S.route = x.route; }
-      Store.save(); this.renderHome(); $('startMsg').textContent = ''; $('btnStart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      Store.save(); this.renderHome(); $('startMsg').textContent = ''; this.heroShow();
     });
     $('jerseys').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (!b || b.disabled) return; S.jersey = +b.dataset.j; Store.save(); this.renderHome(); });
     $('kits').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; S.kit = +b.dataset.k; Store.save(); this.renderKit(); });
@@ -216,7 +219,7 @@ const UI = {
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
   gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
     $('btnCam').classList.toggle('hidden', !R.t3); $('btnCamQ').classList.toggle('hidden', !R.t3); if (R.t3) $('btnCam').textContent = '카메라: ' + (T3_CAMS[Store.d.settings.cam | 0] || T3_CAMS[0]).name; },      // 시점 바꾸기는 고급 3D 에서만
-  nextCam() { if (!R.t3) return; const S = Store.d.settings; S.cam = ((S.cam | 0) + 1) % T3_CAMS.length; T3.camMode = S.cam; Store.save(); this.gfxLabel(); if (Game.ride && !Game.ride.paused) { Game.toastQ.length = 0; Game.toast('카메라: ' + T3_CAMS[S.cam].name); } },
+  nextCam() { if (!R.t3) return; Game.iniEnd(Game.ride); const S = Store.d.settings; S.cam = T3_CAMNEXT[S.cam | 0] | 0; T3.camMode = S.cam; Store.save(); this.gfxLabel(); if (Game.ride && !Game.ride.paused) { Game.toastQ.length = 0; Game.toast('카메라: ' + T3_CAMS[S.cam].name); } },
 
   async keepAwake(on) {
     this.wakeWant = on;
@@ -236,7 +239,7 @@ const UI = {
   setTrap() { if (this.trap) return; try { history.scrollRestoration = 'manual'; history.pushState({ ride: 1 }, ''); this.trap = true; } catch (e) { } },      // 뒤로 가기를 한 번 받아 낼 자리. 스크롤 자리는 우리가 맞춘다(크롬에 맡기면 이 자리를 만들 때의 스크롤로 되돌려 놓는다)
 
   // 출발 준비 덮개: 켜 두면 Game.frame 이 화면이 고르게 나오기 시작할 때 끈다(혹시 못 끄면 20초 뒤에 저절로)
-  cover(on, name) { const c = $('prep'); clearTimeout(this.covT); c.classList.toggle('hidden', !on); if (on) { $('prepName').textContent = name || ''; this.covT = setTimeout(() => c.classList.add('hidden'), 20000); } },
+  cover(on, name, id) { const c = $('prep'), rt = id && ROUTES[id]; clearTimeout(this.covT); c.classList.toggle('hidden', !on); if (on) { c.style.backgroundImage = rt ? 'linear-gradient(rgba(9,13,20,.2),rgba(9,13,20,.06) 40%,rgba(9,13,20,.62) 72%,rgba(9,13,20,.94)),' + this.shotCss(rt.def) : ''; $('prepName').textContent = name || ''; this.covT = setTimeout(() => c.classList.add('hidden'), 20000); } },
 
   // now: 덮개를 띄운 뒤 다시 부를 때. 준비하는 사이 또 누른 것은 무시한다(두 번 출발하지 않게)
   startRide(now) {
@@ -245,7 +248,7 @@ const UI = {
     $('startMsg').textContent = ''; if (!now) this.autoFull();
     const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
     if (!this.prep && ((rt0 && rt0.len > 30000) || (!this.warmed && Store.d.settings.gfx !== '2d'))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
-      this.prep = true; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어');
+      this.prep = true; const st = rt0 ? null : (Tour.def(Tour.cur()).stages || [])[Tour.next()]; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어', rt0 ? rt0.def.id : st && st.route);
       setTimeout(() => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }, 80); return;
     }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
@@ -277,10 +280,10 @@ const UI = {
     this.renderLive(); First.render();
   },
 
-  miniProfile(rt) {
-    const W = 200, H = 46, span = Math.max(14, rt.maxE - rt.minE); let d = 'M0,' + H;
+  miniProfile(rt, line) {      // line: 능선만 또렷하게 긋는다(대문)
+    const W = 200, H = 46, span = Math.max(14, rt.maxE - rt.minE); let d = '';
     for (let i = 0; i <= 100; i++) { const z = Math.min(rt.len - 0.01, i / 100 * rt.len); d += ' L' + (i * 2) + ',' + (H - 4 - (elevAt(rt, z) - rt.minE) / span * (H - 10)).toFixed(1); }
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + ' L' + W + ',' + H + ' Z"/></svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><path d="M0,' + H + d + ' L' + W + ',' + H + ' Z"/>' + (line ? '<path class="ln" d="M' + d.slice(2) + '"/>' : '') + '</svg>';
   },
 
   renderHome() {
@@ -302,7 +305,7 @@ const UI = {
     $('planRow').innerHTML = '<span>목표</span>' + [{ id: '', name: '없음' }].concat(PLANS).map(p => '<button data-plan="' + p.id + '"' + ((S.plan || '') === p.id ? ' class="on"' : '') + '>' + p.name + '</button>').join('');
     $('planDays').classList.toggle('hidden', !ps); for (const el of $('planDays').querySelectorAll('[data-days]')) el.classList.toggle('on', +el.dataset.days === (S.planDays || 3));
     $('planTxt').textContent = ps ? ps.done + ' / ' + ps.items.length + ' 완료 · ' + ps.week + '주째' + (ps.rest ? ' (회복 주)' : '') : '';
-    $('planDesc').textContent = ps ? ps.plan.desc + '. 요일은 자유예요. 훈련을 누르면 아래 「오늘의 라이드」가 그 훈련으로 맞춰져요.' + (ps.rest ? ' 4주마다 한 주는 가볍게 쉬어 가요.' : '') : '목표를 고르면 이번 주에 할 훈련을 정해 드려요.';
+    $('planDesc').textContent = ps ? ps.plan.desc + '. 요일은 자유예요. 훈련을 누르면 위의 「오늘의 라이드」가 그 훈련으로 맞춰져요.' + (ps.rest ? ' 4주마다 한 주는 가볍게 쉬어 가요.' : '') : '목표를 고르면 이번 주에 할 훈련을 정해 드려요.';
     const nx = ps ? ps.items.findIndex(i => !i.done) : -1;
     $('planList').innerHTML = ps ? ps.items.map((it, i) => '<button class="plan-item' + (it.done ? ' done' : i === nx ? ' next' : '') + '" data-pi="' + i + '"><span class="ck">' + (it.done ? '✓' : '') + '</span><b>' + esc(it.label) + '</b><em>' + (it.done ? '완료' : i === nx ? '다음 훈련' : '') + '</em></button>').join('') : '';
     for (const el of $('modeTabs').children) el.classList.toggle('on', el.dataset.mode === S.mode);
@@ -312,7 +315,7 @@ const UI = {
     $('rtMore').textContent = few ? '코스 ' + (ROUTE_DEFS.length - 4) + '개 더 보기' : '접기'; $('rtMore').classList.toggle('hidden', S.mode !== 'workout');
     $('routes').innerHTML = rtList.map(d => {
       const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps + easeTag(S.ease)];
-      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + (d.custom ? ({ river: 'river', hills: 'hills', forest: 'bugak', alpine: 'alpine' }[d.theme] || 'hills') : d.id) + '.jpg),var(--g)"><i title="내 평소 파워로 한 바퀴 도는 데 걸리는 시간(어림)">' + Pack.etaTxt(Pack.eta(rt, 1)) + '</i>' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
+      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + this.shotId(d) + '.jpg),var(--g)"><i title="내 평소 파워로 한 바퀴 도는 데 걸리는 시간(어림)">' + Pack.etaTxt(Pack.eta(rt, 1)) + '</i>' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
     }).join('');
@@ -341,7 +344,7 @@ const UI = {
     $('setSum').textContent = [S.gfx === '2d' ? '2D' : S.gfx === 'lite' ? '가벼운 3D' : '화질 ' + ({ best: '선명하게', smooth: '부드럽게', light: '가볍게' }[S.gq] || '자동'), S.voice === false ? '음성 끔' : '음성 켬', S.quest === false ? '퀘스트 끔' : '퀘스트 켬'].concat(S.eco ? '배터리 아끼기' : []).join(' · ');
     $('jerseys').innerHTML = JERSEYS.map((j, i) => '<button data-j="' + i + '" class="jersey' + (S.jersey === i ? ' on' : '') + '"' + (lv < j.lv ? ' disabled' : '') + ' title="' + j.name + '"><i style="background:' + j.c + '"></i><small>' + (lv < j.lv ? 'Lv.' + j.lv : j.name) + '</small></button>').join('');
     this.renderKit();
-    const rt = ROUTES[S.route], est = S.mode === 'race' ? (rt.len * S.laps / 1000).toFixed(1) + ' km · ' + Pack.etaTxt(Pack.eta(rt, S.laps)) : S.mode === 'workout' ? (w => w.name + ' (전체 ' + Math.round(w.steps.reduce((a, s) => a + s[0], 0) / 60) + '분)')(WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]) : '';
+    this.renderHero(); const rt = ROUTES[S.route], est = S.mode === 'race' ? (rt.len * S.laps / 1000).toFixed(1) + ' km · ' + Pack.etaTxt(Pack.eta(rt, S.laps)) : S.mode === 'workout' ? (w => w.name + ' (전체 ' + Math.round(w.steps.reduce((a, s) => a + s[0], 0) / 60) + '분)')(WORKOUTS.find(w => w.id === S.workout) || WORKOUTS[0]) : '';
     $('btnStart').innerHTML = '라이드 시작 — ' + esc(rt.def.name) + (est ? ' <small>' + esc(est) + '</small>' : '');
     // 기록
     const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
@@ -355,11 +358,15 @@ const UI = {
     $('history').innerHTML = Log.rows();
   },
 
-  // 결과 사진: 이번 라이드를 한 장으로 (1200×1200 PNG). 제목·숫자 6개·파워(존 색)와 고도 그래프
-  drawCard(res) {
-    const W = 1200, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'), F = (px, w) => (w || 800) + ' ' + px + 'px system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif';
-    const g = x.createLinearGradient(0, 0, W, W); g.addColorStop(0, '#16202c'); g.addColorStop(1, '#0a0e13'); x.fillStyle = g; x.fillRect(0, 0, W, W);
-    x.fillStyle = '#ffb224'; x.fillRect(70, 84, 10, 118);
+  photoHtml(res) { return '<div class="sum-photo" id="sumPhoto"><img src="' + res.photo + '" alt="완주 사진"></div>'; },
+  photo(res) { if (this.lastRes === res && !$('summary').classList.contains('hidden') && !$('sumPhoto')) $('sumBody').querySelector('.sum-head').insertAdjacentHTML('afterend', this.photoHtml(res)); },      // 결과를 먼저 열었으면 뒤늦게 끼워 넣는다
+
+  // 결과 사진: 이번 라이드를 한 장으로 (1200×1200 PNG, 완주 사진 im 이 있으면 위에 얹어 1200×1670). 제목·숫자 6개·파워(존 색)와 고도 그래프
+  drawCard(res, im) {
+    const W = 1200, o = im ? 470 : 0, c = document.createElement('canvas'); c.width = W; c.height = W + o; const x = c.getContext('2d'), F = (px, w) => (w || 800) + ' ' + px + 'px system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif';
+    const g = x.createLinearGradient(0, 0, W, W); g.addColorStop(0, '#16202c'); g.addColorStop(1, '#0a0e13'); x.fillStyle = g; x.fillRect(0, 0, W, W + o);
+    if (im) { const h = 700, k = Math.max(W / im.width, h / im.height), w = im.width * k, v = im.height * k; x.save(); x.beginPath(); x.rect(0, 0, W, h); x.clip(); x.drawImage(im, (W - w) / 2, (h - v) * 0.4, w, v); x.restore(); const f = x.createLinearGradient(0, 430, 0, h + 2); f.addColorStop(0, 'rgba(19,27,38,0)'); f.addColorStop(0.62, 'rgba(19,27,38,.82)'); f.addColorStop(1, '#131b26'); x.fillStyle = f; x.fillRect(0, 430, W, h - 428); x.fillStyle = '#131b26'; x.fillRect(0, h, W, W + o - h); }
+    x.translate(0, o); x.fillStyle = '#ffb224'; x.fillRect(70, 84, 10, 118);
     x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = F(68, 900); x.fillText(res.routeName.slice(0, 16), 104, 142);
     const d = new Date(res.date), sub = dayStr(d) + ' · ' + (res.mode === 'race' ? (res.completed && res.place ? '레이스 ' + res.place + '위 / ' + res.field + '명' : '레이스') : res.mode === 'workout' ? (res.woName || '워크아웃') : '자유 라이드') + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.sim ? ' · 시뮬레이션' : '');
     x.fillStyle = '#9fb0c2'; x.font = F(34, 600); x.fillText(sub.slice(0, 44), 104, 196);
@@ -380,9 +387,9 @@ const UI = {
     x.fillStyle = '#ffb224'; x.font = F(32, 900); x.fillText('인도어 라이드', 70, 1146); x.fillStyle = '#6f8195'; x.font = F(26, 600); x.textAlign = 'right'; x.fillText('파워미터로 달리는 실내 자전거', W - 70, 1146); x.textAlign = 'left';
     return c;
   },
-  saveCard(btn) {
-    const res = this.lastRes, say = t => { if (btn) btn.textContent = t; }; if (!res) return;
-    try { const c = this.drawCard(res), d = new Date(res.date), name = 'indoor-ride-' + dayStr(d).replace(/-/g, '') + '-' + res.route + '.png';
+  async saveCard(btn) {
+    const res = this.lastRes, say = t => { if (btn) btn.textContent = t; }; if (!res) return; let im = null; if (res.photo) { try { im = new Image(); im.src = res.photo; await im.decode(); } catch (e) { im = null; } }
+    try { const c = this.drawCard(res, im), d = new Date(res.date), name = 'indoor-ride-' + dayStr(d).replace(/-/g, '') + '-' + res.route + '.png';
       c.toBlob(b => { if (!b) return say('사진을 만들지 못했어요'); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('저장했어요 ✓'); }, 'image/png');
     } catch (e) { say('사진을 만들지 못했어요'); }
   },
@@ -437,6 +444,7 @@ const UI = {
     const stat = (k, v, u) => '<div class="s-stat"><small>' + k + '</small><b>' + v + '</b>' + (u ? '<i>' + u + '</i>' : '') + '</div>';
     let h = '<div class="sum-head"><div class="sum-title">' + (res.mode === 'race' ? (res.completed ? (res.place === 1 ? '🥇 우승!' : res.place <= 3 ? '🏅 ' + res.place + '위 포디움!' : res.place + '위로 완주') : '레이스 중단') : res.mode === 'workout' ? (res.completed ? '🎯 워크아웃 완료' : '워크아웃 중단') : '라이드 완료') + '</div>' +
       '<div class="sum-sub">' + (old ? Log.when(res) + ' · ' : '') + esc(res.routeName) + (res.laps > 1 ? ' · ' + res.laps + '랩' : '') + (res.woName ? ' · ' + esc(res.woName) : '') + (res.sim ? ' · 시뮬레이션' : '') + '</div></div>';
+    if (res.photo) h += this.photoHtml(res);
     if (res.saveErr) h += '<div class="card warn">기기의 저장 공간이 모자라서 이 라이드를 저장하지 못했어요. 이 화면을 닫기 전에 아래의 파일 저장 버튼으로 내보내거나, 홈 화면 맨 아래에서 백업 파일을 저장해 주세요.</div>';
     if (!res.saved) h += '<div class="card dim">300 m 미만이라 기록에 남기지 않았어요.</div>';
     if (old && !res.track) h += '<div class="card dim">그래프를 남기기 전의 기록이라 숫자만 볼 수 있어요.</div>';
@@ -481,12 +489,13 @@ const UI = {
     if (res.newAch.length) h += '<div class="card"><h2>새 업적</h2><div class="achs">' + res.newAch.map(x => '<div class="ach got"><span>' + x.icon + '</span><b>' + x.name + '</b><small>' + x.desc + '</small></div>').join('') + '</div></div>';
     if (res.segs.length) h += '<div class="card"><h2>구간 기록</h2>' + res.segs.map(s => '<div class="hrow"><b>' + (s.type === 'kom' ? '⛰️ ' : '⚡ ') + esc(s.name) + (res.laps > 1 || res.mode !== 'race' ? ' <small>' + s.lap + '랩</small>' : '') + '</b><span>' + fmtT1(s.time) + '</span>' + (s.rank ? '<span class="' + (s.rank <= 3 ? 'warn' : 'dim') + '">' + s.rank + '위/' + s.of + '</span>' : '') + '<span class="' + (s.isPr ? 'ok' : 'dim') + '">' + (s.isPr ? (s.prev == null ? '첫 기록' : 'PR −' + (s.prev - s.time).toFixed(1) + '초') : 'PR +' + (s.time - s.prev).toFixed(1) + '초') + '</span></div>').join('') + '</div>';
     if (res.table.length) h += '<div class="card"><h2>레이스 결과' + (res.ghostBeat ? ' <small class="ok">· 내 최고 기록 경신!</small>' : '') + '</h2>' + res.table.map((x, i) => '<div class="hrow' + (x.me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b><i class="dotc" style="background:' + x.c + '"></i>' + esc(x.name) + '</b><span>' + (x.t != null ? (i && res.table[0].t != null ? '<small class="gap">+' + (g => g < 60 ? g.toFixed(1) + '초' : fmtTime(g))(x.t - res.table[0].t) + '</small> ' : '') + fmtTime(x.t) : (x.pos / 1000).toFixed(2) + ' km') + '</span></div>').join('') + '</div>';
+    h += Atk.sumHtml(res);      // 레이스 흐름: 순위 그래프와 하이라이트
     const nb = res.saved ? (res.newBest || []) : [], pcOn = PC_DURS.some(d => res.best[d] > 0);      // 파워 커브: 이번 라이드와 역대 최고
     h += '<div class="card" id="pcCard"><h2>파워 커브' + (nb.length ? ' <small class="ok">· 역대 최고 ' + nb.length + '개 경신</small>' : '') + '</h2>' + (pcOn ? '<canvas id="pcChart" class="an-chart pc-chart"></canvas><div class="an-legend"><span><i style="background:#ffb224"></i>이번 라이드</span><span><i style="background:#fff;height:2px;vertical-align:3px"></i>역대 최고</span><span><i style="background:#3ddc84;border-radius:50%"></i>새 역대 최고</span><span>┄ FTP</span></div>' : '') +
       '<div class="totals">' + PC_DURS.filter(d => res.best[d] > 0 || d === 5 || d === 60 || d === 300 || d === 1200).map(d => '<div' + (nb.includes(d) ? ' class="nb"' : '') + '><small>' + PC_LBL[d] + (nb.includes(d) ? ' · 새 최고' : '') + '</small><b>' + (res.best[d] ? res.best[d] + ' W' : '–') + '</b></div>').join('') + '</div></div>';
     if (res.saved) h += '<div class="row end" style="margin-top:12px">' + (old ? '<button class="btn ghost danger" data-act="del">이 기록 지우기</button>' : '') + (res.saved && !res.sim && k && !(window.claude && typeof window.claude.use === 'function') ? '<button class="btn ghost" data-act="tcx">TCX 파일 저장</button>' : '') + (res.saved ? '<button class="btn ghost" data-act="card">결과 사진 저장</button>' : '') + '</div>' + (!res.sim && k ? '<p class="hint" style="text-align:right">FIT 파일은 가민 커넥트나 스트라바의 가져오기(업로드)에서 고르면 돼요.</p>' : '');
     h += '<div class="row end sum-bar"><button class="btn ghost" data-act="home">' + (old ? '목록으로' : '홈으로') + '</button>' + (old ? (ROUTES[res.route] ? '<button class="btn" data-act="redo">이대로 다시 타기</button>' : '') : '<button class="btn" data-act="again">한 번 더</button>') + '</div>';
-    $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res); Train.drawCurve(res);
+    $('sumBody').innerHTML = h; this.show('summary'); this.drawAnalysis(res); Train.drawCurve(res); Atk.draw(res);
     Train.heartUI(res); Fit.addBtn(res);      // 「심박」 카드(심박계를 쓴 라이드만), FIT 파일 저장 버튼(TCX 와 같은 규칙)
     if (!old && res.saved && (res.place === 1 || res.newAch.length || res.levelUp)) Sound.good();
   }
