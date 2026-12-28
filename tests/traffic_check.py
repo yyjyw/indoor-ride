@@ -15,7 +15,7 @@ def check(name, ok, info=''):
 # 그릴 때마다 차와 라이더 사이의 틈(m), 걷는 사람과 길가 사물 사이의 거리(m)를 잰다
 HOOK = """
 window.TR = { cgap: 9, cpass: 0, both: 0, gap: 9, pass: 0, nan: 0, post: 9, sq: 0, prop: 9, propK: '', wn: 0 };
-{ const o = T3.liveDraw; T3.liveDraw = function (v, dt, camS, camSeg) { o.call(this, v, dt, camS, camSeg); const S = this.lv, T = window.TR;
+{ const o = T3.liveDraw; T3.liveDraw = function (v, dt, camS, camSeg) { o.call(this, v, dt, camS, camSeg); const S = this.lv, T = window.TR; T.v = v; T.cam = camS;
   for (const c of S.cars) { if (!c.on || !c.mesh.visible) continue; if (!isFinite(c.mesh.position.x + c.mesh.position.y + c.mesh.position.z)) T.nan++; T.post = Math.min(T.post, c.lx - c.hw + 3.74);
     for (let k = 0; k < v.riders.length; k++) { const r = v.riders[k], ob = this.riders[k]; if (!ob || ob.lx == null) continue; if (ob.sq > T.sq) T.sq = ob.sq;
       if (Math.abs(r.z - c.z) < c.len / 2 + 1.1) { T.gap = Math.min(T.gap, (ob.lx - 0.3) - (c.lx + c.hw)); T.pass++; } } }
@@ -168,6 +168,13 @@ async def main():
             check('「옆에서」 시점에서도 차가 다님', sv['cars'] >= 1 and sv['clash'] == 0, sv)
             check('「옆에서」 카메라가 오른쪽 길섶에 있음(맞은편 차로 밖)', sv['lat'] > 2.2, sv)
             check('차 바퀴가 돎', sv['spin'] != 0, sv); await shot('sidecam'); await ev("T3.camMode = 0; 0")
+            # 나란히 걷는 두 사람: 앞사람만 화면 밖으로 나가 다른 곳에 다시 나오는 순간을 40번 만든다. 짝이 옛 줄에 남아 따라가면 길 건너편에서 나무를 뚫고 걷는다. 이어서 그리지 않고 세 바퀴를 달려 사물과의 거리를 본다
+            pr = await ev("""(() => { const v = TR.v, me = v.riders[0], z0 = me.z, off = TR.cam - z0, W = T3.lv.walk; const t0 = performance.now(); let c = TR.cam, pairs = 0, moved = 0, split = 0;
+              const go = z => { c = z; me.z = c - off; T3.liveDraw(v, 0.02, c, Math.floor(c / SEG)); }, clear = () => { for (const w of W) { w.on = false; w.lead = null; w.wait = 0; } }, apart = m => m.on && m.lead && (m.lead.side !== m.side || Math.abs(Math.abs(m.om - m.lead.om) - 0.56) > 0.08);
+              try { for (let k = 0; k < 40; k++) { let m, n = 0; clear(); while (!(m = W.find(w => w.on && w.lead)) && n++ < 400) { clear(); go(c + 0.5); } if (!m) break; const w = m.lead, a = w.z; pairs++; m.dz = 0.2; m.z = a + 0.2; go(a + 16.05); if (w.on && Math.abs(w.z - a) > 50) moved++; if (apart(m)) split++; }
+                clear(); TR.prop = 9; for (const z1 = c + T3.pc.n * SEG * 3; c < z1;) { go(c + 0.12); for (const m of W) if (apart(m)) split++; } }
+              finally { me.z = z0; clear(); } return { ms: Math.round(performance.now() - t0), pairs, moved, split, prop: +TR.prop.toFixed(2), k: TR.propK }; })()""")
+            check('나란히 걷는 두 사람이 갈라지지 않고, 세 바퀴 동안 사물에 박히지 않는다', pr['pairs'] == 40 and pr['moved'] > 12 and pr['split'] == 0 and pr['prop'] > 0.3, pr)
             check('강변 자유 라이드: 콘솔 오류 없음', len(errs) == n0, errs[n0:n0 + 3]); await home()
 
         if ONLY != ['motion1']:

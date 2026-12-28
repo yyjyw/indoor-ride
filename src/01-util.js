@@ -1,4 +1,5 @@
 'use strict';
+const BUILD = '@@BUILD@@';      // 앱 버전: build.py 가 「만든 날 + 내용의 해시 7자」로 바꿔 넣는다
 /* ===== 공통 도구 ===== */
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

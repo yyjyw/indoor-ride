@@ -58,6 +58,7 @@ const Diag = {
     if (this.ride) this.tick();      // 방금 끝난 주행이면 요약부터 저장한다(1초마다 도는 일이라 아직일 수 있다)
     const S = Store.d.settings, L = [], d = new Date(), p2 = n => String(n).padStart(2, '0');
     L.push('[인도어 라이드 기기 점검] ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()));
+    L.push('앱 버전: ' + BUILD);
     L.push('브라우저: ' + navigator.userAgent);
     L.push('화면: ' + innerWidth + '×' + innerHeight + ' · 화소 배율 ' + (+(devicePixelRatio || 1).toFixed(2)) + ' · 터치 ' + this.yn(navigator.maxTouchPoints > 0) + (navigator.hardwareConcurrency ? ' · 코어 ' + navigator.hardwareConcurrency : '') + (navigator.deviceMemory ? ' · 메모리 ' + navigator.deviceMemory + ' GB' : ''));
     let voices = []; try { voices = (speechSynthesis.getVoices() || []).filter(v => /^ko/i.test(v.lang)).map(v => v.name); } catch (e) { }

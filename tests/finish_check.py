@@ -67,7 +67,8 @@ async def main(parts):
             await ride(pg, 1); await pg.wait_for_timeout(300); await pg.go_back(); await pg.wait_for_timeout(250); check('완주 장면에서 뒤로 가기를 누르면 결과로 간다', await pg.evaluate(SUM)); check('오류 없음(건너뛰기)', not pg.errs, pg.errs[:3])
 
         async def other():
-            pg = await page(); await ride(pg, 0, 'workout'); await pg.wait_for_timeout(500); a = await box(pg); check('워크아웃을 끝내도 장면이 나온다', a['on'] and '워크아웃 완료' in a['tx'] and 'W' in a['tx'] and await pg.evaluate("Game.ride.fin3.side") == 1, a); await pg.evaluate("Game.ride.skip(); 0"); await pg.context.browser.close()
+            pg = await page(); await ride(pg, 0, 'workout'); await pg.wait_for_timeout(500); a = await box(pg); check('워크아웃을 끝내도 장면이 나온다', a['on'] and '워크아웃 완료' in a['tx'] and 'W' in a['tx'] and await pg.evaluate("Game.ride.fin3.side") == 1, a)
+            d = await pg.evaluate("async () => { const F = Game.ride.fin3, next = () => new Promise(o => requestAnimationFrame(o)); while (F.t < 1) await next(); const e = performance.now() + 900; while (performance.now() < e); for (let i = 0; i < 4; i++) await next(); return Math.max(...__S.slice(1).map((x, i) => x.t - __S[i].t)); }"); check('한 장이 0.9초 늦어도 카메라가 건너뛰지 않는다', d < 0.35, round(d, 2)); await pg.evaluate("Game.ride.skip(); 0"); await pg.context.browser.close()
             q = await page('2d'); await ride(q, 1); await q.wait_for_timeout(400); a = await box(q); check('2D 화면에서는 카메라 없이 순위만 보여 준다', a['on'] and '1위' in a['tx'] and '2위와 −' in a['tx'] and not await q.evaluate("!!Game.ride.fin3"), a)
             await q.wait_for_function(SUM, timeout=9000); ms = await q.evaluate('__sum'); check('2D 화면에서는 3초쯤 뒤에 결과가 나온다', 2900 < ms < 6000, round(ms)); check('오류 없음(워크아웃·2D)', not pg.errs + q.errs, (pg.errs + q.errs)[:3])
 

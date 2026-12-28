@@ -45,13 +45,18 @@ async def main():
             check('장면이 도는 동안에도 달린다', await ev('Game.ride.dist') > 4 and await ev('Game.ride.t') > 3, await ev('[Game.ride.dist, Game.ride.t]')); check('뒤를 보던 준비가 풀린다', await ev('T3.finB') == 0)
 
         async def cams():      # 고른 시점마다 이어지는 순간이 매끄러운가
-            pg = await page(); out = []; await go(pg); await pg.evaluate("() => { const f = R.frame; R.frame = function (v) { const was = window.__p, wi = !!(Game.ride && Game.ride.ini); f.call(this, v); const o = (" + POSE + ")(); if (window.__was && !wi && was) window.__end = [o.a - was.a, o.x - was.x, o.h - was.h, ((o.yaw - was.yaw + 540) % 360) - 180, o.pitch - was.pitch]; window.__was = wi; window.__p = o; }; }")
+            pg = await page(); out = []; await go(pg); await pg.evaluate("""() => { const f = R.frame; R.frame = function (v) { const was = window.__p, wi = !!(Game.ride && Game.ride.ini); f.call(this, v); const o = (""" + POSE + """)(); if (window.__was && !wi && was) window.__end = [o.a - was.a, o.x - was.x, o.h - was.h, ((o.yaw - was.yaw + 540) % 360) - 180, o.pitch - was.pitch]; window.__was = wi; window.__p = o;
+                if (window.__hit) { const h = __hit; window.__hit = null; window.__late = [o.a - h.a, o.x - h.x, o.h - h.h, ((o.yaw - h.yaw + 540) % 360) - 180, o.ini]; } if (window.__stall && Game.ride.ini && Game.ride.ini.go - Game.ride.ini.hold > __stall) { window.__stall = 0; window.__hit = o; const e = performance.now() + 900; while (performance.now() < e); } }; }""")
             for route, mode in (('hills', 'race'), ('namsan', 'free')):
                 for c in (0, 1, 2, 3, 5):
                     await pg.evaluate(f"() => {{ window.__end = null; Object.assign(Store.d.settings, {{ cam: {c}, route: '{route}', mode: '{mode}' }}); Game.running = false; Sensors.simTarget = 80; UI.show('home'); UI.startRide(); }}"); await pg.wait_for_function('Game.ride.ini && Game.ride.started && Game.ride.ini.go >= 0', timeout=60000)
                     await pg.evaluate('Game.ride.ini.t = 6; Game.ride.ini.hold = 0.1; 0'); await pg.wait_for_function('!!window.__end', timeout=20000); e = await pg.evaluate('__end')
                     if (e[0] ** 2 + e[1] ** 2 + e[2] ** 2) ** 0.5 > 0.2 or abs(e[3]) > 1.2 or abs(e[4]) > 1: out.append((route, c, [round(x, 2) for x in e]))
             check('시점 5가지 × 레이스·자유 라이드: 고른 시점에 매끄럽게 이어진다', not out, out)
+            # 느린 기기에서는 한 장이 1초 가까이 늦기도 한다: 그래도 카메라가 건너뛰지 않고 멈춘 자리에서 이어 간다
+            await pg.evaluate("() => { window.__end = window.__late = null; Object.assign(Store.d.settings, { cam: 0, route: 'river', mode: 'race' }); Game.running = false; Sensors.simTarget = 80; UI.show('home'); UI.startRide(); window.__stall = T3_INI.len * 0.5; }")
+            await pg.wait_for_function('!!window.__late && !!window.__end', timeout=60000); l, e = await pg.evaluate('[__late, __end]'); far = lambda q: (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) ** 0.5
+            check('한 장이 0.9초 늦어도 카메라가 건너뛰지 않는다', far(l) < 1.3 and abs(l[3]) < 16 and l[4] and far(e) < 0.2 and abs(e[3]) < 1.2, [[round(x, 2) for x in l[:4]], l[4], [round(x, 2) for x in e]])
 
         async def skip():
             pg = await page(); ev = pg.evaluate; await go(pg)

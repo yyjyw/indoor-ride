@@ -1,7 +1,8 @@
 :root { --bg:#0a0e13; --panel:#131a23; --panel2:#1a2330; --line:#253142; --text:#eaf0f6; --dim:#8b9aad; --acc:#ffb224; --ok:#3ddc84; --bad:#ff6b6b; --glass:rgba(10,14,19,.74); }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--text); }
-body { font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; -webkit-tap-highlight-color:transparent; overscroll-behavior:none; }
+body { font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif; -webkit-tap-highlight-color:transparent; overscroll-behavior:none;
+  word-break:keep-all; overflow-wrap:break-word; }      /* 한글 낱말이 중간에서 끊겨 줄이 바뀌지 않게. 칸보다 긴 낱말만 끊는다 */
 .hidden { display:none !important; }
 button { font:inherit; color:inherit; cursor:pointer; }
 .screen { min-height:100%; }
@@ -24,6 +25,7 @@ h2 small { color:var(--text); font-weight:600; margin-left:6px; }
 .hero-nav { display:flex; align-items:center; gap:10px; font-weight:800; font-size:14px; font-variant-numeric:tabular-nums; text-shadow:0 1px 6px rgba(0,0,0,.6); } .hero-nav span { min-width:3.4em; text-align:center; } .hero-nav button { width:46px; height:46px; border-radius:50%; border:0; background:rgba(10,14,19,.62); color:#fff; display:grid; place-items:center; } .hero-nav button:active, #heroMode button:active { background:rgba(255,178,36,.55); }
 #heroProf { grid-column:1 / -1; height:clamp(30px,6vh,52px); } #heroProf svg { width:100%; height:100%; display:block; overflow:visible; } #heroProf path { fill:rgba(255,178,36,.26); stroke:none; } #heroProf .ln { fill:none; stroke:var(--acc); stroke-width:2; vector-effect:non-scaling-stroke; } #heroProf .wo-bars { height:100%; gap:2px; }
 #hero + .wrap { padding-top:10px; }
+#newVer { display:flex; align-items:center; gap:12px; margin:0 0 12px; padding:10px 12px 10px 16px; border:1px solid var(--acc); border-radius:14px; background:rgba(255,178,36,.1); font-weight:700; } #newVer.hidden { display:none; } #newVer span { flex:1; } #newVer small { display:block; margin-top:2px; color:var(--dim); font-size:12.5px; font-weight:500; } #newVer .btn { flex:none; min-height:44px; padding:8px 14px; font-size:14px; }
 @media (max-width:560px) { .hero-in { grid-template:auto minmax(0,1fr) auto auto / minmax(0,1fr); gap:9px; } .hero-ctl { display:flex; justify-content:space-between; gap:8px; } .hero-nav { gap:6px; } .hero-nav span { display:none; } #heroMode { flex:1; } #heroMode button { flex:1; padding:0 4px; font-size:13.5px; } .hero-nav button { width:44px; height:44px; } }
 .brand { font-size:22px; font-weight:300; letter-spacing:-.02em; margin-right:auto; }
 .brand b { font-weight:900; color:var(--acc); }
@@ -54,7 +56,7 @@ details { color:var(--dim); font-size:13px; } summary { padding:12px 0; min-heig
 .fold > summary b { font-size:15px; font-weight:700; color:var(--dim); white-space:nowrap; flex:none; } .fold > summary small { color:var(--text); font-size:13.5px; min-width:0; } .fold > summary::after { content:'열기'; margin-left:auto; flex:none; color:var(--acc); font-size:13px; font-weight:700; } .fold[open] > summary::after { content:'접기'; }
 .fold[open] > summary { margin-bottom:8px; } .card.fold { padding-top:8px; padding-bottom:8px; } .card.fold[open] { padding-bottom:16px; } .fold.sub { margin-top:14px; border-top:1px solid var(--line); padding-top:6px; }
 .more { display:block; width:100%; min-height:44px; margin-top:10px; background:none; border:1px dashed var(--line); border-radius:11px; color:var(--acc); font-weight:700; font-size:14px; }
-pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; margin:4px 0 0; }
+pre { white-space:pre-wrap; font-size:12px; line-height:1.5; margin:4px 0 0; }
 .fields { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
 .fields label, .goal { display:grid; gap:5px; font-size:13px; color:var(--dim); font-weight:600; }
 .fields span, .goal span { display:flex; align-items:center; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:0 10px; }
@@ -86,7 +88,7 @@ pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.
 .t-gc { background:var(--panel2); border-radius:10px; padding:9px 12px; display:grid; gap:5px; margin-bottom:10px; } .t-gc > small { color:var(--dim); font-size:12px; } .t-row { display:grid; grid-template-columns:1.4em auto 1fr auto; gap:7px; align-items:center; font-size:13.5px; } .t-row span { color:var(--dim); font-weight:800; } .t-row em { font-style:normal; color:var(--dim); font-weight:700; font-size:12.5px; } .t-row.me b, .t-row.me em { color:var(--acc); }
 .t-dot { display:inline-block; width:.75em; height:.75em; border-radius:50%; margin-right:.3em; vertical-align:-.05em; } .t-row .t-dot { margin:0; } .t-jer { margin:4px 0 0; color:var(--dim); font-size:12.5px; }
 .t-go { display:flex; gap:10px; flex-wrap:wrap; } .t-go .primary { flex:1; min-width:200px; } .t-sum h3 { margin:0 0 6px; font-size:16px; } .t-sum h3 em { font-style:normal; color:var(--ok); font-size:13px; margin-left:6px; } .t-sum p { margin:0 0 9px; font-size:14px; }
-.diag summary { cursor:pointer; font-weight:800; font-size:15px; } .diag summary small { color:var(--dim); font-weight:600; font-size:12.5px; margin-left:6px; } .diag pre { white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.5; background:var(--panel2); border-radius:9px; padding:10px 12px; margin:10px 0; max-height:340px; overflow:auto; user-select:text; }
+.diag summary { cursor:pointer; font-weight:800; font-size:15px; } .diag summary small { color:var(--dim); font-weight:600; font-size:12.5px; margin-left:6px; } .diag pre { white-space:pre-wrap; font-size:12px; line-height:1.5; background:var(--panel2); border-radius:9px; padding:10px 12px; margin:10px 0; max-height:340px; overflow:auto; user-select:text; }
 .mission.done { border-style:solid; border-color:rgba(61,220,132,.45); } .card.mission { margin:0; background:var(--panel); }
 /* 결과 화면 「심박」 카드: 존 이름 옆에 심박 범위를 적어서 이름 칸이 넓다 */
 .hr-z { margin-top:10px; } .zrow.hz { grid-template-columns:128px 1fr 92px; } .zrow.hz small { color:var(--dim); font-weight:600; font-size:12px; margin-left:2px; }

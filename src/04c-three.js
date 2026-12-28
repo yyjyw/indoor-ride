@@ -1333,6 +1333,7 @@ const T3 = {
       for (let d = 0; d < span && z < 0; d++) { const j = j0 + (st + d) % span; i = ((j % n) + n) % n; if (!sp[i] || !this.walkOk(i, om)) continue; if (++ck > 12) break; const a = run(i, 1), b = run(i, -1); if (a + b < 12) continue; go = a > b + 3 ? 1 : b > a + 3 ? -1 : R() < 0.5 ? 1 : -1; z = (j + R()) * SEG; for (const o of S.walk) if (o.on && o !== w && o.side === side && Math.abs(o.z - z) < 14) z = -1; }      // 앞쪽 240~440 m(처음에는 24~350 m)에서 트인 자리를 찾는다
       if (z < 0) continue;
       const jog = R() < cfg[1], col = (a, out) => { const c = this.wkC.set(a[Math.floor(R() * a.length)]); out[0] = c.r; out[1] = c.g; out[2] = c.b; return out; };
+      const part = q => { for (const o of S.walk) if (o.lead === q) { o.on = false; o.lead = null; } }; part(w);      // 앞사람이 다른 곳에 다시 나올 때 남은 짝은 함께 보낸다(그대로 두면 옛 줄에서 앞사람만 따라가, 길 건너편이면 나무를 뚫고 걷는다)
       w.on = true; w.lead = null; w.z = z; w.side = side; w.om = om; w.dir = go; w.ya = w.dir > 0 ? 0 : Math.PI; w.mv = 1; w.ci = -1; w.jy = -1e9; w.sc = 0.92 + R() * 0.14; w.wd = w.sc * (0.9 + R() * 0.22); w.ph = R() * 6.283;
       w.st = jog ? 0.62 + R() * 0.2 : 0.16 + R() * 0.16; w.sp = jog ? 2.5 + R() * 0.8 : 1.15 + R() * 0.35; w.rate = 6.2832 * w.sp / (3.6 * w.sc * Math.sin(0.3 + 0.45 * w.st) * (jog ? 1.3 : 1));      // 발이 미끄러지지 않게 걸음 수를 속도에 맞춘다(한 박자에 두 걸음)
       w.bare = R() < (jog ? 0.8 : 0.3) ? 1 : 0; w.hair = R(); w.ca = col(T3_TOPS, w.ca || [0, 0, 0]); w.cb = col(T3_PANTS, w.cb || [0, 0, 0]);
@@ -1341,7 +1342,7 @@ const T3 = {
       if (w.skirt) { w.bare = 1; w.cb = col(T3_TOPS, w.cb); if (!w.hs && R() < 0.7) w.hs = 1; }
       const m = S.walk[k + 1];
       if (!jog && !WK.narrow && k + 1 < N && m && !m.on && R() < 0.45 && this.walkOk(i, om + sg * 0.62)) {      // 함께 걷는 사람: 셋에 하나는 아이
-        const kid = R() < 0.36, sc = kid ? 0.6 + R() * 0.14 : 0.9 + R() * 0.14;
+        const kid = R() < 0.36, sc = kid ? 0.6 + R() * 0.14 : 0.9 + R() * 0.14; part(m);
         Object.assign(m, w, { lead: w, dz: (R() - 0.5) * 0.4, om: om + sg * (kid ? 0.5 : 0.62), sc, wd: sc * (0.92 + R() * 0.16), ph: w.ph + 1 + R() * 3, hair: R(), bare: R() < (kid ? 0.55 : 0.3) ? 1 : 0, jy: -1e9,
           cap: R() < (kid ? 0.4 : 0.2) ? 1 : 0, hs: R() < 0.4 ? 1 : R() < 0.2 ? 2 : 0, skirt: !kid && R() < 0.25 ? 1 : 0, pack: R() < (kid ? 0.5 : 0.2) ? 1 : 0 });
         m.ca = col(T3_TOPS, [0, 0, 0]); m.cb = col(m.skirt ? T3_TOPS : T3_PANTS, [0, 0, 0]); if (m.skirt) m.bare = 1; m.rate = 6.2832 * m.sp / (3.6 * m.sc * Math.sin(0.3 + 0.45 * m.st)); }
@@ -1540,7 +1541,8 @@ const T3 = {
 
   // 완주한 뒤: 카메라가 뒤에서 옆을 지나 앞으로 돌아와, 결승선 아치를 배경으로 내 라이더를 비춘다. F = r.fin3 = { t 지난 초, side 어느 쪽으로 도나(−1 왼쪽) }, B = 고른 시점
   finCam(F, B) {
-    const now = performance.now(); F.t = F.t0 == null ? (F.t0 = now, 0) : (now - F.t0) / 1000; const u = clamp(F.t / 2.8, 0, 1), e = u * u * (3 - 2 * u), a0 = B.front ? Math.atan2(B.lat, B.back) : B.side ? Math.atan2(-B.side, B.back) : 0, A = lerp(a0, 2.6, e) + 0.045 * Math.max(0, F.t - 2.8), R = lerp(B.front ? B.bd : Math.hypot(B.back, B.side || 0), 4.6, e);
+    const now = performance.now(); if (F.t0 == null) F.t0 = now; else if (F.tl != null) F.t0 += Math.max(0, now - F.tl - 160); F.tl = now; F.t = (now - F.t0) / 1000;      // 한 장이 늦어도 건너뛰지 않고 멈춘 자리에서 이어 간다
+    const u = clamp(F.t / 2.8, 0, 1), e = u * u * (3 - 2 * u), a0 = B.front ? Math.atan2(B.lat, B.back) : B.side ? Math.atan2(-B.side, B.back) : 0, A = lerp(a0, 2.6, e) + 0.045 * Math.max(0, F.t - 2.8), R = lerp(B.front ? B.bd : Math.hypot(B.back, B.side || 0), 4.6, e);
     return { b: B, bd: R, back: R * Math.cos(A), h: lerp(B.h, 1.3, e), ahead: lerp(B.ahead, 0, Math.min(1, e * 2)), hide: 99, zoom: lerp(B.zoom || 1, 1.06, e), ty: 1.12, fin: Math.min(1, e * 3), lat: F.side * R * Math.sin(A) };
   },
 

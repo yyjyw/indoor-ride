@@ -20,3 +20,20 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; show(); });
   window.addEventListener('appinstalled', () => { ask = null; hide(); });
 })();
+
+/* ===== 앱 버전 =====
+   지금 열린 버전(BUILD)을 홈 화면 맨 아래에 적는다. 서버의 version.txt 와 다르면 홈 화면 위에 한 줄로 알린다:
+   앱을 켜 둔 사이 새 버전이 올라왔거나, 와이파이가 느려 저장해 둔 것으로 열렸을 때다. 저절로 다시 열지는 않는다(이어 둔 센서가 끊긴다) */
+const Ver = {
+  at: -1e9,
+  async check() {
+    if (!/^https?:$/.test(location.protocol) || !navigator.onLine || $('home').classList.contains('hidden') || performance.now() - this.at < 600000) return; this.at = performance.now();      // 10분에 한 번까지만
+    try {
+      const r = await fetch('version.txt', { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (!/^\d{4}-\d\d-\d\d \w{7}$/.test(v)) return;
+      $('newVerMsg').textContent = Sensors.pConn || Sensors.hConn ? '이어 둔 센서는 다시 연결해야 해요' : '기록과 설정은 그대로예요'; $('newVer').classList.toggle('hidden', v === BUILD);
+    } catch (e) { this.at = -1e9; }      // 와이파이가 막 켜지는 중이면 다음 기회에 다시 묻는다
+  }
+};
+window.addEventListener('load', () => { $('appVer').textContent = '버전 ' + BUILD; $('btnNewVer').addEventListener('click', () => location.reload()); Ver.check(); });
+window.addEventListener('online', () => Ver.check());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Ver.check(); });

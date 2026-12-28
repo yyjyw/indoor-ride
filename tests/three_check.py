@@ -132,9 +132,9 @@ async def models(b):
     check('나무가 잎 판으로 그려지고, 그림자에는 그림자 범위 안의 나무만', leaf['kinds'] > 3 and leaf['tex'] and leaf['near'] > 0 and 0 < leaf['shadow'] <= leaf['near'] and not leaf['over'] and leaf['grass'] > 0, leaf)
     # 봇은 한 덩이 모델로 그린다(부품 17개를 따로 그리는 것은 나뿐): 바닥이 길에 닿고, 페달을 돌리고, 단계 1 부터는 단순한 모델
     BOT = """(async () => { const g = o => (o.fm || []).map(F => !!F && F.mesh.visible), on = () => T3.riders.slice(1).filter(o => g(o).some(Boolean)), a = on(), L = g(a[0]).indexOf(true), F = a[0].fm[L], p = F.mesh.geometry.attributes.position; let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); }
-      const k = () => a.map(o => { const F = o.fm.find(F => F && F.mesh.visible); return F ? F.ps + F.U.uMix.value : -1; }), k0 = k(); await new Promise(r => setTimeout(r, 160)); const k1 = k();
+      const k = () => a.map(o => { const F = o.fm.find(F => F && F.mesh.visible); return F ? F.ps + F.U.uMix.value : -1; }), k0 = k(), n0 = Game.drawn; while (Game.drawn < n0 + 4) await new Promise(r => setTimeout(r, 40)); const k1 = k();      // 정해진 시간이 아니라 네 장이 그려질 때까지(PC 가 바쁘면 한 장도 안 그려지는 사이가 있다)
       return { n: a.length, one: a.every(o => g(o).filter(Boolean).length === 1 && !o.obj.group.parent), hi: a.filter(o => g(o)[0]).length, lo: +lo.toFixed(3), top: +hi.toFixed(2), turn: k0.filter((x, i) => x !== k1[i]).length, calls: T3.calls }; })()"""
-    await home(pg); await start(pg, 'river', 'race', 1); await pg.wait_for_timeout(500); b0 = await pg.evaluate(BOT); await pg.evaluate("T3.level(1); R.resize(); 0"); await pg.wait_for_timeout(300); b1 = await pg.evaluate(BOT)
+    await home(pg); await start(pg, 'river', 'race', 1); await ran(pg, 2); await pg.wait_for_timeout(500); b0 = await pg.evaluate(BOT); await pg.evaluate("T3.level(1); R.resize(); 0"); await pg.wait_for_timeout(300); b1 = await pg.evaluate(BOT)
     check('봇은 한 명에 도형 하나로 그림(가까우면 자세한 모델, 단계 1 부터는 단순한 모델), 페달을 돌림', b0['n'] >= 6 and b0['one'] and b1['one'] and b0['hi'] >= 1 and b1['hi'] == 0 and all(abs(b['lo']) < 0.02 and 1.4 < b['top'] < 1.9 and b['turn'] >= b['n'] - 1 for b in (b0, b1)) and b0['calls'] < 260, [b0, b1])
     await pg.evaluate("T3.level(3); R.resize(); 0"); await pg.wait_for_timeout(500)
     check('가장 낮은 단계에도 길섶 풀이 있음', await pg.evaluate('T3.grassM.count') > 0, await pg.evaluate('T3.grassM.count'))

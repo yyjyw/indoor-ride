@@ -96,7 +96,7 @@ const Game = {
       }
     }
     if (dtReal > 0 && !r.paused && !r.done) dt = this.advance(r, dtReal);
-    if (r.ini) this.iniStep(r, dtReal);
+    if (r.ini) this.iniStep(r, Math.min(dtReal, 0.1));      // 한 장이 늦어도(느린 기기, 바쁜 순간) 카메라는 건너뛰지 않고 멈춘 자리에서 이어 간다
     // 멈춰 서면 한 발을 땅에 딛고(ft 0 → 1), 밟으면 올린다. 선수들은 조금씩 엇갈려 출발한다
     const foot = (o, stop) => { o.ft = clamp((o.ft == null ? (r.started ? 0 : 1) : o.ft) + (stop ? 2.2 : -1.9) * dtReal, 0, 1); }; foot(r, !r.started || (!r.done && !r.paused && r.v < 0.3 && r.power < 3)); r.bots.forEach((b, i) => foot(b, !r.started || r.t < (i * 3 % 5) * 0.14 || (b.v < 0.3 && b.fin == null && !r.done)));
     const sway = i => r.started && r.v > 3 ? 0 : 0.028 * (1 - 0.6 * r.ft) * (1 - Math.min(1, r.v / 3)) * Math.sin(ts / 700 + i * 1.9);      // 서서 기다리는 동안 균형을 잡느라 조금씩 흔들린다
@@ -347,7 +347,7 @@ const Game = {
     r.res = res; if (quiet) return;
     if (completed && R.t3 && typeof T3 !== 'undefined') { try { T3.party(); } catch (e) { } r.fin3 = { t: 0, side: r.mode === 'race' ? -1 : 1, arms: r.mode === 'race' && res.place > 3 && !res.ghostBeat ? 1 : 2 }; }      // 완주 축하: 색종이, 앞으로 돌아오는 카메라(T3.finCam), 만세(포디움이거나 내 최고 기록이면 두 팔)
     const show = () => { clearTimeout(r.showT); if (this.ride === r && this.running) { this.running = false; UI.showSummary(res); } };
-    r.skip = () => { const F = r.fin3; if (!F || F.shot || !R.t3) return show(); F.t = 2.8; F.t0 = performance.now() - 2800; F.then = show; clearTimeout(r.showT); r.showT = setTimeout(show, 600); };      // 화면을 누르면 바로 결과로. 사진을 아직 안 찍었으면 마지막 구도로 한 장만 그려 찍고 넘어간다
+    r.skip = () => { const F = r.fin3; if (!F || F.shot || !R.t3) return show(); F.t = 2.8; F.t0 = performance.now() - 2800; F.tl = null; F.then = show; clearTimeout(r.showT); r.showT = setTimeout(show, 600); };      // 화면을 누르면 바로 결과로. 사진을 아직 안 찍었으면 마지막 구도로 한 장만 그려 찍고 넘어간다
     if (completed) { this.toastQ = []; this.toastUntil = 0; this.toast(r.mode === 'race' ? '🏁 완주! ' + res.place + '위' : '🎯 완료!', 'good'); if (r.mode !== 'race' || res.place <= 3) Sound.win(); else Sound.good(); Voice.say(r.mode === 'race' ? '완주! ' + res.place + '위' : r.wo ? '워크아웃 완료. 수고했어요' : '라이드 완료', 2); HUD.finale(r, res); r.showT = setTimeout(show, R.t3 ? 7000 : 3200); } else { Voice.stop(); show(); }
   }
 };

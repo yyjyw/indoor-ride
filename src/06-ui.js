@@ -1,7 +1,7 @@
 /* ===== 홈 · 결과 화면 ===== */
 const UI = {
   wake: null,
-  show(id) { for (const s of ['home', 'ride', 'summary']) $(s).classList.toggle('hidden', s !== id); window.scrollTo(0, 0); if (id !== 'home') KitView.close(); else if ($('cardKit').open) this.kitOpen(); },
+  show(id) { for (const s of ['home', 'ride', 'summary']) $(s).classList.toggle('hidden', s !== id); window.scrollTo(0, 0); if (id !== 'home') KitView.close(); else { Ver.check(); if ($('cardKit').open) this.kitOpen(); } },
   // 내 라이더 꾸미기: 카드를 펼쳤을 때만 무늬 그림과 3D 미리 보기를 만든다
   kitOpen() { KitView.set(this.myKit()); KitView.open($('kitView')); this.renderKit(); },
   myKit() { const D = Store.d; return T3Kit.mine(D.settings, (JERSEYS[D.settings.jersey] || JERSEYS[0]).c, D.totals.rides); },
