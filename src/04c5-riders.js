@@ -8,7 +8,7 @@ const T3Man = (() => {
   const FR = 0, ST = 1, WF = 2, WR = 3, CK = 4, PD = 5, FT = 7, SN = 9, TG = 11, PV = 13, KN = 14, HP = 16, TO = 18, SP = 19, NK = 20, HD = 21, UA = 22, FA = 24, EB = 26, SH = 28, HA = 30;
   // 부위마다의 [거칠기, 갈래]. 갈래: 0 보통, 1 살, 2 천, 3 쇠, 4 거울 렌즈, 5 빛나는 것
   // 0 저지 1 소매 2 반바지 3 얼굴 4 아래팔 5 장갑 6 손가락 7 다리 | 8 양말 9 신발 10 밑창 11 신발 끈 12 머리카락 13 헬멧 끈 14 헬멧 15 안쪽 스펀지 | 16 렌즈 17 안경테 18 프레임 19 포인트 20 검은 카본 21 바테이프 22 안장 23 타이어 | 24 림 25 은색 쇠 26 물통 27 앞등 28 뒷등 29 체인 30 살·허브 31 페달 32 속도계 33 안장 가방 34 묶은 머리
-  const MT = [[.62, 2], [.62, 2], [.52, 2], [.54, 1], [.56, 1], [.74, 2], [.56, 1], [.55, 1], [.86, 2], [.30, 0], [.62, 0], [.5, 0], [.5, 0], [.7, 0], [.19, 0], [.92, 0], [.07, 4], [.28, 0], [.13, 0], [.13, 0], [.32, 0], [.68, 0], [.5, 0], [.84, 0], [.27, 0], [.27, 3], [.4, 0], [.15, 5], [.2, 5], [.42, 3], [.36, 3], [.45, 0], [.1, 0], [.72, 2], [.55, 0]];
+  const MT = [[.62, 2], [.62, 2], [.46, 2], [.50, 1], [.47, 1], [.74, 2], [.52, 1], [.43, 1], [.86, 2], [.30, 0], [.62, 0], [.5, 0], [.5, 0], [.7, 0], [.19, 0], [.92, 0], [.07, 4], [.28, 0], [.13, 0], [.13, 0], [.32, 0], [.68, 0], [.5, 0], [.74, 2], [.24, 0], [.27, 3], [.4, 0], [.15, 5], [.2, 5], [.42, 3], [.36, 3], [.45, 0], [.1, 0], [.72, 2], [.55, 0]];
   const HIPF = 0.268, HIPY = 1.045, HIPX = 0.091, RAX = [-0.4866, 0.3419], FAX = [0.4863, 0.3418], BB = [-0.0924, 0.2722], CR = 0.1697, TH0 = -Math.atan2(0.139, 0.3795), FOOTX = 0.128, STANDX = 0.29, STANDF = 0.085, SOLE = -0.0105, PITB = 6.6 * D2R, ARMMAX = 0.975;
   let S = null;      // 한 번만 준비하는 것들(관절·도형·계산용 벡터)
 
@@ -44,25 +44,30 @@ const T3Man = (() => {
   };
   // 살은 햇빛 경계가 붉게 번지고, 천은 옆에서 볼 때 결이 옅게 뜬다. 하늘과 땅이 겉면에 비친다(tEnv: 거친 겉면일수록 흐린 단계)
   const FS = {
-    head: 'uniform sampler2D tKit, tEnv;\nuniform float uEaz, uLit;\nvarying vec2 vKu;\nvarying vec3 vPc;\nvarying vec4 vMt;\nfloat mK, mAo;\nvec3 envR( vec3 d, float r ) { return textureLod( tEnv, vec2( atan( d.x, - d.z ) * 0.15915494 + 0.5 - uEaz, acos( clamp( d.y, - 1.0, 1.0 ) ) * 0.31830989 ), clamp( 6.3 + 2.0 * log2( max( r, 0.05 ) ), 0.0, 6.0 ) ).rgb; }\n',
-    map: 'mK = floor( vMt.y + 0.5 ); diffuseColor.rgb *= vPc * texture2D( tKit, vKu ).rgb * texture2D( map, vMapUv ).rgb * 2.0;\n',
+    head: 'uniform sampler2D tKit, tEnv;\nuniform float uEaz, uLit;\nuniform vec2 uEav;\nvarying vec2 vKu;\nvarying vec3 vPc;\nvarying vec4 vMt;\nfloat mK, mAo;\nvec3 mIr;\nvec3 envR( vec3 d, float r ) { return textureLod( tEnv, vec2( atan( d.x, - d.z ) * 0.15915494 + 0.5 - uEaz, acos( clamp( d.y, - 1.0, 1.0 ) ) * 0.31830989 ), clamp( 6.3 + 2.0 * log2( max( r, 0.05 ) ), 0.0, 6.0 ) ).rgb; }\n',
+    map: 'mK = floor( vMt.y + 0.5 ); mIr = vec3( 0.0 ); diffuseColor.rgb *= vPc * texture2D( tKit, vKu ).rgb * texture2D( map, vMapUv ).rgb * 2.0;\n',
     nrm: 'vec3 nq = texture2D( normalMap, vNormalMapUv ).xyz; mAo = nq.z * vMt.z; nq.xy = nq.xy * 2.0 - 1.0; normal = normalize( tbn * vec3( nq.xy, sqrt( max( 0.0, 1.0 - dot( nq.xy, nq.xy ) ) ) ) );\n',
+    amb: '\n { vec3 ei = envR( inverseTransformDirection( geometryNormal, viewMatrix ), 0.76 ); float hl = dot( hemisphereLights[ 0 ].skyColor + hemisphereLights[ 0 ].groundColor, vec3( 0.1667 ) ); vec3 er = mix( vec3( dot( ei, vec3( 0.3333 ) ) ), ei, 0.4 ) * ( hl / ( uEav.x * max( dot( irradiance, vec3( 0.3333 ) ), 1e-4 ) ) ); irradiance *= mix( vec3( 1.0 ), min( er, vec3( 2.6 ) ), uEav.y ); mIr = irradiance; }\n',
     env: '#include <lights_fragment_maps>\n radiance += envR( inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ), material.roughness );\n',
-    ao: '{ float nv = saturate( dot( geometryNormal, geometryViewDir ) ); reflectedLight.indirectDiffuse *= mAo * ( 1.0 + ( mK == 2.0 ? 0.8 : 0.0 ) * pow( 1.0 - nv, 3.0 ) ); reflectedLight.indirectSpecular *= saturate( pow( nv + mAo, exp2( - 16.0 * material.roughness - 1.0 ) ) - 1.0 + mAo ) * smoothstep( 0.0, 0.6, mAo ); reflectedLight.directDiffuse *= 0.6 + 0.4 * smoothstep( 0.0, 0.55, mAo ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * smoothstep( 0.05, 0.6, mAo ), vec3( 2.0 ) ); }\n'
+    ao: '{ float nv = saturate( dot( geometryNormal, geometryViewDir ) ); float fr = pow( 1.0 - nv, 3.0 ); if ( mK == 2.0 ) reflectedLight.indirectDiffuse += mIr * ( 0.045 * fr ); reflectedLight.indirectDiffuse *= mAo * ( 1.0 + ( mK == 2.0 ? 0.8 : 0.0 ) * fr ); reflectedLight.indirectSpecular *= saturate( pow( nv + mAo, exp2( - 16.0 * material.roughness - 1.0 ) ) - 1.0 + mAo ) * smoothstep( 0.0, 0.6, mAo ); reflectedLight.directDiffuse *= 0.6 + 0.4 * smoothstep( 0.0, 0.55, mAo ); reflectedLight.directSpecular = min( reflectedLight.directSpecular * smoothstep( 0.05, 0.6, mAo ), vec3( 2.0 ) ); }\n'
   };
 
   // 재질 하나. o: 덧붙일 설정, U: 이 라이더의 값, E: 하늘 비침
   function mat(o, U, E, key) {
+    if (!E.uEav) E.uEav = eav(E);
     const m = new THREE.MeshStandardMaterial(Object.assign({ map: T3Photo.tex(FILES[2], { srgb: 1, wrap: 0, an: 4, keep: 1 }), normalMap: T3Photo.tex(FILES[3], { wrap: 0, an: 2, keep: 1 }), roughness: 1, metalness: 0 }, o));
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, E); s.vertexShader = VS.head + s.vertexShader.replace('#include <beginnormal_vertex>', VS.nor).replace('#include <begin_vertex>', VS.pos.replace('sk(); ', ''));
-      const C = THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', '{ vec3 w = mK == 1.0 ? vec3( 0.34, 0.13, 0.09 ) : vec3( 0.0 ); reflectedLight.directDiffuse += pow( saturate( ( dot( geometryNormal, directLight.direction ) + w ) / ( 1.0 + w ) ), vec3( 1.0 ) + w ) * directLight.color * BRDF_Lambert( material.diffuseColor ); }');
+      const C = THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', '{ vec3 w = mK == 1.0 ? vec3( 0.34, 0.13, 0.09 ) : vec3( 0.0 ); float nl = dot( geometryNormal, directLight.direction ), fr = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 3.0 ); reflectedLight.directDiffuse += pow( saturate( ( nl + w ) / ( 1.0 + w ) ), vec3( 1.0 ) + w ) * directLight.color * BRDF_Lambert( material.diffuseColor );' +
+        ' if ( mK == 2.0 ) reflectedLight.directDiffuse += directLight.color * ( 0.05 * fr * saturate( nl * 0.6 + 0.4 ) ) * mix( vec3( 1.0 ), normalize( material.diffuseColor + 0.02 ) * 1.732, 0.35 ); else if ( mK == 1.0 ) reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3( 0.30, 0.13, 0.08 ) * ( fr * saturate( 0.35 - nl ) ); }');
       s.fragmentShader = FS.head + s.fragmentShader.replace('#include <map_fragment>', FS.map).replace('#include <normal_fragment_maps>', FS.nrm).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMt.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mK == 3.0 || mK == 4.0 ? 1.0 : 0.0;')
         .replace('#include <emissivemap_fragment>', 'if ( mK == 5.0 ) totalEmissiveRadiance += vPc * uLit;').replace('#include <lights_physical_pars_fragment>', C).replace('#include <lights_fragment_maps>', FS.env).replace('#include <aomap_fragment>', FS.ao);
-      T3_SKIN(s);
+      T3_SKIN(s); { const k = 'irradiance = mix(irradiance, vec3(dot(irradiance, vec3(0.3333))), 0.55);'; s.fragmentShader = s.fragmentShader.replace(k, k + FS.amb); }
     };
     m.customProgramCacheKey = () => key; return m;
   }
+  // 비칠 풍경의 평균 밝기(둘레 빛을 여기에 견준다). 풍경이 바뀌면 다시 잰다
+  const eav = E => { const V = new THREE.Vector2(1, 0); let was = null; return { get value() { const t = E.tEnv.value; if (t !== was) { was = t; const m = t && t.mipmaps && t.mipmaps[t.mipmaps.length - 1]; let l = 0; if (m) { const n = m.width * m.height; for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) l += THREE.DataUtils.fromHalfFloat(m.data[i * 4 + q]) / (3 * n); } V.set(Math.max(l, 1e-4) * 0.89, l > 0 ? 0.72 : 0); } return V; } }; };
   const depth = U => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = VS.head + s.vertexShader.replace('#include <begin_vertex>', VS.pos); }; m.customProgramCacheKey = () => 'mand'; return m; };
   const white = () => { if (!S.wh) { S.wh = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); S.wh.needsUpdate = true; } return S.wh; };
 
@@ -138,7 +143,7 @@ const T3Man = (() => {
         const P = U.uPc.value, C = new THREE.Color(), set = (i, h, k) => { C.set(h || '#888888'); const g = k || 1; P[i * 3] = C.r * g; P[i * 3 + 1] = C.g * g; P[i * 3 + 2] = C.b * g; }, art = c.kit ? 0.84 : 0; kit = art;
         const sk = c.skin || '#e2b08e', J = c.jersey || '#ff8a1f', cl = (i, h) => art ? set(i, '#ffffff', art) : set(i, h, 0.84); cl(0, J); cl(1, J); cl(2, c.shorts || '#16181d'); cl(8, c.sock || '#f1f1ee'); cl(14, c.helmet || '#f4f4f4');
         set(3, sk, 0.80); set(4, c.arm || sk, 0.80); set(5, c.glove || '#1b1d22', 0.8); set(6, sk, 0.80); set(7, c.leg || sk, 0.80); set(9, c.shoe || '#f3f3f1', 0.8); set(10, '#141518'); set(11, '#24272d'); set(12, c.hair || '#2b211b'); set(34, c.hair || '#2b211b'); set(13, '#191b1f'); set(15, '#0d0e10'); set(17, '#141619'); set(16, J, 0.30); C.set('#5d7488'); P[48] = P[48] * 0.6 + C.r * 0.6; P[49] = P[49] * 0.6 + C.g * 0.6; P[50] = P[50] * 0.6 + C.b * 0.6;
-        set(18, c.bike || '#20242c', 0.86); set(19, c.bike2 || '#d5d9df', 0.8); set(20, '#0e0f11'); set(21, c.tape || '#15171a', 0.9); set(22, c.saddle || '#111215', 0.9); set(23, '#101113'); set(24, c.rim || '#0f1012'); set(25, '#b4bac2'); set(26, c.bottle || '#dfe3e6', 0.8); set(27, '#e9eef2', 0.5); set(28, '#ff1a12', 1.2); set(29, '#4c5058'); set(30, '#33363c'); set(31, '#121316'); set(32, '#0a0b0d'); set(33, '#17191d');
+        set(18, c.bike || '#20242c', 0.86); set(19, c.bike2 || '#d5d9df', 0.8); set(20, '#0e0f11'); set(21, c.tape || '#15171a', 0.9); set(22, c.saddle || '#111215', 0.9); set(23, '#1d1e20'); set(24, c.rim || '#121316'); set(25, '#b4bac2'); set(26, c.bottle || '#dfe3e6', 0.8); set(27, '#e9eef2', 0.5); set(28, '#ff1a12', 1.2); set(29, '#4c5058'); set(30, '#33363c'); set(31, '#121316'); set(32, '#0a0b0d'); set(33, '#17191d');
         if (c.ghost) for (let i = 0; i < NP; i++) set(i, c.ghost); return R;
       },
       setMap(tx) { U.tKit.value = tx || white(); return R; }, setOpt(b) { U.uOpt.value = b | 0; return R; },
