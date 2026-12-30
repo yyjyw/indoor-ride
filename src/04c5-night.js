@@ -36,7 +36,7 @@ float h1( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( 
   const FLOOR_MAP = `
  float t3d = length( vViewPosition ), ax = abs( vRd.x ), sd = vRd.x < 0.0 ? - 1.0 : 1.0, hz = vRd.z; vec2 rm = vRd.xy, wp = vT3w + uRkO, rr = vec2( rm.x * 0.6 - rm.y * 0.8, rm.x * 0.8 + rm.y * 0.6 ), g0 = dFdx( rm ), g1 = dFdy( rm ), r0 = vec2( g0.x * 0.6 - g0.y * 0.8, g0.x * 0.8 + g0.y * 0.6 ), r1 = vec2( g1.x * 0.6 - g1.y * 0.8, g1.x * 0.8 + g1.y * 0.6 );
  float fx = max( abs( g0.x ) + abs( g1.x ), 1e-4 ), fy = max( abs( g0.y ) + abs( g1.y ), 1e-4 ), gl = 0.0, t3h = 0.72; vec2 mt2 = vec2( 0.0 ); vec4 nz = texture2D( tRk, wp / 26.0 ), nb = texture2D( tRk, wp / 130.0 ), nf = texture2D( tRk, rr / 4.8 ); vec3 c, rl = vec3( 0.0, 0.0, 1.0 ); vec4 sg = vec4( g0.y, sd * g0.x, g1.y, sd * g1.x );
- float wet = smoothstep( 0.40, 0.56, nz.g * 0.50 + nb.g * 0.50 + 0.10 * ( nf.g - 0.5 ) ) * step( ax, 4.43 );      // 물기가 남은 자리
+ float wet = smoothstep( 0.33, 0.52, nz.g * 0.50 + nb.g * 0.50 + 0.10 * ( nf.g - 0.5 ) ) * step( ax, 4.43 );      // 물기가 남은 자리
  if ( vRd.w > 0.5 || ( ax >= 4.42 && ax < 4.62 ) ) {      // 경계석
   vec2 u = vec2( rm.y, vRd.w > 0.5 ? hz : ax - 4.4 ); c = textureGrad( tSA, vec3( u, 0.0 ), sg.xy, sg.zw ).rgb * 5.0 * vec3( 0.33, 0.325, 0.315 ) * ( 0.8 + 0.4 * nz.g ) * ( 1.0 - 0.6 * bx( mod( rm.y, 1.0 ), 0.0, 0.012, fy ) ) * ( vRd.w > 0.5 ? 0.55 + 0.45 * smoothstep( 0.0, 0.12, hz ) : 1.0 );
  } else if ( ax < 4.42 ) {      // 차도
@@ -48,7 +48,7 @@ float h1( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( 
    float dy = mod( rm.y + 6.0, 20.0 ) - 0.3, dr = bx( dy, - 0.26, 0.26, fy ) * bx( ax, 4.09, 4.38, fx ); q = mix( q, vec3( 0.06, 0.058, 0.055 ) * ( 1.0 - 0.94 * bx( mod( dy, 0.065 ), 0.0, 0.036, fy ) ), dr ); c = mix( c * ( 1.0 - 0.35 * bx( ax, 4.03, 4.06, fx ) ), q, kg ); }
   { float mk = floor( rm.y / 30.0 ); vec2 q = rm - vec2( ( h1( vec3( mk, 1.0, 7.0 ) ) - 0.5 ) * 4.6, 30.0 * mk + 6.0 + 18.0 * h1( vec3( mk, 9.0, 3.0 ) ) ); float r = length( q ), fw = max( fx, fy ), k = smoothstep( 0.35 + fw, 0.35, r ); if ( k > 0.0 ) { vec2 e = mod( q, 0.09 ); float t = max( bx( e.x, 0.0, 0.03, fx ), bx( e.y, 0.0, 0.03, fy ) ) * step( r, 0.28 );
     c = mix( c, vec3( 0.075, 0.07, 0.065 ) * ( 0.7 + 0.8 * t ) * ( 1.0 - 0.75 * smoothstep( fw, 0.0, abs( r - 0.305 ) - 0.006 ) ), k ); gl = k * 0.6; } }
-  c *= 1.0 - 0.42 * wet;
+  c *= 0.84 - 0.40 * wet;
  } else {      // 보도: 가로수·가로등이 서는 띠, 걷는 길, 점자 유도 블록
   float kt = bx( ax, 7.5, 7.8333, fx ) * step( ax, 9.9 ), z1 = step( 6.0, ax ); vec2 u = vec2( rm.y, ax ); float m = z1 > 0.5 ? 2.4 : 1.6; vec3 uv = vec3( u / m, z1 > 0.5 ? 11.0 : 10.0 ); vec4 g = sg / m; vec3 tn = z1 > 0.5 ? vec3( 0.27, 0.262, 0.245 ) : vec3( 0.165, 0.16, 0.155 );
   if ( kt > 0.5 ) { m = 2.0; uv = vec3( vec2( rm.y, ax - 7.5 ) / m, 12.0 ); g = sg / m; tn = vec3( 0.52, 0.36, 0.075 ); }
@@ -69,6 +69,7 @@ float h1( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( 
   // 가게 앞에 번지는 빛: 세로로 선 밝은 면(높이 3.9 m)이 바닥을 비추는 몫
   float d1 = max( ${FR.toFixed(1)} - ax, 0.05 ), d2 = ${FR.toFixed(1)} + ax; vec3 E = t3em( sd, rm.y, 1.8, clamp( log2( d1 ) + 0.3, 0.0, 3.0 ) ).rgb * ( 0.5 - 0.5 * d1 / sqrt( d1 * d1 + 15.2 ) ) * step( ax, ${FR.toFixed(1)} ) + t3em( - sd, rm.y, 1.8, 3.0 ).rgb * ( 0.5 - 0.5 * d2 / sqrt( d2 * d2 + 15.2 ) );
   { vec2 q = vec2( rm.x - uHd.x, mod( rm.y - uHd.y + uLen * 0.5, uLen ) - uLen * 0.5 ); float w = 0.42 + 0.11 * max( q.y, 0.0 ); E += vec3( 1.0, 0.97, 0.90 ) * uHd.z * step( 0.6, q.y ) * exp( - q.x * q.x / ( w * w ) ) * exp( - pow( ( q.y - 5.2 ) / 3.4, 2.0 ) ); }      // 내 전조등
+  { float el = dot( E, vec3( 0.3333 ) ); E = max( el + ( E - el ) * 1.35, 0.0 ) * ( ax < 4.42 ? 1.7 : 1.4 ); }
   t3Em = diffuseColor.rgb * E;
   // 길바닥에 비치는 것: 가게와 간판(위아래로 길게 번진다), 하늘, 가로등
   float k = ax < 4.42 ? mix( 0.32, 1.0, wet ) : gl; if ( gl > 0.3 ) k = gl; float ty = ( ( R.x < 0.0 ? - 1.0 : 1.0 ) * ${FR.toFixed(1)} - rm.x ) / ( abs( R.x ) < 0.01 ? ( R.x < 0.0 ? - 0.01 : 0.01 ) : R.x ), yh = rm.y + R.y * ty, hh = R.z * ty, fd = 1.0 - smoothstep( 90.0, 190.0, ty );
@@ -76,7 +77,7 @@ float h1( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( 
 #ifndef T3_NOD
   if ( wet > 0.02 ) { vec4 w = t3em( R.x, yh, min( hh, 15.5 ), clamp( l0 - 0.8, 0.0, 2.0 ) ); rf = mix( rf, w.rgb + ( 1.0 - w.a ) * 0.06 * vec3( 0.55, 0.75, 1.15 ), wet * 0.75 ); }
 #endif
-  t3Em += rf * fd * fr * k + vec3( 0.030, 0.040, 0.060 ) * fr * k;
+  { float f2 = ax < 4.42 ? 0.05 + 0.95 * pow( 1.0 - nv, 2.6 ) : fr, rl2 = dot( rf, vec3( 0.3333 ) ); rf = max( rl2 + ( rf - rl2 ) * 1.25, 0.0 ); t3Em += rf * fd * f2 * k * 1.25 + vec3( 0.012, 0.014, 0.018 ) * fr * k; }
   { float al = ax < 4.42 ? mix( 0.36, 0.13, wet ) : 0.34, a2 = al * al, tq = ( ${T3_LAMP.h.toFixed(1)} - hz ) / R.z, yq = rm.y + R.y * tq, s = 0.0; for ( int i = 0; i < 2; i ++ ) { float ph = i == 0 ? 0.0 : ${(T3_LAMP.d / 2).toFixed(1)}; vec3 L = vec3( ( i == 0 ? - 1.0 : 1.0 ) * ${T3_LAMP.x.toFixed(2)} - rm.x, floor( ( yq - ph ) / ${T3_LAMP.d.toFixed(1)} + 0.5 ) * ${T3_LAMP.d.toFixed(1)} + ph - rm.y, ${T3_LAMP.h.toFixed(1)} - hz ), I = t3lv( L ); float i0 = length( I ); L = normalize( L ); vec3 H = normalize( L + V ); float nh = max( dot( N, H ), 0.0 ), nl = max( L.z, 0.01 ), q = nh * nh * ( a2 - 1.0 ) + 1.0;
     s += a2 / ( 3.1416 * q * q ) * 0.5 / mix( 2.0 * nl * nv, nl + nv, al ) * ( 0.03 + 0.97 * pow( 1.0 - max( dot( V, H ), 0.0 ), 5.0 ) ) * i0 * nl; }
    t3Em += uLmC * s * ( ax < 4.42 ? 1.0 : 0.35 ); } }`;
@@ -122,7 +123,7 @@ vec3 t3room( float k, vec2 p, vec3 d, vec3 b, float cd ) { float tx = ( ( d.x > 
  if ( fc < 4 ) { if ( cov > 0.003 ) { float F0 = 0.045 + 0.955 * pow( 1.0 - ci, 5.0 ), tt = 20.4 / d.z, h2 = v + d.y * tt; vec3 X = cross( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), vZv.xyz ), Y = mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), rw; vec3 ex = fc == 0 ? X : fc == 1 ? - vZv.xyz : fc == 2 ? vZv.xyz : - X, ez = fc == 0 ? vZv.xyz : fc == 1 ? X : fc == 2 ? - X : - vZv.xyz;
     vec3 rf = envR( ( vec4( ex * d.x + Y * d.y + ez * d.z, 0.0 ) * viewMatrix ).xyz, 0.12 ); if ( fc == 0 && front > 0.5 ) { vec4 o = t3em( - sd, vQ.w - sd * d.x * tt, min( h2, 15.5 ), clamp( log2( tt * 0.04 ), 0.0, 3.0 ) ); rf = mix( rf, o.rgb + 0.015, o.a * ( 1.0 - smoothstep( 13.0, 16.0, h2 ) ) * ( 1.0 - smoothstep( 120.0, 260.0, tt ) ) ); }
     t3Em += cov * ( 1.0 - fr ) * mix( ic, rf, min( F0, 0.72 ) ); al = mix( al, mix( vec3( 0.008 ), fcol, fr ), cov ); t3Rl = mix( t3Rl, vec3( 0.0, 0.0, 1.0 ), cov ); }
-  if ( front > 0.5 ) { vec3 q = t3em( sd, vQ.w, 3.5, 1.2 ).rgb; t3Em += al * q * exp( - abs( v - 3.45 ) * 0.9 ) * 0.22; } }      // 간판이 벽을 비추는 빛
+  if ( front > 0.5 ) { vec3 q = t3em( sd, vQ.w, 3.5, 1.2 ).rgb; t3Em += al * q * exp( - abs( v - 3.45 ) * 0.9 ) * 0.4; } }      // 간판이 벽을 비추는 빛
  t3Rl.z = sqrt( max( 0.05, 1.0 - dot( t3Rl.xy, t3Rl.xy ) ) ); diffuseColor.rgb = al;
 `;
   const BLD_NOR = `#include <normal_fragment_maps>
@@ -233,8 +234,8 @@ vec3 t3room( float k, vec2 p, vec3 d, vec3 b, float cd ) { float tx = ( ( d.x > 
   // 하늘 사진이 정한 빛을 거리의 빛으로 고친다(photoLight 의 끝): 하늘은 건물 사이로만 보이고, 옆은 가게의 불빛, 아래는 불빛을 받은 바닥
   function light(T, S, sky) {
     const H = T.hzU.value, sh = T.probe.sh.coefficients, N = 600, C = [1.0, 0.82, 0.60], e0 = 0.42 * Math.PI; for (const c of sh) c.set(0, 0, 0);
-    for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996323, x = Math.cos(a) * r, z = Math.sin(a) * r, k = sky(x, y, z).map(v => v * 0.42), L = y > 0.72 ? k.map(v => v * 1.6) : y > 0.26 ? [0.072, 0.066, 0.060].map((q, t) => q + 0.4 * k[t]) : y > -0.02 ? [0.34, 0.285, 0.225] : [0.060, 0.050, 0.040], Bs = [0.282095, 0.488603 * y, 0.488603 * z, 0.488603 * x, 1.092548 * x * y, 1.092548 * y * z, 0.315392 * (3 * z * z - 1), 1.092548 * x * z, 0.546274 * (x * x - y * y)]; for (let q = 0; q < 9; q++) { const w = Bs[q] * 4 * Math.PI / N; sh[q].x += L[0] * w; sh[q].y += L[1] * w; sh[q].z += L[2] * w; } }
-    T.sun.color.setRGB(C[0] * e0, C[1] * e0, C[2] * e0); T.sun.intensity = 1; Object.assign(U.uLmC.value, { x: C[0] * e0, y: C[1] * e0, z: C[2] * e0 }); H[5].set(1 / 900, 1.15, LN); T.layA = 0.5; for (let k = 0; k < 5; k++) H[k].multiplyScalar(0.42); T.skyPU.uK.value *= 0.40; T.fogL.multiplyScalar(0.42); T.rd.toneMappingExposure = 2.25 * 1.72; T.mBright.uniforms.uTh.value.set(1.8, 6.0);
+    for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996323, x = Math.cos(a) * r, z = Math.sin(a) * r, k = sky(x, y, z).map(v => v * 0.16), L = y > 0.72 ? k.map(v => v * 1.6) : y > 0.26 ? [0.072, 0.066, 0.060].map((q, t) => q + 0.4 * k[t]) : y > -0.02 ? [0.27, 0.225, 0.18] : [0.060, 0.050, 0.040], Bs = [0.282095, 0.488603 * y, 0.488603 * z, 0.488603 * x, 1.092548 * x * y, 1.092548 * y * z, 0.315392 * (3 * z * z - 1), 1.092548 * x * z, 0.546274 * (x * x - y * y)]; for (let q = 0; q < 9; q++) { const w = Bs[q] * 4 * Math.PI / N; sh[q].x += L[0] * w; sh[q].y += L[1] * w; sh[q].z += L[2] * w; } }
+    T.sun.color.setRGB(C[0] * e0, C[1] * e0, C[2] * e0); T.sun.intensity = 1; Object.assign(U.uLmC.value, { x: C[0] * e0, y: C[1] * e0, z: C[2] * e0 }); H[5].set(1 / 900, 1.15, LN); T.layA = 0.5; for (let k = 1; k < 5; k++) H[k].multiplyScalar(0.10); H[0].set(0.072, 0.052, 0.037); H[5].x = 1 / 400; T.skyPU.uK.value *= 0.085; T.fogL.setRGB(0.072, 0.052, 0.037); T.rd.toneMappingExposure = 2.25 * 1.72; T.mBright.uniforms.uTh.value.set(1.8, 6.0);
   }
   // 그림자: 가장 가까운 등에서 똑바로 내려다본 원근 그림(땅에서는 어디나 1.6 cm 간격, 둘레 16 m). 등에서 멀어질수록 그림자가 바깥으로 길어진다
   function shadow(T) {
