@@ -2,7 +2,8 @@
    assets/ 폴더의 하늘 사진·촬영 질감을 내려받아 고급 3D 화면에 쓴다. 자료를 못 받으면(인터넷 없이 처음 열 때, 파일로 직접 열 때) 코드로 그린 예전 화면이 나온다.
    빛의 단위: 햇빛과 하늘빛을 함께 받는 평평한 흰 땅의 밝기 = 1. 재질의 색은 실제 반사율(마른 아스팔트 0.12, 풀 0.05~0.1)에 가깝게 둔다.
    하늘(T3_SKIES, tools/make_sky.py 가 만든다): el 해 높이(도), k 배경 그림의 가장 밝은 값, sun 해를 마주 본 면이 받는 빛, sh 하늘과 땅에서 오는 빛(구면 조화 9개), hz 지평선 둘레의 빛 32칸(가운데 = 해가 있는 쪽) */
-const T3_AIRY = { morning: 1700, soft: 3400, coast: 3800, sunset: 2800, rain: 750, fog: 130 };      // 공기의 맑기: 이만큼 먼 것이 1/e 만 남는다(m, 없으면 4,200)
+const T3_AIRY = { morning: 1700, soft: 2900, coast: 3100, sunset: 2600, rain: 750, fog: 130 };      // 공기의 맑기: 이만큼 먼 것이 1/e 만 남는다(m, 없으면 3,300)
+const T3_GLOW = 0.30;      // 해 쪽 지평선의 공기가 더 밝은 정도(지평선 평균 밝기에 대한 비율)
 const T3_SKYSET = { river: 'day', hills: 'coast', alpine: 'day', blossom: 'day', forest: 'soft', coast: 'coast' };
 const T3_AV = /*@@ASSETS@@*/{};      // 파일마다 내용의 해시(build.py 가 채운다). 주소 뒤에 붙여서, 한 번 받은 그림은 내용이 바뀌기 전까지 다시 받지 않는다(sw.js)
 const T3Photo = {
@@ -62,9 +63,11 @@ const T3_AGX = T3_GRF + 'vec3 CustomToneMapping( vec3 color ) {\n const mat3 mi 
   ' const mat3 mo = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 );\n' +
   ' vec3 v = clamp( ( log2( max( mi * ( color * toneMappingExposure ), 1e-6 ) ) + 12.47393 ) / 16.5, 0.0, 1.0 ), v2 = v * v, v4 = v2 * v2;\n' +
   ' v = 15.5 * v4 * v2 - 40.14 * v4 * v + 31.96 * v4 - 6.868 * v2 * v + 0.4298 * v2 + 0.1191 * v - 0.00232;\n' +
-  ' v = pow( max( v, 0.0 ), vec3( 1.32, 1.31, 1.30 ) ); float l = dot( v, vec3( 0.2126, 0.7152, 0.0722 ) ); v = mo * ( l + ( v - l ) * 1.30 );\n return pow( t3gr( v ), vec3( 2.2 ) );\n}';
+  ' v = pow( max( v, 0.0 ), vec3( 1.32, 1.31, 1.30 ) ); float l = dot( v, vec3( 0.2126, 0.7152, 0.0722 ) ); v = mo * ( l + ( v - l ) * 1.30 );\n return pow( max( t3gr( v ) + ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 255.0, 0.0 ), vec3( 2.2 ) );\n}';      // 끝에 아주 옅은 잡음: 먼 공기와 하늘의 고운 색 변화가 띠로 끊기지 않는다
 // 안개(먼 공기의 빛): 보는 방향의 지평선 하늘빛(uHz 0~4)으로 물든다. 색 변환 전에 섞어야 먼 것이 하늘과 같은 색으로 녹는다. uHz[5] = (짙기 1/m, 곡선, 0). 짙기가 0 이면 예전처럼 시작·끝 거리로
 const T3_HZ = 'vec3 t3hz( vec3 d ) { vec2 q = normalize( d.xz + vec2( 1e-5, 0.0 ) ); return uHz[ 0 ] - uHz[ 1 ] * q.y + uHz[ 2 ] * q.x + uHz[ 3 ] * ( q.y * q.y - q.x * q.x ) - uHz[ 4 ] * ( 2.0 * q.x * q.y ); }\n';
+// 공기를 지나며 섞이는 정도(t3fg, 색마다): 맑은 날일수록 파란빛이 먼저 흩어져 먼 숲과 산이 푸르스름해진 뒤에 지평선 빛으로 녹는다. 짙은 안개·비는 색에 상관없이 고르게 가린다
+const T3_FOGF = 'vec3 t3fg( float d ) { float s = clamp( 1.0 - uHz[ 5 ].x * 900.0, 0.0, 1.0 ); return 1.0 - exp( - pow( d * uHz[ 5 ].x * ( 1.0 + s * vec3( - 0.24, 0.0, 0.36 ) ), vec3( uHz[ 5 ].y ) ) ); }\n';
 const T3_PSKY_FS = 'uniform sampler2D tSky; uniform float uK, uAz, uTime, uFg; uniform vec3 uSun, uSunC, uHz[ 6 ]; varying vec3 vDir;\n' + T3_HZ +
   'void main() { vec3 d = normalize( vDir ); float el = asin( clamp( d.y, -1.0, 1.0 ) ), sd = max( dot( d, uSun ), 0.0 );\n' +
   ' vec3 c = pow( texture2D( tSky, vec2( fract( atan( d.x, - d.z ) / 6.283185307 + 0.5 - uAz ), clamp( ( 1.570796327 - el ) / 1.675516082, 0.001, 0.999 ) ) ).rgb, vec3( 2.2 ) ) * uK;\n' +
@@ -79,18 +82,18 @@ const T3_LAMP_FA = '\n float t3sf = 1.0; vec3 t3lc = directLight.color, t3lr = v
 const T3_LAMP_FB = '\n { float l = length( t3lr ); if ( l > 1e-4 ) { directLight.direction = t3lr / l; directLight.color = t3lc * l; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } }\n';
 
 // 물: 물결마다 하늘 사진을 비추고, 낮은 각도에는 건너편 기슭의 어두운 숲이 비친다. 안개는 화소마다 계산한다(아주 큰 판이라 꼭짓점 값으로는 틀린다)
-const T3_PWATER_FS = 'uniform sampler2D tSky, tW; uniform float uK, uAz, uBank, uChop; uniform vec3 uSun, uSunC, uDeep, uBankC, uHz[ 6 ]; uniform vec2 uO0, uO1, uO2, uO3; varying vec3 vW;\n' + T3_HZ +
+const T3_PWATER_FS = 'uniform sampler2D tSky, tW; uniform float uK, uAz, uBank, uChop; uniform vec3 uSun, uSunC, uDeep, uBankC, uHz[ 6 ]; uniform vec2 uO0, uO1, uO2, uO3; varying vec3 vW;\n' + T3_HZ + T3_FOGF +
   T3_WAVE.map((w, k) => 'const vec3 W' + k + ' = vec3(' + Math.cos(w[1]).toFixed(5) + ', ' + Math.sin(w[1]).toFixed(5) + ', ' + (1 / w[0]).toFixed(6) + ');').join('\n') + '\n' +
   'vec2 wu( vec3 w, vec2 o ) { return vec2( vW.x * w.x + vW.z * w.y, vW.z * w.x - vW.x * w.y ) * w.z + o; }\nvec2 ws( vec3 w, vec2 o, float b ) { vec2 s = texture2D( tW, wu( w, o ), b ).rg * 2.0 - 1.0; return vec2( s.x * w.x - s.y * w.y, s.x * w.y + s.y * w.x ); }\n' +
   'vec3 sky( vec3 d ) { float el = asin( clamp( d.y, 0.0, 1.0 ) ); return pow( texture2D( tSky, vec2( fract( atan( d.x, - d.z ) / 6.283185307 + 0.5 - uAz ), clamp( ( 1.570796327 - el ) / 1.675516082, 0.001, 0.999 ) ) ).rgb, vec3( 2.2 ) ) * uK; }\n' +
   'void main() { vec3 V = cameraPosition - vW; float dist = length( V ); V /= dist; if ( uBank > 0.5 && dist > 1050.0 ) discard;\n' +
-  ' float g = smoothstep( 0.34, 0.66, texture2D( tW, wu( W3, uO3 ) ).b * 0.6 + texture2D( tW, wu( W3, uO3 ) * 3.1 + 0.37 ).b * 0.4 ), am = uChop * ( 0.4 + 0.9 * g );\n' +
+  ' float g = smoothstep( 0.34, 0.66, texture2D( tW, wu( W3, uO3 ) ).b * 0.6 + texture2D( tW, wu( W3, uO3 ) * 3.1 + 0.37 ).b * 0.4 ), am = uChop * ( 0.4 + 0.9 * g ) * ( 1.0 - 0.5 * smoothstep( 30.0, 420.0, dist ) );\n' +
   ' vec2 s = ( ws( W0, uO0, -0.5 ) * 0.10 + ws( W1, uO1, -0.5 ) * 0.17 + ws( W2, uO2, 0.0 ) * 0.22 ) * am;\n' +
   ' vec3 N = normalize( vec3( - s.x, 1.0, - s.y ) ); float nv = max( dot( N, V ), 0.02 ); vec3 R = reflect( - V, N ); R.y = abs( R.y ) + 0.05 * am * smoothstep( 20.0, 220.0, dist ); R = normalize( R );\n' +      // 멀리서는 잔물결이 뭉개져 하늘의 조금 높은 곳이 비친다
   ' float fr = 0.02 + 0.98 * pow( 1.0 - nv, 5.0 ); fr = mix( fr, min( fr, 0.62 ), smoothstep( 30.0, 300.0, dist ) );\n' +
-  ' vec3 rf = sky( R ); rf = mix( rf, t3hz( R ), exp( - R.y * 14.0 ) * 0.6 ); float bk = uBank * smoothstep( 0.17, 0.05, R.y + ( texture2D( tW, vec2( atan( R.x, - R.z ) * 1.9, 0.31 ) ).b - 0.5 ) * 0.16 ); rf = mix( rf, uBankC, bk * 0.85 );\n' +
-  ' vec3 H = normalize( V + uSun ); float nh = max( dot( N, H ), 0.0 ); vec3 c = mix( uDeep * ( 1.0 + 0.5 * clamp( dot( s, uSun.xz ) * 4.0, -0.5, 0.8 ) ), rf, fr ) + uSunC * ( pow( nh, 700.0 ) * 9.0 + pow( nh, 90.0 ) * 0.10 ) * ( 0.3 + 0.7 * g );\n' +
-  ' gl_FragColor = vec4( mix( c, t3hz( - V ), 1.0 - exp( - pow( dist * uHz[ 5 ].x, uHz[ 5 ].y ) ) ), 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+  ' vec3 rf = sky( R ); rf = mix( rf, t3hz( R ), exp( - R.y * 14.0 ) * 0.6 ); float bt = mix( 0.06, 0.20, smoothstep( 12.0, 170.0, dist ) ), bk = uBank * smoothstep( bt, bt * 0.3, R.y + ( texture2D( tW, vec2( atan( R.x, - R.z ) * 1.9, 0.31 ) ).b - 0.5 ) * 0.16 ); rf = mix( rf, uBankC, bk * 0.85 );\n' +
+  ' vec3 H = normalize( V + uSun ); float nh = max( dot( N, H ), 0.0 ); vec3 c = mix( uDeep * ( 1.0 + 0.5 * clamp( dot( s, uSun.xz ) * 4.0, -0.5, 0.8 ) ), rf, fr ) + uSunC * ( pow( nh, 700.0 ) * 9.0 + pow( nh, 90.0 ) * 0.10 + pow( nh, 240.0 ) * 1.1 * smoothstep( 40.0, 320.0, dist ) ) * ( 0.3 + 0.7 * g );\n' +
+  ' gl_FragColor = vec4( mix( c, t3hz( - V ), t3fg( dist ) ), 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
 Object.assign(T3, {
   // three.js 의 셰이더 조각을 고친다(재질을 만들기 전에 한 번)
@@ -99,9 +102,9 @@ Object.assign(T3, {
     C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 ACESFilmicToneMapping( vec3 color ) {', 'vec3 ACESFilmicToneMapping( vec3 color ) {\n' + T3_GRADE).replace('vec3 CustomToneMapping( vec3 color ) { return color; }', T3_AGX);
     C.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogC; uniform vec3 fogColor, uHz[ 6 ];\n' + T3_HZ + T3_LAMP_VP + '#endif';
     C.fog_vertex = '#ifdef USE_FOG\n vFogDepth = length( mvPosition.xyz ); vFogC = uHz[ 5 ].x > 0.0 ? t3hz( mvPosition.xyz * mat3( viewMatrix ) ) : fogColor;\n' + T3_LAMP_VS + '#endif';
-    C.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 uHz[ 6 ]; varying vec3 vFogC; varying float vFogDepth; uniform float fogNear, fogFar;\n#ifndef T3_LPX\n varying vec3 vLpR, vLpD;\n#endif\n uniform vec3 uLp[ 14 ];\n#endif'; C.fog_fragment = '';
+    C.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 uHz[ 6 ]; varying vec3 vFogC; varying float vFogDepth; uniform float fogNear, fogFar;\n#ifndef T3_LPX\n varying vec3 vLpR, vLpD;\n#endif\n uniform vec3 uLp[ 14 ];\n' + T3_FOGF + '#endif'; C.fog_fragment = '';
     { const s = C.lights_fragment_begin, a = 'getDirectionalLightInfo( directionalLight, directLight );', b = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]', c = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', i = s.indexOf(a), j = s.indexOf(b, i), k = s.indexOf(c, j); if (i > 0 && j > i && k > j) C.lights_fragment_begin = s.slice(0, i) + a + T3_LAMP_FA + s.slice(i + a.length, j) + s.slice(j, k).replace('directLight.color *= ', 'float t3sw = ').replace(/#endif\s*$/, ' directLight.color *= mix( 1.0, t3sw, t3sf );\n#endif\n') + c + T3_LAMP_FB + s.slice(k + c.length); }
-    C.tonemapping_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = mix( gl_FragColor.rgb, vFogC, uHz[ 5 ].x > 0.0 ? 1.0 - exp( - pow( vFogDepth * uHz[ 5 ].x, uHz[ 5 ].y ) ) : smoothstep( fogNear, fogFar, vFogDepth ) );\n#endif\n' + C.tonemapping_fragment;
+    C.tonemapping_fragment = '#ifdef USE_FOG\n gl_FragColor.rgb = mix( gl_FragColor.rgb, vFogC, uHz[ 5 ].x > 0.0 ? t3fg( vFogDepth ) : vec3( smoothstep( fogNear, fogFar, vFogDepth ) ) );\n#endif\n' + C.tonemapping_fragment;
     // 모든 재질이 안개색(uHz)을 함께 쓰게 한다: onBeforeCompile 에 무엇을 넣든 그 뒤에 덧붙인다
     const P = THREE.Material.prototype, add = sh => { sh.uniforms.uHz = hz; sh.uniforms.uLp = lp; sh.uniforms.tShD = sd; };
     Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { return this._obc || add; }, set(f) { this._ob0 = f; this._obc = function (sh, rd) { f.call(this, sh, rd); add(sh); }; } });
@@ -121,13 +124,15 @@ Object.assign(T3, {
     this.sun.intensity = 1; { const k = clamp(sd.y * 1.7, 0.28, 1), G = this.pgU(); G.uPq.value.y = 0.075 * k; G.uPq.value.z = k * k; G.uMk.value.w = 0.013 * k; }      // 해가 낮으면 작은 요철도 크게 드러난다
     // 구면 조화 계수를 방위 az 만큼 돌린다: 고르게 뿌린 방향에서 읽어 다시 맞춘다
     { const Y = (x, y, z) => [0.282095, 0.488603 * y, 0.488603 * z, 0.488603 * x, 1.092548 * x * y, 1.092548 * y * z, 0.315392 * (3 * z * z - 1), 1.092548 * x * z, 0.546274 * (x * x - y * y)], N = 600, c = Math.cos(az), s = Math.sin(az), o = this.probe.sh.coefficients; for (const v of o) v.set(0, 0, 0);
-      for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996323, x = Math.cos(a) * r, z = Math.sin(a) * r, A = Y(x * c + z * s, y, z * c - x * s), B = Y(x, y, z), L = [0, 0, 0]; for (let k = 0; k < 9; k++) for (let q = 0; q < 3; q++) L[q] += S.sh[k][q] * A[k]; const lm = L[0] * 0.2126 + L[1] * 0.7152 + L[2] * 0.0722; for (let q = 0; q < 3; q++) L[q] = (L[q] + (lm - L[q]) * 0.45) * 0.94; for (let k = 0; k < 9; k++) { const w = B[k] * 4 * Math.PI / N; o[k].x += L[0] * w; o[k].y += L[1] * w; o[k].z += L[2] * w; } } }
+      for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996323, x = Math.cos(a) * r, z = Math.sin(a) * r, A = Y(x * c + z * s, y, z * c - x * s), B = Y(x, y, z), L = [0, 0, 0]; for (let k = 0; k < 9; k++) for (let q = 0; q < 3; q++) L[q] += S.sh[k][q] * A[k]; const lm = L[0] * 0.2126 + L[1] * 0.7152 + L[2] * 0.0722; for (let q = 0; q < 3; q++) L[q] = (L[q] + (lm - L[q]) * 0.30) * 0.94; for (let k = 0; k < 9; k++) { const w = B[k] * 4 * Math.PI / N; o[k].x += L[0] * w; o[k].y += L[1] * w; o[k].z += L[2] * w; } } }
     // 지평선 하늘빛을 방위의 삼각함수 다섯 개로 줄인다
     { const n = S.hz.length; for (let k = 0; k < 5; k++) H[k].set(0, 0, 0); S.hz.forEach((c, i) => { const f = (i + 0.5) / n * 2 * Math.PI - Math.PI + az, b = [1, 2 * Math.cos(f), 2 * Math.sin(f), 2 * Math.cos(2 * f), 2 * Math.sin(2 * f)]; for (let k = 0; k < 5; k++) { H[k].x += c[0] * b[k] / n; H[k].y += c[1] * b[k] / n; H[k].z += c[2] * b[k] / n; } }); }
-    const wet = !!(tod && tod.road), mist = !!(tod && tod.fog[0] < 0.3), Eg = [0, 1, 2].map(k => (S.sun[k] * sd.y + S.sky[k]) / Math.PI);
+    const wet = !!(tod && tod.road), mist = !!(tod && tod.fog[0] < 0.3);
+    if (!wet && !mist && !this.city) { const l = H[0].x * 0.2126 + H[0].y * 0.7152 + H[0].z * 0.0722, m = Math.max(S.sun[0], S.sun[1], S.sun[2], 1e-3), g = T3_GLOW * l, c1 = Math.cos(az), s1 = Math.sin(az), c2 = Math.cos(2 * az), s2 = Math.sin(2 * az), B = [0.375, 0.5 * c1, 0.5 * s1, 0.125 * c2, 0.125 * s2]; for (let k = 0; k < 5; k++) { H[k].x += g * B[k] * S.sun[0] / m; H[k].y += g * B[k] * S.sun[1] / m; H[k].z += g * B[k] * S.sun[2] / m * 0.92; } }      // 해가 있는 쪽의 공기는 햇빛을 앞으로 흩어 더 밝고 따뜻하다
+    const Eg = [0, 1, 2].map(k => (S.sun[k] * sd.y + S.sky[k]) / Math.PI);
     if (wet) { this.matR.specular.setScalar(0); this.matR.color.setScalar(1); const w = { river: 0.8, hills: 0.7, alpine: 0.35, blossom: 0.9, forest: 1, coast: 0.25 }[rt.def.theme] || 0; this.wetK.value.set(0.026 * Eg[0], 0.036 * Eg[1], 0.020 * Eg[2], rt.def.scene === 'causeway' ? 0 : w); } else this.wetK.value.w = -1;
     if (!wet) { this.matR.specular.setScalar(0.035); this.matR.shininess = 14; this.wetU.value = 0.07; this.wetC.value.setRGB(H[0].x, H[0].y, H[0].z); }      // 마른 아스팔트: 낮은 각도에서만 하늘빛이 옅게 돈다
-    H[5].set(1 / (T3_AIRY[name] || 4200), 1.15, 0); const F = this.fogL; F.setRGB(H[0].x, H[0].y, H[0].z);
+    H[5].set(1 / (T3_AIRY[name] || 3300), 1.15, 0); const F = this.fogL; F.setRGB(H[0].x, H[0].y, H[0].z);
     const U = this.skyPU; U.tSky.value = tx; U.uK.value = S.k; U.uAz.value = az / (2 * Math.PI); U.uSun.value.copy(sd); U.uSunC.value.setRGB(S.sun[0] / 3, S.sun[1] / 3, S.sun[2] / 3); if (wet || mist) U.uSunC.value.setScalar(0); U.uFg.value = mist ? 1 : 0;
     if (P.water) {      // 물
       if (!this.waterP) { const v = () => ({ value: new THREE.Vector2() }), W = this.waterPU = { tSky: { value: null }, tW: { value: null }, uK: { value: 1 }, uAz: { value: 0 }, uBank: { value: 1 }, uChop: { value: 1 }, uSun: { value: sd }, uSunC: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uBankC: { value: new THREE.Color() } }; for (let k = 0; k < 4; k++) W['uO' + k] = this.waterU['uO' + k]; this.waterP = new THREE.ShaderMaterial({ uniforms: W, vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: T3_PWATER_FS, fog: false }); }
