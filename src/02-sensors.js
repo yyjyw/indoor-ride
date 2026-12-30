@@ -141,7 +141,7 @@ const Sensors = {
       if (this.prevCrank && time !== this.prevCrank.time) {
         const dRev = (revs - this.prevCrank.revs) & 0xFFFF, dT = ((time - this.prevCrank.time) & 0xFFFF) / 1024;
         const rpm = dT > 0 ? dRev / dT * 60 : 0;
-        if (rpm >= 0 && rpm < 250) { this.cad = rpm; this.tCrank = now; }
+        if (rpm >= 0 && rpm < 250) { this.cad = dT > 2.5 ? Math.max(rpm, 40) : rpm; this.tCrank = now; }      // 멈췄다 다시 밟은 첫 바퀴: 멈춰 있던 시간까지 나눠 5 rpm 처럼 나오지 않게
       }
       if (!this.prevCrank || time !== this.prevCrank.time) this.prevCrank = { revs, time, at: now };
     }
@@ -209,7 +209,10 @@ const Sensors = {
   ready() { return this.src === 'sim' || (this.src === 'ble' && this.pConn); },
   // 받은 값 → 전체 파워의 배율. 페달이 이미 두 배한 값을 보내면(기본) 왼발 값은 그 절반이고, 전체 = 왼발 값 ÷ 왼발 비율. 왼발 비율 50% 면 예전의 「×1 / ×2」와 같다
   k() { const S = Store.d.settings; return (S.double ? 1 : 0.5) / ((S.legL || 50) / 100); },
-  power() { if (this.src === 'sim') return this.raw; if (this.src !== 'ble' || Date.now() - this.tData > 3000) return 0; return this.raw * this.k(); },
-  cadence() { if (this.src === 'sim') return this.cad; return Date.now() - this.tCrank > 2500 ? 0 : this.cad; },
+  // 페달을 멈추면 바로 0 이 되게: 페달은 멈춘 뒤에도 마지막 파워를 몇 초 더 보내기도 한다. 크랭크가 한 바퀴 반 돌 시간 동안 새 회전이 없으면 멈춘 것으로 본다
+  stall() { const c = this.cad > 20 ? this.cad : 20; return clamp(60000 / c * 1.5 + 200, 1000, 2500); },
+  still() { return this.tCrank > 0 && Date.now() - this.tCrank > this.stall(); },
+  power() { if (this.src === 'sim') return this.raw; if (this.src !== 'ble' || Date.now() - this.tData > 2000 || this.still()) return 0; return this.raw * this.k(); },
+  cadence() { if (this.src === 'sim') return this.cad; return !this.tCrank || this.still() ? 0 : this.cad; },
   hr() { return this.hConn && Date.now() - this.tHr < 5000 ? this.hrv : 0; }
 };

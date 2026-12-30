@@ -183,6 +183,7 @@ const Game = {
     // 내 속도
     const e0 = elevAt(rt, r.dist);
     r.v = stepSpeed(r.v, r.power, effGrade(r, grade), r.mass, CDA * (1 - 0.27 * r.draft), h);
+    if (Sensors.src === 'ble' && r.power <= 0 && !r.fin3) r.v = Math.max(0, r.v - 1.6 * h);      // 로라 위에서는 페달을 멈추면 바퀴가 몇 초 안에 선다: 길에서처럼 오래 굴러가지 않게
     r.dist += r.v * h;
     const de = elevAt(rt, r.dist) - e0; if (de > 0 && de < 5) r.climbed += de;
     r.zeroT = r.power > 10 ? 0 : (r.zeroT || 0) + h;
@@ -421,7 +422,7 @@ const HUD = {
     $('finBox').classList.remove('hidden'); $('ride').classList.add('fin');
   },
   update(r, ts) {
-    r.pShow += (r.power - r.pShow) * 0.4;                                  // 화면 숫자는 살짝 부드럽게 (외발 파워미터는 값이 튄다)
+    r.pShow = r.power <= 0 ? 0 : r.pShow + (r.power - r.pShow) * 0.4;                                  // 화면 숫자는 살짝 부드럽게 (외발 파워미터는 값이 튄다)
     const p = Math.round(r.pShow), z = zoneOf(p, r.ftp), Z = ZONES[z];
     $('hPower').textContent = p; $('hPower').style.color = Z.c;
     $('hZone').style.transform = 'translateX(' + (clamp(p / (r.ftp * 1.5), 0, 1) * 100 - 100).toFixed(1) + '%)'; $('hZone').style.background = Z.c;
