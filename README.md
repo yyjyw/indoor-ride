@@ -4,21 +4,23 @@
 
 ## 실행
 
-- `index.html` 을 크롬으로 연다(같은 폴더의 `three.min.js` 가 3D 화면에 쓰인다. 없으면 가벼운 화면으로 열린다. `thumbs/` 는 홈 화면의 코스 사진이다. 큰 것 `-l.jpg` 은 맨 위 대문에, 작은 것은 코스 카드에 쓴다). [시뮬레이션으로 타보기]를 누르면 센서 없이도 화면을 볼 수 있다.
+- `index.html` 을 크롬으로 연다(같은 폴더의 `three.min.js` 가 3D 화면에 쓰인다. 없으면 가벼운 화면으로 열린다. `assets/` 는 3D 화면의 사진·모형 자료이고, 출발할 때 그 코스에 필요한 것만 받아 온다. 태블릿·폰은 작게 줄인 `assets/s/` 를 쓴다. `thumbs/` 는 홈 화면의 코스 사진이다. 큰 것 `-l.jpg` 은 맨 위 대문에, 작은 것은 코스 카드에 쓴다). [시뮬레이션으로 타보기]를 누르면 센서 없이도 화면을 볼 수 있다.
 - 실제 파워미터 연결은 **https 주소**에서 크롬으로 열어야 한다(Web Bluetooth 조건).
 
 ## 고치기
 
-- `src/` 안의 파일을 고친 뒤 `python build.py` 를 실행하면 `index.html` 과 `version.txt`(앱 버전)가 다시 만들어진다. 올릴 때는 둘을 함께 올린다.
+- `src/` 안의 파일을 고친 뒤 `python build.py` 를 실행하면 `index.html` 과 `version.txt`(앱 버전)가 다시 만들어진다. 올릴 때는 둘을 함께 올린다. `assets/` 의 그림을 바꿔도 다시 빌드해야 한다(그림마다의 버전이 앱 안에 적힌다).
+- `assets/` 는 `tools/` 의 스크립트로 만든다. 그림이나 모형을 바꾼 뒤에는 `python tools/make_data.py small` 로 태블릿용 작은 그림도 다시 만든다.
 - 자세한 구조, 현재 상태, 남은 일은 `CLAUDE.md` 참고(개인 작업 메모라 이 저장소에는 올리지 않는다).
 
 ## 들어 있는 것
 
-- 3D 화면(three.js): 길이 실제로 휘고 카메라가 따라 도는 3D. 지형·물·하늘, 나무·건물·난간 모델, 페달을 밟는 라이더 모델, 그림자, 밤 가로등 불빛, 길섶의 풀과 들꽃, 날리는 꽃잎·낙엽·눈, 결승선의 구경꾼과 깃발, 마을·배·새. 느린 기기에서는 품질을 낮추고, 그래도 느리면 가벼운 3D → 2D 로 저절로 내려간다(일시정지 메뉴에서 직접 고를 수도 있다). 길바닥은 덧씌운 자리·갈라진 틈·이음매가 있는 아스팔트(가까이서는 알갱이 요철, 비 오는 날은 하늘이 비친다), 땅에는 구름 그림자가 지나가고 먼 나무 밑에도 그늘이 진다. 나무는 잎 덩어리와 가지가 보이고, 라이더는 손가락·옷 무늬·체인·변속기·바퀴 살까지 만들었다.
+- 3D 화면(three.js): 길이 실제로 휘고 카메라가 따라 도는 3D 를 실제 사진과 스캔한 모형으로 그린다 — 촬영한 하늘(코스마다 다른 날씨와 햇빛)이 땅과 나무에 드리우는 빛, 사진 질감의 아스팔트·풀밭·바위, 스캔한 나무·풀·바위, 실제 지형 자료로 그린 먼 산줄기, 옷 주름과 근육이 보이는 라이더와 자전거, 길가의 사람·차·배·동물·집. 밤 도심은 가로등과 간판, 안이 들여다보이는 가게. 느린 기기에서는 품질을 낮추고, 그래도 느리면 가벼운 3D → 2D 로 저절로 내려간다(일시정지 메뉴에서 직접 고를 수도 있다). 사진 자료를 못 받았을 때는(인터넷 없음) 코드로 그린 예전 풍경으로 달린다
+- 사진 자료 받기: 처음 달리는 코스는 자료를 받느라 출발이 조금 늦다(태블릿 6~10 MB, PC 12~20 MB, 받은 만큼 % 로 보여 준다). 홈 화면에 머무는 동안 고른 코스의 것을 미리 받고, 한 번 받은 것은 기기에 담아 두어 다음부터는 인터넷 없이도 달린다
 - 코스마다 다른 길바닥: 포장 색, 자전거길 표시와 응원 글씨, 떨어진 꽃잎·낙엽, 녹다 만 눈, 난간에 두른 행사 현수막. 비 오는 날은 빗방울이 길과 물 위에 동그라미를 그린다
 - 홈 화면 대문: 고른 코스를 게임 안에서 찍은 큰 사진으로 보여 주고, 화살표나 옆으로 밀기로 코스를 넘긴다. 거리·고도·예상 시간(워크아웃이면 단계 막대)과 모드도 그 자리에서 고른다
 - 카메라 시점(기본·가까이·높이·옆에서·앞에서·자동 — 앞에서는 달려오는 나와 뒤따르는 선수들이 보이고, 자동은 중계처럼 돌아가며 바뀐다): 주행 화면 오른쪽 위의 카메라 버튼, 일시정지 메뉴의 「카메라」 버튼, 키보드 C 키로 바꾼다(고급 3D 화면에서만).
-- 하늘: 코스마다 다른 뭉게구름·새털구름(코스를 준비할 때 한 번 그려 두고 쓴다). 새만금 방조제의 테트라포드, 나무마다 조금씩 다른 잎 색
+- 코스마다 다른 하늘 사진과 빛, 새만금 방조제의 테트라포드, 제주의 현무암과 야자수, 나무마다 조금씩 다른 잎 색
 - 시간·날씨(코스 기본·아침·한낮·노을·안개·비): 홈 화면에서 고르면 같은 코스를 다른 빛과 하늘로 달린다(고급 3D 화면에서만, 밤 코스 제외). 완주하면 색종이가 날린다. 레이스에서는 선두 앞에 진행 오토바이가 달린다.
 - 코스 12개: 강변 평지, 노을 구릉, 고갯길, 도심 야간 순환, 그리고 한국 지형을 본뜬 남산 벚꽃 업힐·북악 숲길·제주 해안도로·한강 종주·경주 벚꽃 호반길·새만금 방조제(양쪽이 바다)·동부 5고개·지리산 정령치. 실제 길의 GPS 가 아니라 길이·경사를 분위기에 맞춘 근삿값이다
 - 레이스: 내 평소 파워에 맞춘 상대 8명과 무리 지어 달린다. 상대의 세기는 FTP 가 아니라 최근 라이드에서 실제로 꾸준히 낸 파워의 97~105% 이고(기록이 없으면 평지 평균 속도로 어림), 달리는 동안에도 오늘 내는 힘에 조금씩 맞춰 온다. 상대도 서로 바람을 막아 주고, 겹치지 않게 비켜 달리며, 너무 벌어지면 기다린다(마지막 300 m 는 봐주지 않는다). 최고 기록 고스트, 스프린트·KOM 구간 기록
@@ -65,4 +67,51 @@
 
 ## 가져다 쓴 것
 
-- [three.js](https://threejs.org/) r159 (MIT 라이선스, © three.js authors) — `three.min.js`. 3D 화면을 그리는 데 쓴다. 모델(라이더·자전거·나무·건물 등)은 외부 파일 없이 코드로 만든다.
+`assets/` 안의 그림과 모형은 아래의 공개 자료를 내려받아 이 게임에 맞게 **고친** 것이다(삼각형 줄이기, 여러 그림을 한 장에 모으기, 색·크기·자세 바꾸기, 멀리서 볼 때의 사진 만들기). 만드는 스크립트는 `tools/` 에 있다. 모두 내려받아 담아 두었으므로 앱이 다른 사이트에 접속하는 일은 없다.
+
+- [three.js](https://threejs.org/) r159 — MIT, © three.js authors. `three.min.js`, 3D 화면을 그리는 라이브러리.
+- 길가의 구경꾼·걷는 사람과 그 움직임: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) — MIT, © 2020 Microsoft. 라이선스 글: [assets/people/LICENSE.txt](assets/people/LICENSE.txt)
+- 아래의 모형은 Sketchfab 에 올라온 것으로 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 이다.
+  - 라이더의 몸과 체인 부품: [Cyclist - racing position - free 3d printable](https://sketchfab.com/3d-models/cyclist-racing-position-free-3d-printable-f97acacd76be484dbf0243d82f6a1c44) — Andy woodhead
+  - 자전거 차체: [Road Bike](https://sketchfab.com/3d-models/road-bike-cb03b0657fbc4693b59194124ba713db) — tanity
+  - 자전거 바퀴: [Generic Carbon Fibre Road Bike Wheels](https://sketchfab.com/3d-models/generic-carbon-fibre-road-bike-wheels-67ed0b95b5fc44c9ae02af17506b8331) — rhcreations
+  - 자전거 헬멧: [Cycle Helmet](https://sketchfab.com/3d-models/cycle-helmet-f46c25c369f547a8aac0a2907fd12ca2) — markchester
+  - 승용차: [Generic sedan 2010 - Low poly model](https://sketchfab.com/3d-models/generic-sedan-2010-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6) — Daniel Zhabotinsky
+  - 승용차(SUV): [Generic SUV - Low poly model](https://sketchfab.com/3d-models/generic-suv-low-poly-model-2866efdfa943484391ef8313768e074d) — Daniel Zhabotinsky
+  - 승용차(해치백): [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/modern-hatchback-low-poly-model-055ff8a21b8d4d279debca089e2fafcd) — Daniel Zhabotinsky
+  - 트럭: [Light Commercial Truck '07- Low poly model](https://sketchfab.com/3d-models/light-commercial-truck-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052) — Daniel Zhabotinsky
+  - 승합차: [Mitsubishi Minicab 2005](https://sketchfab.com/3d-models/mitsubishi-minicab-2005-0203f5e1bda44380914a2280e4d99689) — own.guest
+  - 승합차: [Chevrolet Damas](https://sketchfab.com/3d-models/chevrolet-damas-70f8556e4b3840e7b975f0e000b54757) — own.guest
+  - 시내버스: [Generic Town Bus](https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd) — own.guest
+  - 관광버스: [indonesian bus Ecoline](https://sketchfab.com/3d-models/indonesian-bus-ecoline-fda12812ab1147b79c1a6c7aa3adc5f8) — agungkuncoro13021986
+  - 진행 오토바이: [Akt Tt Ds 200 repainted](https://sketchfab.com/3d-models/akt-tt-ds-200-repainted-c32f7b87090d4ce4b10c76e844dc86cd) — e-restrepo1114
+  - 오토바이 헬멧: [Motor Helmet](https://sketchfab.com/3d-models/motor-helmet-43e1596b7548478ab4a12ee433cedd5d) — Tom Verbeeck
+  - 가로등: [Bridge street light 3](https://sketchfab.com/3d-models/bridge-street-light-3-758491c162e74077950a67fda4953b6c) — Streetlights & ETC
+  - 나무 울타리: [Wooden Old Fence](https://sketchfab.com/3d-models/wooden-old-fence-1f4b998025224824a2a63875baad08a8) — BytesCrafter
+  - 벤치: [Classic Park Bench (Low Poly)](https://sketchfab.com/3d-models/classic-park-bench-low-poly-01a5b64427984632bb44242da3813bb1) — Berk Gedik
+  - 유도봉: [Traffic Cones](https://sketchfab.com/3d-models/traffic-cones-e03b1d2dfdc0416bb8324d15573ea60c) — NotAnotherApocalypticCo.
+  - 짚단(무늬만): [Hay Bales](https://sketchfab.com/3d-models/hay-bales-6b775049e57e4d9da87977905493ebfb) — FrodoUndead
+  - 버스 정류장: [Bus stop](https://sketchfab.com/3d-models/bus-stop-f0e7ff79b95d461bb69f5e927b5db062) — Mentalist
+  - 자판기: [Japan Vending Machine Soft Drink](https://sketchfab.com/3d-models/japan-vending-machine-soft-drink-431394ee886141349e187fb8dcc2307a) — ditovirnantio
+  - 피크닉 탁자: [Wood Picnic Table](https://sketchfab.com/3d-models/wood-picnic-table-887796ef013c42c9837320edaa316d07) — Anserkon
+  - 자전거 거치대: [Bike Rack](https://sketchfab.com/3d-models/bike-rack-bb71ca627c5c44aba68c610fbfa24cd2) — Sam54123
+  - 난간(플라스틱): [Plastic Barrier](https://sketchfab.com/3d-models/plastic-barrier-a572b56570f74fdab6d8074a04784b7b) — Sabri Ayeş
+  - 소: [Cow](https://sketchfab.com/3d-models/cow-99d333e3b4e4470a8d7d38436489c001) — Josué Boisvert
+  - 양: [Sheep](https://sketchfab.com/3d-models/sheep-67abff7459f34afca11e3effab62c761) — hendrikReyneke
+  - 말: [HORSE [DRAFT HORSE]](https://sketchfab.com/3d-models/horse-draft-horse-725065392aad4b04b7a172f8cd965497) — BlueMesh
+  - 오리배: [Swanboat](https://sketchfab.com/3d-models/swanboat-a80e756ed56e4df8a24800c349f1d878) — yuma727
+  - 돛단배: [Sailboat 1](https://sketchfab.com/3d-models/sailboat-1-048ca9ab42b0453ab344a0691fbd5058) — masterjack20
+  - 작은 돛단배: [optimist sailboat](https://sketchfab.com/3d-models/optimist-sailboat-8b145c47a10c40b195e79d07f7624e68) — Shunsuke A.
+  - 작은 배: [Fishing Boat](https://sketchfab.com/3d-models/fishing-boat-6e33005fba3542a2aa61e187321d465e) — Rafael Rodrigues
+  - 고깃배: [Fishing Boat](https://sketchfab.com/3d-models/fishing-boat-649c006b72e748bf84e7cda011faaff2) — masterjack20
+  - 제주의 현무암 바위: [Vesicular basalt](https://sketchfab.com/3d-models/vesicular-basalt-9a2f4580bbda4adf8c3feb5460449874) — UQ School of Earth and Environmental Sciences
+  - 제주의 현무암 바위: [vesicular basalt](https://sketchfab.com/3d-models/vesicular-basalt-ffc6543921ed42d4bcdd1e1a931075e6) — UQ School of Earth and Environmental Sciences
+  - 테트라포드: [Tetrapod](https://sketchfab.com/3d-models/tetrapod-58cc4e3db5c84bca9ae714b9e116cc04) — Akihiko Tarutani
+  - 야자수: [Date Palm](https://sketchfab.com/3d-models/date-palm-11acf710e6c149daa8d6fb8cdc5d087f) — evolveduk
+  - 야자수: [Free Game Ready Palm](https://sketchfab.com/3d-models/free-game-ready-palm-e8c0ea53410947b0b7f20d33702f4098) — TreDè
+- 왜가리: [Storchenpaar](https://sketchfab.com/3d-models/storchenpaar-799f68068fcf4cd6a12713d6e6a29e0b) — noe-3d.at, CC0.
+- 하늘·땅·나무·바위·가게 안 풍경: [Poly Haven](https://polyhaven.com/) — CC0. 하늘 사진 12장(kloofendal 48d·38d partly cloudy, farm field, rocky ridge, table mountain 1, wasteland clouds, kloppenheim 06, sunflowers, belfast sunset, overcast soil, kloofendal misty morning, evening road 01), 스캔한 나무와 풀(tree small 02, island tree 01·02, jacaranda tree, fir sapling medium, searsia lucida·burchellii, grass medium 01·02, celandine, dandelion, periwinkle, nettle, fern, weed plant), 바위(rock moss set 01·02, boulder 01, namaqualand boulder 02·05, rock 09), 땅과 돌(aerial grass rock, aerial rocks 02, rock face 03, forest leaves 02·04, forrest ground 01, gravelly sand, rocks ground 01, snow 02, asphalt 04, coral fort wall 03, rock boulder dry), 실내 360° 사진 24장.
+- 길·벽·지붕·보도의 재질과 풀잎: [ambientCG](https://ambientcg.com/) — CC0. Asphalt015·031, Road012A·012B·013A·015A, Grass001·004, Ground037, Foliage001·002·006, Bricks058·075A·101, Concrete046, CorrugatedSteel005, Granite002A, PaintedPlaster017, PavingStones128·146, Planks023A, RoofingTiles003·013A, TactilePaving003, ThatchedRoof001A, Tiles133A·136A·138·143, WoodSiding008.
+- 밤 도심의 간판 글씨(그림으로 만들어 넣음): [Google Fonts](https://fonts.google.com/) 의 한글 글꼴 — SIL Open Font License 1.1. 가게 이름은 지어낸 것이다.
+- 먼 산의 모양: 실제 지형의 높이 자료 [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)(Mapzen·[자료 출처 목록](https://github.com/tilezen/joerd/blob/master/docs/attribution.md): SRTM, ETOPO1, EU-DEM(Produced using Copernicus data and information funded by the European Union), data.gv.at Austria DEM(CC BY 3.0 AT) 등)를 받아 그 자리에서 보이는 산줄기를 그렸다.
+- 도구(앱에는 들어 있지 않음): [meshoptimizer](https://github.com/zeux/meshoptimizer)(MIT), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)(MIT).

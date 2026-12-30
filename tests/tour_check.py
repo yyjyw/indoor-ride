@@ -11,7 +11,7 @@ def check(name, ok, info=''):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
         pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
         pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))

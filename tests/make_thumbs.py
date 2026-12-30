@@ -32,13 +32,13 @@ async def big(b, rid):
 async def main():
     if sys.argv[1:2] == ['big']:
         async with async_playwright() as p:
-            b = await p.chromium.launch(executable_path=os.environ.get('CHROME'), headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
+            b = await p.chromium.launch(executable_path=os.environ.get('CHROME'), headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
             for rid in sys.argv[2:] or list(HERO): await big(b, rid)
             await b.close()
         return
     want = sys.argv[1:] or list(SPOTS)
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME'), headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME'), headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
         for rid in want:
             mode, at = SPOTS[rid]
             pg = await b.new_page(viewport={'width': 1280, 'height': 800})

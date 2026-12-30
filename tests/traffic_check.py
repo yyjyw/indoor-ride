@@ -1,8 +1,9 @@
 # 움직이는 것들 검사(고급 3D): 맞은편 차로의 차(자유 라이드·워크아웃에서만, 라이더를 뚫지 않고 비켜 지나감, 밤에는 전조등. 한강 자전거길에는 없다), 맞은편에서 오는 자전거,
 # 길가를 걷거나 뛰는 사람, 물 위를 오가는 배, 길을 가로지르는 새. 코스 12개에서 콘솔 오류가 없는지, 한 바퀴를 넘겨도 이어지는지,
 # 일시정지하면 멈추는지, 품질 단계를 내리면 줄어드는지, 그리기 호출·삼각형이 얼마나 느는지 본다. 화면은 tests/shots/traffic-*.jpg
-#   python tests/traffic_check.py [코스 ...]      (크롬 지정: 환경변수 CHROME. 코스를 주면 그 코스만, motion 을 주면 코스별 검사를 빼고 뒷부분만, motion1·motion2 를 주면 그 뒷부분을 둘로 나눠 돌린다)
+#   python tests/traffic_check.py [코스 ...]      (크롬 지정: 환경변수 CHROME. OLDGFX=1 이면 그림을 못 받았을 때의 예전 화면으로. 코스를 주면 그 코스만, motion 을 주면 코스별 검사를 빼고 뒷부분만, motion1·motion2 를 주면 그 뒷부분을 둘로 나눠 돌린다)
 import asyncio, os, sys, pathlib, json
+import gfx
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / 'tests' / 'shots'; SHOTS.mkdir(exist_ok=True)
@@ -14,15 +15,17 @@ def check(name, ok, info=''):
 
 # 그릴 때마다 차와 라이더 사이의 틈(m), 걷는 사람과 길가 사물 사이의 거리(m)를 잰다
 HOOK = """
-window.TR = { cgap: 9, cpass: 0, both: 0, gap: 9, pass: 0, nan: 0, post: 9, sq: 0, prop: 9, propK: '', wn: 0 };
-{ const o = T3.liveDraw; T3.liveDraw = function (v, dt, camS, camSeg) { o.call(this, v, dt, camS, camSeg); const S = this.lv, T = window.TR; T.v = v; T.cam = camS;
+window.TR = { cgap: 9, cpass: 0, both: 0, gap: 9, pass: 0, nan: 0, post: 9, sq: 0, prop: 9, propK: '', wn: 0, wp: [], P: [] };
+// 걷는 사람들이 이번 장에 실제로 그려진 자리(화면 좌표 + 원점 = 세계 좌표). 새 사람은 manWalk 이 하나씩 놓고, 예전 사람은 wkM 에 적힌다
+{ const m = T3.manWalk; T3.manWalk = function (w, X, Y, Z) { TR.wp.push([w, X + this.ox, Y, Z + this.oz]); return m.apply(this, arguments); }; }
+{ const o = T3.liveDraw; T3.liveDraw = function (v, dt, camS, camSeg) { TR.wp = []; o.call(this, v, dt, camS, camSeg); const S = this.lv, T = window.TR; T.v = v; T.cam = camS;
   for (const c of S.cars) { if (!c.on || !c.mesh.visible) continue; if (!isFinite(c.mesh.position.x + c.mesh.position.y + c.mesh.position.z)) T.nan++; T.post = Math.min(T.post, c.lx - c.hw + 3.74);
     for (let k = 0; k < v.riders.length; k++) { const r = v.riders[k], ob = this.riders[k]; if (!ob || ob.lx == null) continue; if (ob.sq > T.sq) T.sq = ob.sq;
       if (Math.abs(r.z - c.z) < c.len / 2 + 1.1) { T.gap = Math.min(T.gap, (ob.lx - 0.3) - (c.lx + c.hw)); T.pass++; } } }
   if (S.cars.some(c => c.on && c.z > v.riders[0].z) && (S.cyc || []).some(c => c.on && c.z > v.riders[0].z)) T.both++;
   for (const c of S.cyc || []) { if (!c.on) continue; if (!isFinite(c.z + c.v + c.ph)) T.nan++; for (let k = 0; k < v.riders.length; k++) { const r = v.riders[k], ob = this.riders[k]; if (ob && ob.lx != null && Math.abs(r.z - c.z) < 1.9) { T.cgap = Math.min(T.cgap, (ob.lx - 0.26) - (c.lx + 0.26)); T.cpass++; } } }
-  if (this.wkM) { const A = this.wkM.instanceMatrix.array, L = this.rt.t3.props, pc = this.pc, n = pc.n; T.wn = Math.max(T.wn, this.wkM.count); let q = 0;
-    for (const w of S.walk) { if (!w.on) continue; const x = A[q * 16 + 12] + this.ox, y = A[q * 16 + 13], z = A[q * 16 + 14] + this.oz; q++; if (!isFinite(x + y + z)) { T.nan++; continue; }
+  if (this.wkM) { const A = this.wkM.instanceMatrix.array, L = this.rt.t3.props, pc = this.pc, n = pc.n; if (!T.wp.length) { let q = 0; for (const w of S.walk) if (w.on && q < this.wkM.count) { T.wp.push([w, A[q * 16 + 12] + this.ox, A[q * 16 + 13], A[q * 16 + 14] + this.oz]); q++; } } T.P = T.wp.map(q => [q[1] - this.ox, q[2], q[3] - this.oz]); T.wn = Math.max(T.wn, T.wp.length);
+    for (const [w, x, y, z] of T.wp) { if (!isFinite(x + y + z)) { T.nan++; continue; }
       const j = Math.floor(w.z / SEG), lap = Math.floor(j / n);
       for (let d = -3; d <= 3; d++) { const jj = j + d, lp = Math.floor(jj / n), P = L[jj - lp * n]; if (!P) continue;
         for (const e of P) { if (e.tuft || e.lin || e.y > y + 2.5) continue; const r = /^(tree|pine)/.test(e.k) ? 0.06 * e.s : /^(lamp|post)/.test(e.k) ? 0.1 : e.k === 'fan' ? 0.25 : 0.3, dd = Math.hypot(e.x + lp * pc.dx - x, e.z + lp * pc.dz - z) - r; if (dd < T.prop) { T.prop = dd; T.propK = e.k; } } } } } }; }
@@ -30,7 +33,7 @@ window.TR = { cgap: 9, cpass: 0, both: 0, gap: 9, pass: 0, nan: 0, post: 9, sq: 
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
         pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
         pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' or (m.type == 'warning' and '3D' in m.text) else None); pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
         ev = pg.evaluate
@@ -39,7 +42,7 @@ async def main():
             await pg.goto((ROOT / 'index.html').as_uri()); await ev('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(400)
             await ev("R.lock3d = true; Store.d.settings.gfx = '3d'; Store.d.settings.sound = false; Store.d.settings.amb = false; Store.d.settings.quest = false; 0")
             if await ev("Sensors.src !== 'sim'"): await pg.click('#btnSim')
-            await ev(HOOK)
+            await gfx.ready(pg); await ev(HOOK)
         async def start(route, mode='free', ts=4):
             await pg.click(f'[data-mode="{mode}"]'); await pg.evaluate("UI.allWo = UI.allRt = true; UI.renderHome()")
             if mode != 'workout': await pg.click(f'[data-route="{route}"]')
@@ -64,10 +67,10 @@ async def main():
             await ev("for (const c of T3.lv.cars) if (c.on) { c.on = false; c.mesh.visible = false; } T3.lv.t = 1e9; for (const c of T3.lv.cyc) c.on = false; T3.lv.ct = 0; TR.cgap = 9; TR.cpass = 0; 0")
             await pg.wait_for_function("T3.lv.cyc.some(c => c.on)", timeout=8000); await ev("T3.lv.ct = 1e9; { const z = Math.min(...T3.lv.cyc.filter(c => c.on).map(c => c.z)); for (const c of T3.lv.cyc) if (c.on) c.z += Game.ride.dist + 60 - z; } 0")
             o = await ev("(() => { const L = T3.lv.cyc.filter(c => c.on); return { n: L.length, z: L[0].z - Game.ride.dist, abs: L[0].z, lx: L.map(c => +c.lx.toFixed(2)), k: L[0].k, t: T3.time }; })()"); await pg.wait_for_timeout(450)
-            o.update(await ev(f"({{ abs2: T3.lv.cyc.find(c => c.k === {o['k']}).z, drawn: T3.meetO.filter(q => q && q.fm && q.fm[1] && q.fm[1].mesh.visible).length }})"))
+            o.update(await ev(f"({{ abs2: T3.lv.cyc.find(c => c.k === {o['k']}).z, drawn: T3.meetO.filter(q => RM.of(q).length === 1).length }})"))
             if shotname: await pg.wait_for_function("T3.lv.cyc.filter(c => c.on).every(c => c.z - Game.ride.dist < 14)", timeout=20000); await shot(shotname)
             await pg.wait_for_function("!T3.lv.cyc.some(c => c.on)", timeout=30000); o.update(await ev("({ cgap: +TR.cgap.toFixed(2), cpass: TR.cpass, both: TR.both, nan: TR.nan })")); return o
-        STAT = "({ t3: R.t3, calls: T3.calls, tris: T3.tris, clash: T3.lv.clash, walk: T3.wkM ? T3.wkM.count : -1, lanes: T3.rt.t3.walk.ok, L: T3.rt.t3.walk.L, ships: T3.rt.t3.ships.length, shipsVis: T3.rt.t3.ships.filter(s => s.vis).length, wake: T3.wakeM.count, lights: T3.carL.visible, gap: +TR.gap.toFixed(2), pass: TR.pass, post: +TR.post.toFixed(2), sq: +TR.sq.toFixed(2), nan: TR.nan, prop: +TR.prop.toFixed(2), propK: TR.propK, wn: TR.wn, night: !!T3.P.night, water: !!T3.P.water })"
+        STAT = "({ t3: R.t3, calls: T3.calls, tris: T3.tris, clash: T3.lv.clash, walk: TR.P.length, lanes: T3.rt.t3.walk.ok, L: T3.rt.t3.walk.L, ships: T3.rt.t3.ships.length, shipsVis: T3.rt.t3.ships.filter(s => s.vis).length, wake: T3.wakeM.count, lights: T3.carL.visible, gap: +TR.gap.toFixed(2), pass: TR.pass, post: +TR.post.toFixed(2), sq: +TR.sq.toFixed(2), nan: TR.nan, prop: +TR.prop.toFixed(2), propK: TR.propK, wn: TR.wn, night: !!T3.P.night, water: !!T3.P.water })"
 
         await load()
         check('모델·상태가 들어 있음', await ev("typeof T3 !== 'undefined' && typeof T3.liveDraw === 'function' && !!T3Life.info('walker') && !!T3Life.geo('walker', 0, 0).attributes.aLimb"))
@@ -88,7 +91,7 @@ async def main():
             m = await bikes(rid + '-bike'); st = await ev(STAT)
             check(f'{rid}: 맞은편 자전거가 왼쪽 차로로 다가와 닿지 않고 지나감, 차와 함께 오지 않음', m['n'] >= 1 and m['drawn'] == m['n'] and m['abs2'] < m['abs'] - 0.8 and max(m['lx']) < -1.4 and min(m['lx']) > -3.2 and m['cpass'] > 0 and m['cgap'] > 0.2 and m['both'] == 0 and m['nan'] == 0 and len(errs) == n0, {**m, 'errs': errs[n0:n0 + 3]}); c = c or {'k': '-', 'kmh': 0}
             if rid == 'hangang': table.append((rid, st, c))
-            check(f'{rid}: 걷는 사람이 사물에 박히지 않음', st['prop'] > 0.3, {'prop': st['prop'], 'k': st['propK'], 'walkers': st['wn'], 'lanes': st['lanes'], 'L': st['L']})
+            check(f'{rid}: 걷는 사람이 사물에 박히지 않음', st['prop'] > 0.3 and (st['wn'] > 0 or sum(st['lanes']) < 80), {'prop': st['prop'], 'k': st['propK'], 'walkers': st['wn'], 'lanes': st['lanes'], 'L': st['L']})
             if st['night']: check(f'{rid}: 밤에는 전조등이 켜짐', await ev("T3.lv.cars.some(c => c.on) ? T3.carL.visible : true") and st['lights'] is not None, st['lights'])
             await home()
         check('코스 12개 모두 걷는 사람이 다닐 자리가 있음(새만금은 난간 안쪽)', all(sum(st['lanes']) > 0 for _, st, _ in table), [(rid, st['lanes']) for rid, st, _ in table if sum(st['lanes']) == 0])
@@ -154,12 +157,12 @@ async def main():
             check('새가 길을 가로질러 날아가고 사라짐', xb['birds'] >= 1 and xb['on'] - xb['off'] == xb['birds'] and -9 < xb['ahead'] < 110, xb)
             # 품질 단계를 내리면: 걷는 사람·물살은 끄고 차는 한 대까지
             await ev("for (const c of T3.lv.cars) if (c.on) { c.on = false; c.mesh.visible = false; } T3.level(3); T3.resize(R.W, R.H); T3.lv.t = 0; 0"); await pg.wait_for_timeout(500); await ev("T3.lv.t = 0; 0"); await pg.wait_for_timeout(500); await ev("T3.lv.t = 0; 0"); await pg.wait_for_timeout(500)
-            lo = await ev("({ q: T3.q, walk: T3.wkM.count, wake: T3.wakeM.count, cars: T3.lv.cars.filter(c => c.on).length, blob: T3.mvBlob.count })")
+            lo = await ev("({ q: T3.q, walk: TR.P.length, wake: T3.wakeM.count, cars: T3.lv.cars.filter(c => c.on).length, blob: T3.mvBlob.count })")
             check('품질 단계 3(q = 2): 걷는 사람·물살 끔, 차는 한 대까지', lo['q'] == 2 and lo['walk'] == 0 and lo['wake'] == 0 and lo['cars'] <= 1, lo)
             await ev("T3.level(1); T3.resize(R.W, R.H); 0")
-            try: await pg.wait_for_function("T3.wkM.count >= 3", timeout=30000)      # 앞쪽 멀리에서 하나씩 다시 나타난다
+            try: await pg.wait_for_function("TR.P.length >= 3", timeout=30000)      # 앞쪽 멀리에서 하나씩 다시 나타난다
             except Exception: pass
-            mid = await ev("({ walk: T3.wkM.count, lite: T3.lite })")
+            mid = await ev("({ walk: TR.P.length, lite: T3.lite })")
             check('품질 단계 1: 걷는 사람이 다시 나타남', mid['walk'] >= 3, mid)
             await ev("T3.level(R.qH); T3.resize(R.W, R.H); 0"); await pg.wait_for_timeout(300)
             # 「옆에서」 시점: 차가 다니는 모드에서는 카메라가 오른쪽 길섶으로 옮겨 가고 차는 그대로 다닌다
@@ -181,7 +184,7 @@ async def main():
             # --- 3. 레이스에는 차가 없다(진행 오토바이는 그대로), 걷는 사람·배는 있다 ---
             n0 = len(errs); await start('river', 'race', 2); await pg.wait_for_timeout(1200)
             for _ in range(3): await ev("T3.lv.t = T3.lv.ct = 0; 0"); await pg.wait_for_timeout(400)
-            rc = await ev("({ bikes: T3.lv.cyc.filter(c => c.on).length, cars: T3.lv.cars.filter(c => c.on || (c.mesh && c.mesh.visible)).length, moto: !!(T3.motoM && T3.motoM.visible), walk: T3.wkM.count, ships: T3.rt.t3.ships.filter(s => s.vis).length, sq: Math.max(...T3.riders.map(o => o ? o.sq || 0 : 0)) })")
+            rc = await ev("({ bikes: T3.lv.cyc.filter(c => c.on).length, cars: T3.lv.cars.filter(c => c.on || (c.mesh && c.mesh.visible)).length, moto: !!(T3.motoM && T3.motoM.visible), walk: TR.P.length, ships: T3.rt.t3.ships.filter(s => s.vis).length, sq: Math.max(...T3.riders.map(o => o ? o.sq || 0 : 0)) })")
             check('레이스: 차·맞은편 자전거 없음, 진행 오토바이 있음, 걷는 사람·배 있음, 라이더 자리는 그대로', rc['cars'] == 0 and rc['bikes'] == 0 and rc['moto'] and rc['walk'] >= 1 and rc['ships'] >= 1 and rc['sq'] == 0 and len(errs) == n0, rc); await shot('race'); await home()
 
             # --- 4. 워크아웃에도 차가 다닌다 ---
@@ -191,12 +194,12 @@ async def main():
 
             # --- 5. 한 바퀴를 넘기고 원점이 옮겨진 뒤에도 (밤 도심 2.4 km): 차·전조등·걷는 사람이 제자리에 ---
             n0 = len(errs); await start('crit', 'free', 40); await pg.wait_for_function("Game.ride.dist > Game.ride.rt.len + 300", timeout=90000); await ev('Game.timeScale = 3; 0')
-            await pg.wait_for_function("T3.wkM.count > 0", timeout=60000)      # 밤 도심은 걸을 자리가 드물어 걷는 사람이 없는 때도 있다 → 나타날 때까지 달린다
-            wd = await ev("(() => { const cam = T3.cam.position, A = T3.wkM.instanceMatrix.array, wd = []; for (let k = 0; k < T3.wkM.count; k++) wd.push(Math.round(Math.hypot(A[k * 16 + 12] - cam.x, A[k * 16 + 14] - cam.z))); return wd; })()")
+            await pg.wait_for_function("TR.P.length > 0", timeout=60000)      # 밤 도심은 걸을 자리가 드물어 걷는 사람이 없는 때도 있다 → 나타날 때까지 달린다
+            wd = await ev("TR.P.map(q => Math.round(Math.hypot(q[0] - T3.cam.position.x, q[2] - T3.cam.position.z)))")
             check('한 바퀴 넘긴 뒤: 걷는 사람이 카메라 앞 500 m 안에 나타남', len(wd) >= 1 and all(d < 500 for d in wd), wd)
             c = await car(60); await ev('Game.timeScale = 1; 0'); await pg.wait_for_timeout(150)
             lap = await ev("""(() => { const c = T3.lv.cars.filter(c => c.on).sort((a, b) => a.z - b.z)[0], cam = T3.cam.position, m = c.mesh.position, d = Math.hypot(m.x - cam.x, m.z - cam.z), q = T3.v1.copy(m).project(T3.cam);
-              const A = T3.wkM.instanceMatrix.array, wd = []; for (let k = 0; k < T3.wkM.count; k++) wd.push(Math.round(Math.hypot(A[k * 16 + 12] - cam.x, A[k * 16 + 14] - cam.z)));
+              const wd = TR.P.map(q => Math.round(Math.hypot(q[0] - cam.x, q[2] - cam.z)));
               return { lap: Game.ride.lap, ox: Math.round(T3.ox), oz: Math.round(T3.oz), rel: Math.round(c.z - Game.ride.dist), camDist: Math.round(d), ndc: [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(3)], lights: T3.carL.visible, pool: T3.carP.count, walkers: wd, nan: TR.nan }; })()""")
             check('한 바퀴 넘긴 뒤(원점 옮김): 차가 카메라 앞 제자리에 있고 전조등이 켜짐', lap['lap'] >= 2 and (abs(lap['ox']) + abs(lap['oz'])) > 100 and abs(lap['camDist'] - (lap['rel'] + 6.2)) < 12 and abs(lap['ndc'][0]) < 1 and lap['ndc'][2] < 1 and lap['lights'] and lap['pool'] >= 1 and lap['nan'] == 0, lap)
             await shot('lap2-night')

@@ -18,7 +18,7 @@ def ride(pg, rt, first):
 
 def main(args):
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=os.environ.get('CHROME'), args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
+        b = p.chromium.launch(executable_path=os.environ.get('CHROME'), args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
         pg = b.new_page(viewport={'width': 1280, 'height': 800}); err = []; pg.on('pageerror', lambda e: err.append(str(e))); pg.on('console', lambda m: err.append(m.text) if m.type == 'error' else None)
         pg.goto((ROOT / 'index.html').as_uri()); pg.wait_for_timeout(200)
         if args[0] == 'list':

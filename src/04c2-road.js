@@ -23,22 +23,22 @@ Object.assign(T3, {
   // 길 그림 (가로 8.84 m: 갓길 포함, 세로 24 m 마다 되풀이). 덧씌운 자리·바퀴 자국·얼룩·잔금·타르로 메운 줄·닳은 차선. 점은 실제 길에서 둥글게 그린다(가로·세로 1 m 의 점 수가 다르다)
   roadTex(th) {
     const K = this.roadStyle(this.rt), S = 1024, H = this.mobile ? 1024 : 2048, c = document.createElement('canvas'); c.width = S; c.height = H; const g = c.getContext('2d', T3_RD), r = rng(3), X = m => (m + 4.42) / 8.84 * S, M = S / 8.84, V = H / 24;
-    const base = K.base || mixHex(th.road[0], '#8a8d92', th.night ? 0.05 : 0.2), on = K.lane ? K.lane[2] : base; g.fillStyle = base; g.fillRect(0, 0, S, H);
-    if (K.lane) { g.fillStyle = on; g.fillRect(X(K.lane[0]), 0, X(K.lane[1]) - X(K.lane[0]), H); }
+    const base = K.base || mixHex(th.road[0], '#8a8d92', th.night ? 0.05 : 0.2), on = K.lane ? K.lane[2] : base; g.fillStyle = base; g.fillRect(0, 0, S, H); const ph = this.photo; if (ph) this.roadBase(g, S, H, K, X);
+    if (K.lane && !ph) { g.fillStyle = on; g.fillRect(X(K.lane[0]), 0, X(K.lane[1]) - X(K.lane[0]), H); }
     const wrapY = f => { f(0); f(-H); f(H); }, tone = (a0, a1) => (r() < 0.5 ? 'rgba(255,255,255,' : 'rgba(0,0,0,') + (a0 + r() * a1) + ')', dot = (x, y, m) => { g.beginPath(); g.ellipse(x, y, Math.max(0.6, m * M), Math.max(0.6, m * V), 0, 0, 6.3); g.fill(); };
     if (K.slab) for (let k = 0; k < 24 / K.slab; k++) for (const s of [0, 1]) { g.fillStyle = tone(0, 0.055); g.fillRect(X(s ? 0 : -3.72), k * K.slab * V, X(3.72) - X(0), K.slab * V); }      // 콘크리트 판마다 조금씩 다른 밝기
-    for (let i = 0; i < (K.slab ? 2 : 5); i++) { const x = X(-3.3 + r() * 4.6), y = r() * H, w = (1.2 + r() * 2.2) * M, h = (2 + r() * 6) * V, dk = r() < 0.6; g.fillStyle = dk ? 'rgba(0,0,0,' + (0.03 + r() * 0.04) + ')' : 'rgba(255,255,255,' + (0.015 + r() * 0.025) + ')';      // 덧씌운 자리
+    for (let i = 0; i < (ph ? 0 : K.slab ? 2 : 5); i++) { const x = X(-3.3 + r() * 4.6), y = r() * H, w = (1.2 + r() * 2.2) * M, h = (2 + r() * 6) * V, dk = r() < 0.6; g.fillStyle = dk ? 'rgba(0,0,0,' + (0.03 + r() * 0.04) + ')' : 'rgba(255,255,255,' + (0.015 + r() * 0.025) + ')';      // 덧씌운 자리
       wrapY(o => { g.fillRect(x, y + o, w, h); if (dk && i < 2) { g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1.5; g.strokeRect(x, y + o, w, h); } }); }
-    for (const m of [-2.45, -0.95, 0.95, 2.45]) { const x0 = X(m - 0.38), x1 = X(m + 0.38), gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,' + (th.night ? 0.03 : 0.055) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x0, 0, x1 - x0, H); }   // 바퀴가 지나는 자리
-    for (let i = 0; i < 30; i++) { const x = X(-3.4 + r() * 6.8), y = r() * H, rx = (0.2 + r() * 0.8) * M, ry = (0.5 + r() * 2.2) * V, k = r() < 0.55 ? '0,0,0' : '255,255,255', al = 0.03 + r() * 0.05;      // 빛바랜 자리와 때 탄 자리
+    if (!ph) for (const m of [-2.45, -0.95, 0.95, 2.45]) { const x0 = X(m - 0.38), x1 = X(m + 0.38), gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,' + (th.night ? 0.03 : 0.055) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x0, 0, x1 - x0, H); }   // 바퀴가 지나는 자리
+    for (let i = 0; i < (ph ? 8 : 30); i++) { const x = X(-3.4 + r() * 6.8), y = r() * H, rx = (0.2 + r() * 0.8) * M, ry = (0.5 + r() * 2.2) * V, k = r() < 0.55 ? '0,0,0' : '255,255,255', al = 0.03 + r() * 0.05;      // 빛바랜 자리와 때 탄 자리
       wrapY(o => { g.save(); g.translate(x, y + o); g.scale(rx, ry); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(' + k + ',' + al + ')'); gr.addColorStop(1, 'rgba(' + k + ',0)'); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore(); }); }
     if (K.moss) for (let i = 0; i < 9; i++) { const x = X((r() < 0.5 ? -1 : 1) * (1.6 + r() * 1.9)), y = r() * H, rx = (0.3 + r() * 0.7) * M, ry = (1 + r() * 2.6) * V;      // 숲 그늘의 축축한 자리
       wrapY(o => { g.save(); g.translate(x, y + o); g.scale(rx, ry); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(18,24,26,.2)'); gr.addColorStop(0.7, 'rgba(18,24,26,.13)'); gr.addColorStop(1, 'rgba(18,24,26,0)'); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore(); }); }
-    for (let i = 0; i < 9000; i++) { g.fillStyle = tone(0.03, 0.09); dot(r() * S, r() * H, 0.006 + r() * 0.014); }      // 굵은 골재(잔 알갱이는 stoneTex 가 맡는다)
-    for (let i = 0; i < (K.lane ? 7 : 18); i++) { g.strokeStyle = 'rgba(0,0,0,' + (0.08 + r() * 0.12) + ')'; g.lineWidth = 0.8 + r() * 1.1; let x = -3.2 + r() * 6.4, y = r() * 24, dx = (r() - 0.5) * 0.09; const n = 12 + Math.floor(r() * 22); g.beginPath(); g.moveTo(X(x), y * V); for (let k = 0; k < n; k++) { dx += (r() - 0.5) * 0.05; x += dx * 0.6 + (r() - 0.5) * 0.05; y += 0.03 + r() * 0.09; g.lineTo(X(x), y * V); } g.stroke(); }   // 잔금
+    for (let i = 0; i < (ph ? 0 : 9000); i++) { g.fillStyle = tone(0.03, 0.09); dot(r() * S, r() * H, 0.006 + r() * 0.014); }      // 굵은 골재(잔 알갱이는 stoneTex 가 맡는다)
+    for (let i = 0; i < (ph ? 0 : K.lane ? 7 : 18); i++) { g.strokeStyle = 'rgba(0,0,0,' + (0.08 + r() * 0.12) + ')'; g.lineWidth = 0.8 + r() * 1.1; let x = -3.2 + r() * 6.4, y = r() * 24, dx = (r() - 0.5) * 0.09; const n = 12 + Math.floor(r() * 22); g.beginPath(); g.moveTo(X(x), y * V); for (let k = 0; k < n; k++) { dx += (r() - 0.5) * 0.05; x += dx * 0.6 + (r() - 0.5) * 0.05; y += 0.03 + r() * 0.09; g.lineTo(X(x), y * V); } g.stroke(); }   // 잔금
     // 타르로 메운 금: 길 전체로 이어지면 검은 줄이 끝없이 따라와 어색하다 → 4~9 m 짜리 몇 개만, 끝은 가늘게, 가끔 가지를 친다
     g.lineCap = 'round';
-    for (let i = 0; i < (K.lane ? 1 : K.slab ? 2 : 4); i++) {
+    for (let i = 0; i < (ph ? 0 : K.lane ? 1 : K.slab ? 2 : 4); i++) {
       const q = rng(41 + i * 7), x = X([-2.5, 1.9, -1.35, 2.75][i] + (q() - 0.5) * 0.5), y0 = (i * 0.27 + q() * 0.1) * H, L = (0.17 + q() * 0.2) * H, al = 0.13 + q() * 0.1, w = 1.6 + q() * 1.4, dr = (q() - 0.5) * 60, ph = q() * 6.3, n = 22, v = H / 1024;
       const at = t => x + dr * t + Math.sin(t * 5 + ph) * 9 + Math.sin(t * 17 + ph * 2) * 3;
       wrapY(o => { for (let k = 0; k < n; k++) { const t = k / n, t1 = (k + 1) / n; g.strokeStyle = 'rgba(12,12,14,' + al + ')'; g.lineWidth = w * Math.min(1, 0.35 + Math.min(t, 1 - t) * 5); g.beginPath(); g.moveTo(at(t), y0 + o + t * L); g.lineTo(at(t1), y0 + o + t1 * L); g.stroke(); }
@@ -48,7 +48,7 @@ Object.assign(T3, {
       for (let k = 0; k < 24 / K.slab; k++) { const y = (k + 0.02) * K.slab * V; g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(X(-3.72), y - 0.05 * V, X(3.72) - X(-3.72), 0.1 * V); g.strokeStyle = 'rgba(20,21,24,.62)'; g.lineWidth = Math.max(1.6, 0.024 * V); g.beginPath(); g.moveTo(X(-3.72), y); for (let q = 1; q <= 24; q++) g.lineTo(X(-3.72 + 7.44 * q / 24), y + (r() - 0.5) * 1.6); g.stroke(); }
       g.strokeStyle = 'rgba(20,21,24,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), H); g.stroke(); }
     const gc = th.night || !this.tc ? null : '#' + this.tc.grass.clone().lerp(this.tc.dry, 0.45).multiplyScalar(0.62).getHexString(), side = K.side || 'gravel';
-    for (const sd of [-1, 1]) {      // 길섶. 바깥 끝은 풀이 들쭉날쭉 파고든다
+    if (!ph || side !== 'gravel') for (const sd of [-1, 1]) {      // 길섶. 바깥 끝은 풀이 들쭉날쭉 파고든다
       const x0 = X(sd < 0 ? -4.42 : 3.72), w = X(-3.72) - X(-4.42), e = sd < 0 ? x0 + w : x0; g.save(); g.beginPath(); g.rect(x0, 0, w, H); g.clip();
       if (side === 'gravel') { g.fillStyle = th.shoulder[0]; g.fillRect(x0, 0, w, H); for (let i = 0; i < 2600; i++) { g.fillStyle = tone(0.05, 0.13); dot(x0 + r() * w, r() * H, 0.008 + r() * 0.018); } }
       else if (side === 'paver') {      // 보도블록: 20×10 cm 벽돌을 어긋나게, 길 쪽에는 경계석
@@ -62,16 +62,17 @@ Object.assign(T3, {
       const gr = g.createLinearGradient(e - 10, 0, e + 10, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(e - 10, 0, 20, H);      // 포장 끝의 어두운 턱
       if (K.moss) for (let i = 0; i < 420; i++) { const t = r() * r(); g.fillStyle = 'rgba(' + (52 + Math.floor(r() * 30)) + ',' + (74 + Math.floor(r() * 30)) + ',38,' + (0.12 + r() * 0.3) + ')'; dot(X(sd * (3.8 - t * 0.5)), r() * H, 0.012 + r() * 0.045); }
     }
-    g.fillStyle = th.line; g.fillRect(X(-3.4), 0, X(-3.22) - X(-3.4), H); g.fillRect(X(3.22), 0, X(3.4) - X(3.22), H);
+    if (!ph) { g.fillStyle = th.line; g.fillRect(X(-3.4), 0, X(-3.22) - X(-3.4), H); g.fillRect(X(3.22), 0, X(3.4) - X(3.22), H);
     const mid = K.mid === 'two' ? [[-0.16, -0.05, 0, H], [0.05, 0.16, 0, H]] : [[-0.075, 0.075, 0, H * 4 / 24], [-0.075, 0.075, H / 2, H * 4 / 24]]; g.fillStyle = th.center; for (const [a, b, y, h] of mid) g.fillRect(X(a), y, X(b) - X(a), h);
     if (K.blue) { g.fillStyle = '#2f7fd8'; g.fillRect(X(2.94), 0, 0.12 * M, H); }      // 자전거길 파란 선(오른쪽 흰 선 안쪽)
     g.fillStyle = on; for (let i = 0; i < 1900; i++) { const q = r(), x = q < 0.3 ? X(-3.4) + r() * (X(-3.22) - X(-3.4)) : q < 0.6 ? X(3.22) + r() * (X(3.4) - X(3.22)) : q < 0.72 && K.blue ? X(2.94) + r() * 0.12 * M : X(-0.17) + r() * (X(0.17) - X(-0.17)), y = r() * H; g.globalAlpha = 0.2 + r() * 0.45; if (i % 9) dot(x, y, 0.005 + r() * r() * 0.022); else g.fillRect(x, y, 1, (0.08 + r() * 0.3) * V); }      // 닳아서 까진 차선
+    }
     g.globalAlpha = 1;
-    if (K.drift) { const D = K.drift, bit = (x, y) => { g.fillStyle = D.c[Math.floor(r() * D.c.length)]; g.globalAlpha = 0.6 + r() * 0.4; g.beginPath(); g.ellipse(X(x), y, Math.max(0.7, D.r * (0.55 + r() * 0.75) * M), Math.max(0.7, D.r * (0.55 + r() * 0.75) * V), 0, 0, 6.3); g.fill(); };      // 떨어진 꽃잎·낙엽: 바퀴가 지나는 자리에는 드물고 길 가장자리에 몰린다
+    if (K.drift) { const D = K.drift, bit = (x, y) => { g.fillStyle = D.c[Math.floor(r() * D.c.length)]; g.globalAlpha = (0.6 + r() * 0.4) * (ph ? 0.85 : 1); g.beginPath(); g.ellipse(X(x), y, Math.max(0.7, D.r * (0.55 + r() * 0.75) * M), Math.max(0.7, D.r * (0.55 + r() * 0.75) * V), 0, 0, 6.3); g.fill(); };      // 떨어진 꽃잎·낙엽: 바퀴가 지나는 자리에는 드물고 길 가장자리에 몰린다
       for (let i = 0; i < D.n; i++) { const x = -3.4 + r() * 6.8, tr = Math.min(Math.abs(Math.abs(x) - 0.95), Math.abs(Math.abs(x) - 2.45)); if (tr < 0.4 && r() < 0.65) continue; bit(x, r() * H); }
       for (let i = 0; i < D.e; i++) { const t = r() * r(), y = r() * H, w = 0.75 + 0.45 * Math.sin(y / H * 6.283 * 3 + (i & 1) * 2); bit((i & 1 ? 1 : -1) * (4.4 - t * 1.7 * w), y); } g.globalAlpha = 1; }
     if (K.snow) for (let i = 0; i < 1500; i++) { const t = r() * r() * r(); g.fillStyle = 'rgba(244,248,252,' + (0.25 + r() * 0.6) + ')'; dot(X((i & 1 ? 1 : -1) * (4.42 - t * 0.8)), r() * H, 0.008 + r() * 0.03); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, this.rd.capabilities.getMaxAnisotropy());
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(this.mobile || this.lite ? 4 : 8, this.rd.capabilities.getMaxAnisotropy());
     if (this.matR.map) this.matR.map.dispose(); this.matR.map = t; this.matR.needsUpdate = true; this.gvU.value = side === 'gravel' ? 1 : 0;
   },
   // 길 위 그림 묶음
@@ -110,12 +111,12 @@ Object.assign(T3, {
   },
   paintInit() {
     const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); const N = 64, m = new THREE.MeshLambertMaterial({ map: this.pnT = this.paintTex(this.pnN = ''), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    m.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aCell;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (vec2(mod(aCell, 4.0), 3.0 - floor(aCell / 4.0)) + uv) * 0.25;'); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', ' diffuseColor.a *= texture2D(map, vMapUv).a * 0.86;'); };
+    m.customProgramCacheKey = () => 't3paint' + (this.photo ? 1 : 0); m.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aCell;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (vec2(mod(aCell, 4.0), 3.0 - floor(aCell / 4.0)) + uv) * 0.25;'); if (this.photo) T3Event.paint(sh, 0); else sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', ' diffuseColor.a *= texture2D(map, vMapUv).a * 0.86;'); };
     g.setAttribute('aCell', this.pnC = new THREE.InstancedBufferAttribute(new Float32Array(N), 1)); const M = this.paintM = new THREE.InstancedMesh(g, m, N); M.setColorAt(0, new THREE.Color(1, 1, 1)); M.frustumCulled = M.matrixAutoUpdate = false; M.receiveShadow = true; M.count = 0; M.renderOrder = 0.5; this.scene.add(M); this.compiled = false;
   },
   fillPaint(camSeg) {
-    const rt = this.rt, pc = this.pc, n = pc.n, nick = String(Store.d.settings.nick || '').slice(0, 6); if (!this.paintM) this.paintInit(); if (this.pnN !== nick) { this.pnT.dispose(); this.pnT = this.paintM.material.map = this.paintTex(this.pnN = nick); }
-    const L = rt.t3.paint || (rt.t3.paint = this.paintList(rt)), M = this.paintM, a = M.instanceMatrix.array, C = M.instanceColor.array, K = this.pnC.array, nl = !!this.P.night, lo = camSeg - (this.finB ? 60 : 6), lap = Math.floor(lo / n); let w = 0;      // lo 부터 앞으로 센다: 카메라가 출발선을 막 넘었을 때 그 뒤(앞 바퀴)의 것도 보이게
+    const rt = this.rt, pc = this.pc, n = pc.n, nick = String(Store.d.settings.nick || '').slice(0, 6); if (!this.paintM) this.paintInit(); if (this.pnP !== !!this.photo) { this.pnP = !!this.photo; this.paintM.material.needsUpdate = true; } if (this.pnN !== nick) { this.pnT.dispose(); this.pnT = this.paintM.material.map = this.paintTex(this.pnN = nick); }
+    const L = rt.t3.paint || (rt.t3.paint = this.paintList(rt)), M = this.paintM, a = M.instanceMatrix.array, C = M.instanceColor.array, K = this.pnC.array, nl = !!this.P.night && !this.city, lo = camSeg - (this.finB ? 60 : 6), lap = Math.floor(lo / n); let w = 0;      // lo 부터 앞으로 센다: 카메라가 출발선을 막 넘었을 때 그 뒤(앞 바퀴)의 것도 보이게
     for (const p of L) { let j = p.i + lap * n; if (j < lo) j += n; if (j > camSeg + 120 || w >= 64) continue;
       const lp = Math.floor(j / n), i = j - lp * n, h = pc.hd[i], gr = rt.grade[i] || 0, il = 1 / Math.hypot(gr, 1), hy = h + p.yw, sx = Math.sin(hy), cx = Math.cos(hy), u = w * 16, ga = gr * Math.cos(p.yw), gx = -gr * Math.sin(p.yw);
       a[u] = cx * p.w; a[u + 1] = gx * p.w; a[u + 2] = sx * p.w; a[u + 3] = 0; a[u + 4] = -Math.sin(h) * gr * il; a[u + 5] = il; a[u + 6] = Math.cos(h) * gr * il; a[u + 7] = 0; a[u + 8] = -sx * p.l; a[u + 9] = -ga * p.l; a[u + 10] = cx * p.l; a[u + 11] = 0;
@@ -166,7 +167,7 @@ Object.assign(T3, {
   fillBoards(camSeg) {
     const rt = this.rt, pc = this.pc, n = pc.n, nick = String(Store.d.settings.nick || '').slice(0, 6), key = rt.id + '|' + rt.len + '|' + nick, L = rt.t3.boards || (rt.t3.boards = this.boardList(rt)); if (!L.length) { if (this.boardM) this.boardM.visible = false; return; }
     if (this.bdN !== key) { this.bdN = key; if (this.bdT) this.bdT.dispose(); this.bdT = this.boardTex(rt, nick); if (this.boardM) this.boardM.material.map = this.bdT; } if (!this.boardM) this.boardInit();
-    const M = this.boardM, a = M.instanceMatrix.array, C = M.instanceColor.array, K = this.bdC.array, lo = camSeg - (this.finB ? 60 : 5), lap = Math.floor(lo / n), far = this.q || this.mobile ? 130 : 190, nl = !!this.P.night; let w = 0;
+    const M = this.boardM, a = M.instanceMatrix.array, C = M.instanceColor.array, K = this.bdC.array, lo = camSeg - (this.finB ? 60 : 5), lap = Math.floor(lo / n), far = this.q || this.mobile ? 130 : 190, nl = !!this.P.night && !this.city; let w = 0;
     for (const p of L) { let j = p.i + lap * n; if (j < lo) j += n; if (j > camSeg + far || w >= 260) continue; const lp = Math.floor(j / n), u = w * 16;
       a[u] = p.cs; a[u + 1] = 0; a[u + 2] = -p.sn; a[u + 3] = 0; a[u + 4] = 0; a[u + 5] = 1; a[u + 6] = 0; a[u + 7] = 0; a[u + 8] = p.sn; a[u + 9] = p.ly; a[u + 10] = p.cs; a[u + 11] = 0; a[u + 12] = p.x + lp * pc.dx - this.ox; a[u + 13] = p.y; a[u + 14] = p.z + lp * pc.dz - this.oz; a[u + 15] = 1; K[w] = p.k;
       if (nl) { C[w * 3] = 0.9 + p.lit * 5.2; C[w * 3 + 1] = 0.9 + p.lit * 3.8; C[w * 3 + 2] = 0.95 + p.lit * 2.1; } else C[w * 3] = C[w * 3 + 1] = C[w * 3 + 2] = 1; w++; }

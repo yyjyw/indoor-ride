@@ -19,7 +19,8 @@ const T3_MEET_SAY = ['화이팅!', '안녕하세요!', '힘내요!', '화이팅!
 Object.assign(T3, {
   // 차림 하나를 준비한다(모델·저지 그림). 색을 입혀 볼 부품 모델은 하나를 함께 쓰므로 색을 옮기기 바로 전에 칠한다
   meetMan(k, r) {
-    const M = this.meetO || (this.meetO = []), K = T3_MEET_LOOKS[k]; let o = M[k]; if (!o) o = M[k] = { kit: K, colors: T3Kit.cols(K), tex: T3Kit.tex(K, this.lite ? 2 : 4), obj: this.don1 || (this.don1 = T3Rider.make({ lod: 1 })) };
+    const M = this.meetO || (this.meetO = []), K = T3_MEET_LOOKS[k]; let o = M[k]; if (!o) o = M[k] = { kit: K, colors: T3Kit.cols(K), tex: this.manOn ? null : T3Kit.tex(K, this.lite ? 2 : 4), obj: this.manOn ? T3_NOMAN() : this.don1 || (this.don1 = T3Rider.make({ lod: 1 })), key: 'meet' + k };
+    if (this.manOn) { o.mL = this.manL(o.mL, 9, r.d == null ? 99 : r.d); return this.man(o, o.mL, 1, this.manPose(o, r, k + 11, 0)); } if (o.obj.no) o.obj = this.don1 || (this.don1 = T3Rider.make({ lod: 1 }));
     if (!o.fm || !o.fm[1]) { o.obj.setColors(o.colors); o.obj.setOpt(K.opt); } return this.bot(o, r, 1, 1);
   },
   // 코스를 준비할 때(「코스 준비 중」 덮개 아래에서) 미리 만들어 두어 달리는 중에 멈칫하지 않게 한다
@@ -50,8 +51,8 @@ Object.assign(T3, {
   meetDraw(v) {
     const S = this.lv, me = v.riders[0], pt = this.pt; if (!this.meetO) return; const used = this.meetU || (this.meetU = new Set()); used.clear();
     for (const c of S.cyc || []) {
-      if (!c.on) continue; const p = this.at(c.z, pt), X = p.x + Math.cos(p.h) * c.lx - this.ox, Y = p.y + 0.02, Z = p.z + Math.sin(p.h) * c.lx - this.oz, z = T3_MEET_LOOKS[c.k].size, m = this.meetMan(c.k, { phase: c.ph, stand: 0, low: c.low, z: -c.z });
-      used.add(c.k); m.position.set(X, Y, Z); m.rotation.set(-Math.atan(p.g), Math.PI - p.h, 0); m.scale.set(z[0] * z[1], z[0], z[0]); c.ly = this.rd.shadowMap.enabled ? 0 : clamp((15 - Math.abs(c.z - me.z)) / 3, 0, 1); this.lay(this.meetO[c.k].fm[1], c.ly, X, Y, Z, p.g, p.h);
+      if (!c.on) continue; const p = this.at(c.z, pt), X = p.x + Math.cos(p.h) * c.lx - this.ox, Y = p.y + 0.02, Z = p.z + Math.sin(p.h) * c.lx - this.oz, z = T3_MEET_LOOKS[c.k].size, m = this.meetMan(c.k, { phase: c.ph, stand: 0, low: c.low, z: -c.z, d: Math.hypot(X - this.cam.position.x, Z - this.cam.position.z) });
+      used.add(c.k); m.position.set(X, Y, Z); m.rotation.set(-Math.atan(p.g), Math.PI - p.h, 0); m.scale.set(z[0] * z[1], z[0], z[0]); c.ly = this.rd.shadowMap.enabled ? 0 : clamp((15 - Math.abs(c.z - me.z)) / 3, 0, 1); this.lay(this.manOn ? this.meetO[c.k].mn : this.meetO[c.k].fm[1], c.ly, X, Y, Z, p.g, p.h);
       const rel = c.z - me.z; if (c.say && rel > 5 && rel < 34) { const q = this.v1.set(X, Y + 1.95, Z).project(this.cam); if (q.z < 1 && Math.abs(q.x) < 1.05) this.tags.push({ r: { name: c.say, say: 1 }, rel, x: (q.x + 1) / 2 * this.W, y: (1 - q.y) / 2 * this.H, sc: this.H / 2 / Math.tan(this.cam.fov * Math.PI / 360) / Math.max(2, rel + CAM_BACK) }); }
     }
     for (let k = 0; k < this.meetO.length; k++) if (this.meetO[k] && !used.has(k)) this.botHide(this.meetO[k]);

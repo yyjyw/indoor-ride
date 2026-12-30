@@ -149,7 +149,7 @@ pre { white-space:pre-wrap; font-size:12px; line-height:1.5; margin:4px 0 0; }
 /* 달리면서 화면을 닦거나 땀 묻은 손이 닿아도 확대되거나 글자가 선택되지 않게(왼발 비율 재기 화면도) */
 #ride, #leg { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } #ride .sheet, #leg { touch-action:pan-y; }
 #view { position:absolute; inset:0; width:100%; height:100%; display:block; }
-#hud { position:absolute; inset:0; pointer-events:none; font-variant-numeric:tabular-nums; --u:clamp(10px,1.25vw + .4vh,18px); font-size:var(--u); --dim:#c3cedb; --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); }
+#hud { position:absolute; inset:0; pointer-events:none; font-variant-numeric:tabular-nums; --u:clamp(10px,1.25vw + .4vh,18px); font-size:var(--u); --dim:#c3cedb; --glass:rgba(10,14,19,.62); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); }
 #hud button, #hud input { pointer-events:auto; }
 .h-left { position:absolute; left:max(1em,var(--sl)); top:max(1em,var(--st)); display:grid; gap:.6em; justify-items:start; }
 .pbox { background:var(--glass); border-radius:1em; padding:.6em 1em .7em; min-width:11.5em; }
@@ -210,7 +210,17 @@ pre { white-space:pre-wrap; font-size:12px; line-height:1.5; margin:4px 0 0; }
     .quest { padding:.35em .8em; gap:.2em; } #qVal { font-size:1.2em; }
   .sheet { grid-template-columns:repeat(2,minmax(180px,1fr)); padding:12px 14px; gap:8px; } .sheet h2 { grid-column:1/-1; margin:0; font-size:16px; } .sheet #btnResume { grid-column:1/-1; }
   .h-left { gap:.4em; } .mini { max-width:calc(50vw - min(15em,22vw) - 1.6em - var(--sl)); gap:.35em; } .mini > div { padding:.2em .45em; } .mini b { font-size:1.45em; } .mini small { margin-left:.15em; } .sim { justify-self:end; }
-  #profile { height:3em; } .h-top { gap:.4em; width:min(30em,44vw); } #segTime { font-size:1.5em; } .seg, .wo { padding:.4em .8em; gap:.2em; } .pline { font-size:3.6em; } .wo-mid b { font-size:1.5em; }
+  /* 폰 가로 화면: 풍경과 내 자전거가 보이게 계기판을 얇고 비치게. 순위표는 앞사람·나·뒷사람만 */
+  #hud { --glass:rgba(8,12,17,.5); text-shadow:0 1px 3px rgba(0,0,0,.8); } .rk.me, .toast.go, #iniBox i { text-shadow:none; }
+  .pbox { min-width:0; padding:.35em .7em .45em; } .zbar { margin:.3em 0 .25em; height:.35em; } .batt { margin-top:.25em; }
+  .coach { display:flex; align-items:baseline; gap:.6em; padding:.22em .7em; border-width:1.5px; } .badge { padding:.22em .8em; }
+  .riders { min-width:11.5em; padding:.3em .4em; gap:.05em; } .rk-h { font-size:1.25em; padding-bottom:0; } .rk { padding:.16em .4em; }
+  .riders .rk:not(.me):not(.gh) { display:none; } .riders .rk:has(+ .rk.me), .riders .rk.me + .rk:not(.gh) { display:flex; }
+  .btns button { background:rgba(8,12,17,.34); }
+  .h-bottom { left:0; right:0; bottom:0; gap:.3em; } .sim { margin-right:max(.8em,var(--sr)); }
+  .prof { border-radius:0; gap:.5em; align-items:flex-end; padding:1.4em max(.8em,var(--sr)) max(.35em,var(--sb)) max(.8em,var(--sl)); background:linear-gradient(transparent,rgba(6,9,14,.62)); }
+  #gradeBox { min-width:4.4em; padding:.2em .4em; align-self:flex-end; } #gradeBox b { font-size:1.45em; }
+  #profile { height:2.5em; } .seg, .wo, .quest { background:rgba(8,12,17,.64); } .h-top { gap:.4em; width:min(30em,44vw); } #segTime { font-size:1.5em; } .seg, .wo { padding:.4em .8em; gap:.2em; } .pline { font-size:3em; } .wo-mid b { font-size:1.5em; }
 }
 @media (max-width:760px) {
   .routes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .route { grid-template-columns:minmax(0,1fr); padding:9px; align-content:start; } .workouts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .wo-card { padding:9px; align-content:start; } .wo-card b { font-size:14.5px; } .wo-bars { height:30px; } .wo-card small { font-size:12px; line-height:1.35; }
@@ -226,6 +236,11 @@ pre { white-space:pre-wrap; font-size:12px; line-height:1.5; margin:4px 0 0; }
   .h-left { grid-area:left; align-content:start; } .h-right { grid-area:right; align-content:start; } .h-top { grid-area:top; width:auto; } .h-bottom { grid-area:bottom; }
   .mini { max-width:none; } .sim input { width:24vw; } .pline { font-size:3.8em; } .pbox { min-width:10em; } .riders { min-width:0; }
   .pill { justify-self:stretch; justify-content:space-around; gap:1em; }
+}
+@media (orientation:portrait) and (max-width:520px) {      /* 폰 세로 화면: 풍경이 비치게, 순위표는 앞사람·나·뒷사람만 */
+  #hud { --glass:rgba(8,12,17,.52); text-shadow:0 1px 3px rgba(0,0,0,.8); } .rk.me, .toast.go, #iniBox i { text-shadow:none; }
+  .riders .rk:not(.me):not(.gh) { display:none; } .riders .rk:has(+ .rk.me), .riders .rk.me + .rk:not(.gh) { display:flex; }
+  .pbox { padding:.4em .8em .5em; } .pline { font-size:3.2em; } .pill { padding:.3em 1em; } .seg, .wo { padding:.4em .8em; gap:.2em; } #segTime { font-size:1.5em; } #profile { height:3.2em; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 

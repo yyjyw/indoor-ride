@@ -13,7 +13,7 @@ COUNT = "(() => { window.__n = 0; const f = R.frame; R.frame = function (v) { __
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu']); errs = []
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu']); errs = []
         async def page(js, batt=True, init='', **kw):
             c = await b.new_context(viewport={'width': 1000, 'height': 640}, **kw); q = await c.new_page(); q.on('pageerror', lambda e: errs.append(str(e))); q.on('console', lambda m: errs.append(m.text[:200]) if m.type == 'error' else None)
             if batt: await q.add_init_script(BATT)

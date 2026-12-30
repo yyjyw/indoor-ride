@@ -25,7 +25,7 @@ def np_ref(sp):      # 30초 이동 평균 → 4제곱 평균의 4제곱근
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox'])
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--allow-file-access-from-files'])
         pg = await b.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto((ROOT / 'index.html').as_uri()); await pg.evaluate('localStorage.clear()'); await pg.reload(); await pg.wait_for_timeout(300); ev = pg.evaluate
 

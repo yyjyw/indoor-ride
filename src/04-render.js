@@ -63,8 +63,8 @@ const R = {
     if (on && !lite && !this.cH && !this.noT3) {
       const cH = mk(); this.c.insertAdjacentElement('afterend', cH); let ok = false;
       try { ok = typeof T3 !== 'undefined' && T3.init(cH); } catch (e) { console.warn('고급 3D 를 켜지 못했습니다: ' + e.message); }
-      if (ok) { this.cH = cH; cH.addEventListener('webglcontextlost', e => { e.preventDefault(); T3.ok = false; this.noT3 = this.gone = true; if (this.t3) this.fall3d(); });
-        cH.addEventListener('webglcontextrestored', () => { if (!this.gone) return; this.gone = false; T3.ok = true; this.noT3 = false; for (const o of [...T3.riders, ...(T3.meetO || [])]) if (o) T3.unsnap(o); this.back3d(); }); }      // 그래픽 칩이 돌아오면 고급 3D 로 되돌아간다
+      if (ok) { this.cH = cH; cH.addEventListener('webglcontextlost', e => { e.preventDefault(); T3.ok = false; this.noT3 = this.gone = true; T3Photo.lost(); if (this.t3) this.fall3d(); });
+        cH.addEventListener('webglcontextrestored', () => { if (!this.gone) return; this.gone = false; T3.ok = true; this.noT3 = false; for (const o of [...T3.riders, ...(T3.meetO || [])]) if (o) T3.unsnap(o); const go = Game.running && Game.ride; T3Photo.ready(go && go.rt.def).then(() => { if (!this.gone) this.back3d(); }); }); }      // 그래픽 칩이 돌아오면 사진을 다시 올리고 고급 3D 로 되돌아간다(그동안은 가벼운 3D 로 달린다)
       else { cH.remove(); this.noT3 = true; }
     }
     this.t3 = !!(on && !lite && this.cH && T3.ok && !this.noT3);
@@ -86,7 +86,7 @@ const R = {
   back3d() { if (typeof Game !== 'undefined' && Game.running && Game.ride && Store.d.settings.gfx !== '2d') { this.setRoute(Game.ride.rt); this.resize(); if (typeof UI !== 'undefined' && UI.gfxLabel) UI.gfxLabel(); } },
   // 지금 코스의 3D 장면을 만든다. 고급 3D 를 못 만들면 가벼운 3D 로, 그것도 안 되면 2D 로.
   build3d() {
-    const rt = this.route; this.q3 = 0; this.fint = this.cap30 ? 33 : 16; this.slow3 = this.slowN = 0;
+    const rt = this.route; this.q3 = 0; this.fint = this.cap30 ? 33 : 16; this.slow3 = this.slowN = 0; this.goLv = null;
     if (this.t3) {
       try { const gq = Store.d.settings.gq; this.qH = gq === 'best' ? 0 : gq === 'smooth' ? 2 : gq === 'light' ? 3 : this.autoLv(); this.lv0 = this.qH; T3.level(this.qH);      // 화질을 직접 골랐으면 그 단계에서(선명하게 0 · 부드럽게 2 · 가볍게 3), 자동이면
         T3.camMode = Store.d.settings.cam | 0; T3.resize(this.W, this.H); T3.setRoute(rt, this.theme); }      // 지난번에 이 기기에서 내려간 단계에서 시작한다(폰·태블릿은 1 부터)
@@ -173,9 +173,10 @@ const R = {
         const gq = Store.d.settings.gq, cap = this.cap30 || Batt.slow(), q = typeof Game !== 'undefined' && Game.ride, show = q && (q.ini || q.fin3), lim = this.qH > 2 ? (show ? 60 : 40) : gq === 'best' || cap || show ? 45 : 21, slow = this.lag(lim, 2200), tn = this.lastT;      // cap: 화면이 초당 30장으로 묶여 있다(절전 모드인 기기, 배터리 아끼기). 「선명하게」를 골랐으면 초당 22장 아래로 떨어질 때만 단계를 내린다. show: 출발·완주 장면은 다 모여서 가장 무겁지만 몇 초뿐이라, 그것 때문에 달리는 내내 화질이 내려가지 않게 너그럽게 본다
         if (this.tryLv && tn > this.tryLv && !this.slow3) { this.tryLv = 0; Store.d.settings.t3lv = this.qH; Store.d.settings.t3try = 0; Store.save(); }      // 한 단계 위에서 1분을 버텼다 → 그 단계로 올리고, 다음 라이드에 또 한 단계 올려 본다
         if (this.at30(!this.lock3d && !gq && this.qH === 3 && this.lv0 < 3)) { this.cap30 = true; this.fint = 33; this.qH = this.lv0; T3.level(this.qH); T3.resize(W, H); Store.d.settings.t3lv = this.qH; Store.save(); }
-        if (slow) {      // 조금 느리면 한 단계, 많이 느리면 두세 단계를 한 번에 내린다(하나씩 내리면 느린 기기에서는 오래 끊긴다)
-          const far = this.fint / lim, end = this.qH > 2; this.slow3 = this.slowN = 0; this.fint = cap ? 33 : 16; this.tryLv = 0;
-          if (!end) { this.qH = Math.min(3, this.qH + (far > 4 ? 3 : far > 1.7 ? 2 : 1)); T3.level(this.qH); T3.resize(W, H); }
+        if (slow && !this.goLv) { const far = this.fint / lim; this.goLv = { n: Math.min(4, this.qH + (this.qH > 2 ? 1 : far > 4 ? 3 : far > 1.7 ? 2 : 1)), t: this.qH > 2 || this.fint > 110 ? 0 : tn + 6000 }; if (this.qH < 3 && this.goLv.n > 3) this.goLv.n = 3; }      // 조금 느리면 한 단계, 많이 느리면 두세 단계를 한 번에 내린다(하나씩 내리면 느린 기기에서는 오래 끊긴다)
+        if (this.goLv && (tn > this.goLv.t || T3.warmLv(this.goLv.n))) {      // 그 단계의 셰이더가 준비되면 바꾼다(아주 느린 기기는 기다리지 않고 바로, 길어도 6초)
+          const end = this.goLv.n > 3; this.slow3 = this.slowN = 0; this.fint = cap ? 33 : 16; this.tryLv = 0;
+          if (!end) { this.qH = this.goLv.n; T3.level(this.qH); T3.resize(W, H); } this.goLv = null;
           if (!gq) { Store.d.settings.t3lv = end ? 4 : this.qH; if (end) Store.d.settings.t3try = Date.now(); Store.save(); }
           if (end) { this.fall3d(true); return this.frame(v); }
         }

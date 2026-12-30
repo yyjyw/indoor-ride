@@ -169,7 +169,7 @@ async def group(b, part):
 async def main():
     parts = sys.argv[1:] or ['free', 'race', 'week', 'off']      # 묶음 네 개를 동시에 돌린다(하나만 돌리려면 이름을 적는다)
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
         await asyncio.gather(*[group(b, x) for x in parts]); await b.close()
     print('\n' + ('모두 통과' if not fails else f'실패 {len(fails)}건: ' + ', '.join(fails)))
     sys.exit(1 if fails else 0)

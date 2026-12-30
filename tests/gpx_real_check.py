@@ -26,7 +26,7 @@ CASES = [
 ]
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ['CHROME'], headless=True, args=['--no-sandbox'])
+        b = await p.chromium.launch(executable_path=os.environ['CHROME'], headless=True, args=['--no-sandbox', '--allow-file-access-from-files'])
         pg = await b.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); await pg.goto(URL)
         for name, km, prof in CASES:
             x, tg, n = make(7, km, prof)

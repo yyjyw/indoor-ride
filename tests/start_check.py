@@ -15,7 +15,7 @@ POSE = """() => { const r = Game.ride, p = T3.at(r.dist, { }), c = T3.cam.positi
 async def main():
     which = sys.argv[1:] or ['scene', 'cams', 'skip', 'other']
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--no-sandbox', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-gpu'])
 
         async def page(set_='', w=1100, h=660, touch=False):
             c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=touch); pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))

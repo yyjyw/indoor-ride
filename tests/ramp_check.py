@@ -34,7 +34,7 @@ async def run(b, hold, out, ftp=200):
     await pg.screenshot(path=out + f'/ramp-sum-{hold}.jpg', type='jpeg', quality=75, full_page=True); await pg.close()
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ['CHROME'], headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
+        b = await p.chromium.launch(executable_path=os.environ['CHROME'], headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
         await asyncio.gather(run(b, 260, OUT), run(b, 9999, OUT), run(b, 110, OUT, 0), run(b, 100, OUT))
         await b.close()
     print('\n' + ('모두 통과' if not fails else '실패 ' + str(len(fails)) + '건')); sys.exit(1 if fails else 0)

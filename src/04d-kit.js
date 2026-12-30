@@ -126,7 +126,7 @@ const T3Kit = {
     g.scale(k, k); g.fillStyle = '#ffffff'; g.fillRect(0, 0, this.W, this.H); g.save(); g.beginPath(); g.rect(bx - 8, by, bw + 16, bh); g.clip();
     g.fillStyle = J; g.fillRect(bx - 8, by, bw + 16, bh); const dark = this.mix(J, '#000000', 0.32), D = K.d;
     // 옆판
-    const side = col => { g.fillStyle = col; g.fillRect(bx - 8, by, X(26) - bx + 8, bh); g.fillRect(X(154), by, X(206) - X(154), bh); g.fillRect(X(334), by, bw + 16, bh); };
+    const sy = K.flat ? Y(0.74) : by, side = col => { g.fillStyle = col; g.fillRect(bx - 8, sy, X(26) - bx + 8, bh); g.fillRect(X(154), sy, X(206) - X(154), bh); g.fillRect(X(334), sy, bw + 16, bh); };      // 사진 같은 모델(flat)의 옆판은 겨드랑이까지만
     // 비스듬한 띠(등과 배를 따로): a0~a1 각도, t0 → t1 로 올라간다
     const sash = (a0, a1, t0, t1, w, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(X(a0), Y(t0)); g.lineTo(X(a1), Y(t1)); g.lineTo(X(a1), Y(t1 + w)); g.lineTo(X(a0), Y(t0 + w)); g.fill(); };
     if (D === 'band') { side(dark); band(0.535, 0.65, C2); band(0.515, 0.526, C2); band(0.659, 0.67, C2); }
@@ -157,12 +157,12 @@ const T3Kit = {
       if (D === 'dots') { g.fillStyle = C2; for (let r = 0, y = ay + 4; y < ay + ah; y += 17, r++) for (let x = ax + (r % 2) * 11 - 4; x < ax + aw + 6; x += 22) { g.beginPath(); g.ellipse(x, y, 4.6, 5.6, 0, 0, 6.3); g.fill(); } }
       else if (D === 'hoops') { g.fillStyle = C2; for (let k = 0; k < 3; k++) g.fillRect(ax - 8, ay + 10 + k * 34, aw + 16, 17); }
       else if (D === 'check') { g.fillStyle = C2; for (let i = 0; i < 6; i++) for (let k = 0; k < 6; k++) if ((i + k) % 2) g.fillRect(ax - 8 + i * 18, ay + k * 18.5, 18, 18.5); }
-      g.fillStyle = D === 'yoke' ? C3 : D === 'hoops' || D === 'dots' ? dark : C2; g.fillRect(ax - 8, ay + ah * 0.80, aw + 16, ah * 0.24); }
+      g.fillStyle = D === 'yoke' ? C3 : D === 'hoops' || D === 'dots' ? dark : C2; g.fillRect(ax - 8, ay + ah * (K.flat ? 0.89 : 0.80), aw + 16, ah * 0.24); }
     // 헬멧: 바탕 + 가운데 줄 두 개 + 옆면 색 조각
-    { const [hx, hy, hw, hh] = this.REG.head, H0 = K.helmet || '#f4f4f4', a2 = this.lum(H0) > 0.4 ? (K.jersey && Math.abs(this.lum(K.jersey) - this.lum(H0)) > 0.12 ? K.jersey : '#2b2f37') : K.jersey || '#ffffff'; g.fillStyle = H0; g.fillRect(hx - 8, hy - 8, hw + 16, hh + 16);
+    { const [hx, hy, hw, hh] = this.REG.head, H0 = K.helmet || '#f4f4f4', a2 = this.lum(H0) > 0.4 ? (K.jersey && Math.abs(this.lum(K.jersey) - this.lum(H0)) > 0.12 ? K.jersey : '#2b2f37') : K.jersey || '#ffffff'; g.fillStyle = H0; g.fillRect(hx - 8, hy - 8, hw + 16, hh + 16); if (!K.flat) {      // 사진 같은 헬멧은 통풍구가 깊어 한 가지 색이 가장 진짜 같다
       g.fillStyle = a2; g.fillRect(hx + hw * 0.5 - 8, hy - 8, 3.4, hh + 16); g.fillRect(hx + hw * 0.5 + 4.6, hy - 8, 3.4, hh + 16);
       for (const sd of [0, 1]) { g.save(); if (sd) { g.translate(2 * hx + hw, 0); g.scale(-1, 1); } g.beginPath(); g.moveTo(hx - 8, hy + hh * 0.5); g.lineTo(hx + hw * 0.24, hy + hh * 0.82); g.lineTo(hx + hw * 0.2, hy + hh + 8); g.lineTo(hx - 8, hy + hh + 8); g.fill(); g.restore(); }
-      const q = g.createLinearGradient(hx, 0, hx + hw, 0); q.addColorStop(0, 'rgba(0,0,0,.18)'); q.addColorStop(0.3, 'rgba(0,0,0,0)'); q.addColorStop(0.7, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = q; g.fillRect(hx - 8, hy - 8, hw + 16, hh + 16); }
+      const q = g.createLinearGradient(hx, 0, hx + hw, 0); q.addColorStop(0, 'rgba(0,0,0,.18)'); q.addColorStop(0.3, 'rgba(0,0,0,0)'); q.addColorStop(0.7, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = q; g.fillRect(hx - 8, hy - 8, hw + 16, hh + 16); } }
     // 다리·엉덩이·팔: 반바지(새까만 옷도 결이 보이게 조금 밝힌다)·밴드·살(긴바지·긴소매면 그 색)·양말
     { const fill = (reg, m0, m1, col, a0, a1) => { const r = this.REG[reg], L = this.LIMB[reg], y = m => r[1] + (m - L[0]) / (L[1] - L[0]) * r[3], x0 = a0 == null ? r[0] - 5 : r[0] + a0 / 360 * r[2], x1 = a1 == null ? r[0] + r[2] + this.GUT : r[0] + a1 / 360 * r[2]; g.fillStyle = col; g.fillRect(x0, y(m0), x1 - x0, y(m1) - y(m0)); };
       const up = q => this.lum(q) < 0.05 ? this.mix(q, '#ffffff', 0.09) : q, S = up(K.shorts || '#16181d'), S2 = this.lighter(K.shorts || '#16181d', 0.19), sk = K.skin || '#e2b08e', lg = K.leg ? up(K.leg) : sk, ar = K.arm || sk, T = K.jersey, T2 = this.mix(T, '#000000', 0.32), so = K.sock || '#f1f1ee';
@@ -185,7 +185,7 @@ const T3Kit = {
   _tx: new Map(),
   // 라이더 모델에 줄 색(빠진 것은 기본값으로 되돌린다: 모델 하나를 여러 선수가 돌려 쓰기 때문에 앞 선수의 색이 남으면 안 된다)
   cols(K) { return Object.assign({ shorts: '#16181d', skin: '#e2b08e', bike: '#20242c', arm: '', leg: '', sock: '', shoe: '', glove: '', rim: '', tape: '', saddle: '', hair: '', bike2: '', bottle: '', aero: 0, ghost: null }, K, { kit: 1 }); },
-  key(K) { return [K.jersey, K.base, K.d, K.c2, K.c3, K.name, K.no, K.helmet, K.shorts, K.skin, K.sock, K.arm, K.leg, K.hi].join('|'); },
+  key(K) { return [K.jersey, K.base, K.d, K.c2, K.c3, K.name, K.no, K.helmet, K.shorts, K.skin, K.sock, K.arm, K.leg, K.hi, K.flat].join('|'); },
   tex(K, an) {
     const k = this.key(K); let t = this._tx.get(k); if (t) { this._tx.delete(k); this._tx.set(k, t); return t; }      // 쓴 것은 맨 뒤로: 오래 안 쓴 것부터 버린다
     t = new THREE.CanvasTexture(this.paint(K)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an || 4; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
@@ -206,7 +206,8 @@ const KitView = {
     rd.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); rd.toneMapping = THREE.ACESFilmicToneMapping; rd.toneMappingExposure = 1.05; rd.shadowMap.enabled = true; rd.shadowMap.type = THREE.PCFSoftShadowMap;
     const sc = this.sc = new THREE.Scene(), sun = new THREE.DirectionalLight('#fff1dc', 2.7), rim = new THREE.DirectionalLight('#9cc4ff', 1.2); sc.add(new THREE.HemisphereLight('#dbe8ff', '#4a4f58', 1.35)); sun.position.set(2.4, 4.6, 2.8); rim.position.set(-3, 2.4, -3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.2, near: 0.5, far: 12 }); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.01; sc.add(sun, rim);
     const fl = new THREE.Mesh(new THREE.CircleGeometry(1.25, 48), new THREE.MeshStandardMaterial({ color: '#39424f', roughness: 0.9 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
-    this.R = T3Rider.make({ lod: 0 }); sc.add(this.R.group); this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 30); this.rd = rd; this.cv = cv; this.box = box; this.on = true; this.ph = 0; this.last = 0; if (this.K) this.set(this.K);
+    const man = this.man = T3Man.ready(); if (!man) Promise.all(T3Man.FILES.map(n => T3Photo.get(n))).then(() => { if (this.on && !this.man && T3Man.ready()) { const K = this.K; this.close(); this.open(box); if (K) this.set(K); } });      // 새 모델의 자료가 아직이면 예전 모델로 먼저 보여 주고, 다 받으면 바꾼다
+    if (man) { const E = this.env = { tEnv: { value: T3Man.envTex({ sky: [[0.55, 0.68, 0.9], [1.0, 1.02, 1.05]], gnd: [0.10, 0.11, 0.13], far: [0.30, 0.34, 0.40] }) }, uEaz: { value: 0 }, uLit: { value: 0.6 } }; this.R = T3Man.make({ lod: 0, env: E }); } else this.R = T3Rider.make({ lod: 0 }); sc.add(this.R.group); this.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 30); this.rd = rd; this.cv = cv; this.box = box; this.on = true; this.ph = 0; this.last = 0; if (this.K) this.set(this.K);
     let px = null; cv.addEventListener('pointerdown', e => { px = e.clientX; this.spin = 0; try { cv.setPointerCapture(e.pointerId); } catch (er) { } }); cv.addEventListener('pointermove', e => { if (px != null) { this.ang -= (e.clientX - px) * 0.011; px = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { px = null; });
     const loop = ts => { if (!this.on) return; requestAnimationFrame(loop); if (ts - this.last < 30) return; const dt = Math.min(0.1, (ts - this.last) / 1000 || 0); this.last = ts; const q = box.getBoundingClientRect(); if (document.hidden || q.bottom < 0 || q.top > innerHeight || !q.width) return; this.draw(dt, q); };
     requestAnimationFrame(loop);
@@ -214,11 +215,11 @@ const KitView = {
   draw(dt, q) {
     const c = this.cam, w = Math.round(q.width), h = Math.round(q.height); if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.rd.setSize(w, h, false); c.aspect = w / h; c.updateProjectionMatrix(); }
     this.ang += this.spin * dt; this.ph += dt * 7; const d = 4.15 * Math.max(1, 0.86 / c.aspect); c.position.set(Math.sin(this.ang) * d, 1.55, Math.cos(this.ang) * d); c.lookAt(0, 0.86, 0);
-    this.R.update({ phase: this.ph, wheel: this.ph * 2.7, effort: 0.7, stand: 0, lean: 0, steer: 0 }); this.rd.render(this.sc, c);
+    this.R.update({ phase: this.ph, wheel: this.ph * 2.7, effort: 0.7, stand: 0, lean: 0, steer: 0, t: this.ph / 7 }); this.rd.render(this.sc, c);
   },
-  set(K) { this.K = K; if (!this.on) return; const R = this.R; R.setColors(T3Kit.cols(K)); const o = this.tx, t = this.tx = new THREE.CanvasTexture(T3Kit.paint(K)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; R.setMap(t); R.setOpt(K.opt); if (o) o.dispose(); },      // 그림은 주행 화면과 나누어 쓰지 않는다(함께 쓰면 끈 미리 보기가 메모리에 남는다)
+  set(K) { this.K = K; if (!this.on) return; const R = this.R; R.setColors(T3Kit.cols(K)); const o = this.tx, t = this.tx = new THREE.CanvasTexture(T3Kit.paint(this.man ? Object.assign({}, K, { flat: 1 }) : K)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; R.setMap(t); R.setOpt(K.opt); if (o) o.dispose(); },      // 그림은 주행 화면과 나누어 쓰지 않는다(함께 쓰면 끈 미리 보기가 메모리에 남는다)
   close() {
-    if (!this.on) return; this.on = false; this.w = 0; try { if (this.tx) this.tx.dispose(); this.tx = null; this.R.dispose(); this.sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.rd.dispose(); this.rd.forceContextLoss(); } catch (e) { }
+    if (!this.on) return; this.on = false; this.w = 0; try { if (this.tx) this.tx.dispose(); this.tx = null; this.R.dispose(); if (this.env) { this.env.tEnv.value.dispose(); this.env = null; } this.sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.rd.dispose(); this.rd.forceContextLoss(); } catch (e) { }
     this.R = this.rd = this.sc = null; this.box.textContent = '';
   }
 };

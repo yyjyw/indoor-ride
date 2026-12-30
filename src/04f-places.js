@@ -11,7 +11,7 @@
 const T3Places = (() => {
   const hx = (() => { const m = {}; return h => m[h] || (m[h] = (c => [c.r, c.g, c.b])(new THREE.Color(h))); })();   // sRGB 16진수 → 선형 rgb
   // 겉면 재료: 색(배열)에 번호를 달아 두면(sf) 섞거나 곱해도 따라가고, 꼭짓점 속성 aS 가 되어 셰이더가 그 무늬를 입힌다(surfTex)
-  const SF = { tile: 1, metal: 2, stone: 3, plank: 4, wall: 5, straw: 6, conc: 7, shingle: 8, brick: 9, raft: 10, glass: 11, lat: 12 }, SFM = [1.2, 1.8, 1.9, 1.32, 4.6, 1.5, 3.4, 1.6, 1.2, 1.24, 2.7, 0.9];      // SFM: 무늬 한 칸이 덮는 크기(m)
+  const SF = { tile: 1, metal: 2, stone: 3, plank: 4, wall: 5, straw: 6, conc: 7, shingle: 8, brick: 9, raft: 10, glass: 11, lat: 12, flow: 13 }, SFM = [1.2, 1.8, 1.9, 1.32, 4.6, 1.5, 3.4, 1.6, 1.2, 1.24, 2.7, 0.9];      // SFM: 무늬 한 칸이 덮는 크기(m)
   const tg = (r, a) => { if (a.t) r.t = a.t; return r; }, sf = (c, k) => { const a = [c[0], c[1], c[2]]; a.t = SF[k]; return a; };
   const mix = (a, b, t) => tg([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], a);
   const mul = (a, k) => tg([a[0] * k, a[1] * k, a[2] * k], a);
@@ -187,6 +187,7 @@ const T3Places = (() => {
   // 창: 틀(벽에서 4 cm) + 유리(8 cm). fw 틀 너비
   function win(b, ax, s, d, u0, u1, y0, y1, glass, frame, fw) {
     fw = fw || 0.1; pan(b, ax, s, d + s * 0.04, u0, u1, y0, y1, frame); pan(b, ax, s, d + s * 0.08, u0 + fw, u1 - fw, y0 + fw, y1 - fw, glass);
+    if (glass.t === SF.glass) { const a = u0 + fw, w = u1 - fw - a, n = Math.max(1, Math.round(w / 0.8)), h = Math.min(0.032, fw * 0.45); for (let i = 1; i < n; i++) pan(b, ax, s, d + s * 0.1, a + w * i / n - h, a + w * i / n + h, y0 + fw, y1 - fw, frame); if (y1 - y0 > 1.7) pan(b, ax, s, d + s * 0.1, a, a + w, y0 + (y1 - y0) * 0.7 - h, y0 + (y1 - y0) * 0.7 + h, frame); }      // 창살
   }
   // 두께 있는 판(지붕 한 면). P: 위에서 볼 때 바깥을 보는 네 점, t 만큼 아래로 두께
   function slab(b, P, t, top, edge, under) {
@@ -432,7 +433,7 @@ const T3Places = (() => {
     box(b, x0, -1, -hz, x1, y1, hz, { side: stone, front: stone, back: stone2 }, { nb: 1, nt: 1 });
     box(b, x0 - 0.06, y1, -hz - 0.06, x1 + 0.06, yw, hz + 0.06, { side: wood, bottom: wood2 }, { nt: 1 });
     for (const [x, s] of [[x1 + 0.06, 1], [x0 - 0.06, -1]]) b.tri([x, yw, s * (hz + 0.06)], [x, yw, -s * (hz + 0.06)], [x, yr, 0], wood);   // 박공 벽
-    const m = b.mark(); gableRoof(b, hz + 0.06, yw, yr, 1.25, 5.3, snow && lod ? sn : roofc, { t: 0.2, edge: wood2, under: wood2, thin: lod });
+    const m = b.mark(); gableRoof(b, hz + 0.06, yw, yr, 1.25, 5.3, snow && lod ? sn : roofc, { t: 0.2, edge: wood2, under: sf(hx('#a58560'), 'plank'), thin: lod });
     if (snow && !lod) { const k = (yr - yw) / (hz + 0.06), e = hz + 1.05; for (const s of [1, -1]) slab(b, [[s * e, yr + 0.5 - k * e, s * 5.1], [s * e, yr + 0.5 - k * e, -s * 5.1], [0, yr + 0.56, -s * 5.1], [0, yr + 0.56, s * 5.1]], 0.3, sn, sn2, sn2); }
     b.xf(m, M4(0.2, 0, 0, 0, Math.PI / 2, 0));
     if (lod) box(b, x1, y1 - 0.16, -hz - 0.3, x1 + 1.3, y1 + 0.95, hz + 0.3, { side: wood, top: snow ? sn : wood2, bottom: wood2 }, { nk: 1 });   // 발코니
@@ -440,7 +441,7 @@ const T3Places = (() => {
       box(b, x1, y1 - 0.16, -hz - 0.3, x1 + 1.3, y1, hz + 0.3, { side: wood2, top: wood }, { nk: 1 });
       box(b, x1 + 1.22, y1, -hz - 0.3, x1 + 1.3, y1 + 0.95, hz + 0.3, { side: wood, top: snow ? sn : wood2 }, { nb: 1 });
       for (const s of [1, -1]) box(b, x1, y1, s * (hz + 0.3) - (s > 0 ? 0.08 : 0), x1 + 1.22, y1 + 0.95, s * (hz + 0.3) + (s > 0 ? 0 : 0.08), wood, { nb: 1, nf: 1 });
-      box(b, x1 + 1.3, y1 + 0.62, -hz, x1 + 1.52, y1 + 0.86, hz, snow ? { side: wood2, top: sn } : { side: hx('#3f8a3f'), top: hx('#d83a4a'), front: hx('#c4343f') });   // 꽃 상자(겨울에는 눈)
+      box(b, x1 + 1.3, y1 + 0.62, -hz, x1 + 1.52, y1 + 0.86, hz, snow ? { side: wood2, top: sn } : { side: sf(hx('#3f8a3f'), 'flow'), top: sf(hx('#d83a4a'), 'flow'), front: sf(hx('#c4343f'), 'flow') });   // 꽃 상자(겨울에는 눈)
       for (const z of [-3.6, 0, 3.6]) beam(b, [x1 + 0.02, y1 - 1.0, z], [x1 + 1.15, y1 - 0.14, z], 0.08, wood2);
     }
     const W = (ax, s, d, u0, u1, a, c, shut) => { if (lod) return pan(b, ax, s, d + s * 0.05, u0, u1, a, c, glass); win(b, ax, s, d, u0, u1, a, c, glass, fr, 0.09); if (shut) { pan(b, ax, s, d + s * 0.05, u0 - 0.46, u0 - 0.03, a, c, sh); pan(b, ax, s, d + s * 0.05, u1 + 0.03, u1 + 0.46, a, c, sh); } };
@@ -456,7 +457,7 @@ const T3Places = (() => {
   /* --- 6. 제주 돌집: 밝은 회색 현무암 막돌 벽, 줄(집줄)을 바둑판처럼 얽어맨 낮고 둥근 지붕, 널문과 창호지 창, 돌담과 정낭.
          변형 0 은 주황 지붕, 변형 1 은 띠(새)로 인 초가 --- */
   function jejuhouse(vr, lod, rnd) {
-    const b = new Buf(), thatch = vr === 1, d0 = sf(hx('#676a6f'), 'stone'), d1 = sf(hx('#898c90'), 'stone'), d2 = hx('#adafb0'), rc = sf(hx(thatch ? '#d2b266' : '#e37b2c'), thatch ? 'straw' : 'wall'), rope = thatch ? hx('#4b3824') : mul(rc, 0.4);
+    const b = new Buf(), thatch = vr === 1, d0 = sf(hx('#676a6f'), 'stone'), d1 = sf(hx('#898c90'), 'stone'), d2 = hx('#adafb0'), rc = sf(hx(thatch ? '#d2b266' : '#b0603a'), thatch ? 'straw' : 'shingle'), rope = thatch ? hx('#4b3824') : mul(rc, 0.4);
     const wood = hx('#8a6842'), wood2 = hx('#4f3b29'), paper = mul(hx('#f6ecd0'), 1.25), st = () => mix(d0, d2, rnd() < 0.15 ? rnd() * 0.2 : 0.25 + rnd() * 0.75), stTop = () => mix(d1, d2, 0.4 + rnd() * 0.6);
     const hd = 2.4, hz = 3.6, yw = 1.8;
     // 벽: 돌 하나하나가 보이도록 조각마다 밝기를 달리한다
@@ -650,7 +651,7 @@ const T3Places = (() => {
   function pavilion(vr, lod) {
     // 처마 밑(기둥 위 띠·서까래·창호)은 늘 그늘이라 1 보다 밝게 잡는다
     const b = new Buf(), P = { tile: sf(hx('#444a52'), 'tile'), tile2: sf(hx('#697079'), 'tile'), eave: hx('#7b8087'), ridge: hx('#2a2e33'), soffit: sf(mul(hx('#3f9d8c'), 1.6), 'raft'), red: mul(hx('#b83a2b'), 1.35), red2: mul(hx('#a8342a'), 1.8), green: mul(hx('#2fa086'), 2.0), blue: mul(hx('#2f6cc0'), 2.0), gold: mul(hx('#e6bd4e'), 1.8),
-      stone: sf(hx('#b9b4a8'), 'stone'), stone2: sf(hx('#d2cdc1'), 'conc'), cream: sf([1.95, 1.62, 1.22], 'lat'), wood: mul(hx('#7a4630'), 1.5), jar: hx('#cfcabd') };
+      stone: sf(hx('#b9b4a8'), 'stone'), stone2: sf(hx('#d2cdc1'), 'conc'), cream: sf([1.95, 1.62, 1.22], 'lat'), wood: mul(hx('#7a4630'), 1.5), jar: sf(hx('#8d8b84'), 'conc') };
     const O = (R, y) => octR(R, y, 0, 0, true), col = (R, y0, y1, r, s) => { for (const p of O(R, 0)) tube(b, [[p[0], y0, p[2]], [p[0], y1, p[2]]], [r * 1.06, r], s, P.red); };
     const dan = k => k % 2 ? P.blue : P.green;                                                            // 공포 띠: 면마다 초록·파랑이 번갈아 온다
     // 기둥 위: 붉은 창방 → 금빛 띠 → 위로 벌어지는 단청 공포 띠. R 은 창방 바깥 반지름, y0 은 창방 밑, y1 은 처마 밑. 공포 띠 위 끝의 반지름을 돌려준다
@@ -905,14 +906,15 @@ const T3Places = (() => {
   }
   let surfT = null;      // 셰이더가 다시 준비될 때마다(그림자·빛이 바뀔 때) 새로 그리지 않게
   function surfMat() {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 't3surf';
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true }), ph = () => typeof T3City !== 'undefined' && T3City.on; m.customProgramCacheKey = () => ph() ? 't3surfP' : 't3surf';
     m.onBeforeCompile = sh => {
+      if (ph()) return T3City.surf(sh, { value: surfT || (surfT = surfTex()) });      // 촬영한 재질(04c5-city.js)
       sh.uniforms.tSf = { value: surfT || (surfT = surfTex()) };
       sh.vertexShader = 'attribute float aS; varying float vSf; varying vec3 vSp, vSn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSf = aS; vSp = position; vSn = normal;');
       sh.fragmentShader = 'varying float vSf; varying vec3 vSp, vSn; uniform sampler2D tSf;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
  { int k = max(0, int(vSf + 0.5) - 1); vec3 a = abs(vSn); bool rf = a.y > 0.34; vec2 h = normalize(sign(vSn.xz + 1e-6) * (a.x > a.z ? vec2(1.0, step(a.x * 0.414, a.z)) : vec2(step(a.z * 0.414, a.x), 1.0)));      // 면이 보는 쪽(45도 단위로 맞춰 이웃한 면의 무늬가 이어진다)
   float m = ${SFM.slice(0, -1).map((v, i) => 'k == ' + i + ' ? ' + v.toFixed(2) + ' : ').join('')}${SFM[SFM.length - 1].toFixed(2)}; vec2 u = vec2(dot(vSp.xz, vec2(h.y, -h.x)), rf ? dot(vSp.xz, h) * 1.15 : -vSp.y) / m, q = vec2(0.25, 1.0 / 3.0), gx = dFdx(u) * q, gy = dFdy(u) * q;
-  if (vSf > 0.5) { float v = textureGrad(tSf, (vec2(float(k % 4), float(k / 4)) + clamp(fract(u), 0.004, 0.996)) * q, gx, gy).r; diffuseColor.rgb *= 1.0 + (v * 1.992 - 1.0) * (rf && a.y > 0.97 && k != 6 && k != 2 && k != 9 ? 0.4 : 1.0); } }`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= min(vec3(1.0), 1.0 / max(vColor, vec3(0.001)));');      // 1 보다 밝은 색(처마 밑)은 그늘에서만 그렇게 밝다. 햇빛을 바로 받으면 보통 흰 벽만큼만
+  if (vSf > 0.5 && vSf < 12.5) { float v = textureGrad(tSf, (vec2(float(k % 4), float(k / 4)) + clamp(fract(u), 0.004, 0.996)) * q, gx, gy).r; diffuseColor.rgb *= 1.0 + (v * 1.992 - 1.0) * (rf && a.y > 0.97 && k != 6 && k != 2 && k != 9 ? 0.4 : 1.0); } }`).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= min(vec3(1.0), 1.0 / max(vColor, vec3(0.001)));');      // 1 보다 밝은 색(처마 밑)은 그늘에서만 그렇게 밝다. 햇빛을 바로 받으면 보통 흰 벽만큼만
     };
     return m;
   }

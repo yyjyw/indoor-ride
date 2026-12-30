@@ -1,11 +1,17 @@
 # 사용법: python build.py  →  src/ 의 파일들을 합쳐 index.html 한 개를 만든다 (압축·난독화 없음)
 #   버전(만든 날 + 내용의 해시 7자)을 앱 안(BUILD)과 version.txt 에 함께 적는다. 앱이 둘을 견줘 새 버전이 나왔는지 안다. 내용이 그대로면 다시 만들어도 버전이 바뀌지 않는다
-import datetime, glob, hashlib, os
+import datetime, glob, hashlib, json, os
 root=os.path.dirname(os.path.abspath(__file__))
 src=os.path.join(root,'src','')
 css=open(src+'style.css',encoding='utf-8').read()
 body=open(src+'body.html',encoding='utf-8').read()
 js='\n'.join(open(f,encoding='utf-8').read() for f in sorted(glob.glob(src+'0*.js')))
+# 사진·모델 자료(assets/)마다 내용의 해시 6자: 주소 뒤에 붙는다. 그림이 바뀌면 주소가 바뀌어 새로 받고, 앱 버전도 함께 바뀐다
+A=os.path.join(root,'assets',''); av={}
+for d,_,fs in sorted(os.walk(A)):
+    for f in sorted(x for x in fs if not x.endswith('.txt')): q=os.path.join(d,f); av[os.path.relpath(q,A).replace(os.sep,'/')]=hashlib.sha1(open(q,'rb').read()).hexdigest()[:6]
+assert js.count('/*@@ASSETS@@*/{}')==1
+js=js.replace('/*@@ASSETS@@*/{}',json.dumps(av,separators=(',',':')))
 html=f'''<!DOCTYPE html>
 <html lang="ko">
 <head>

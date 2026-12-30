@@ -3,6 +3,7 @@
 import asyncio, functools, http.server, sys, threading
 from playwright.async_api import async_playwright
 from ble_mock import LAUNCH, ROOT
+import gfx as gfxlib
 
 fails = []
 def check(name, ok, detail=''):
@@ -14,10 +15,10 @@ NEAR = """place => { const r = Game.ride; r.dist = r.total - 60; r.v = 7.4; Sens
   r.bots.forEach((b, i) => { b.pos = i < place - 1 ? r.dist + 7 + i * 5 : r.dist - 5 - (i - place + 1) * 4.5; b.v = 7.2; b.x = b.xt = -0.3 + (i % 4) * 0.33; b.atk = null; }); }"""
 # 완주하는 순간부터 화면 안에서 직접 잰다(PC 가 바쁘면 바깥의 시계는 몇 초씩 밀린다): 카메라 자리, 결과가 뜬 시각. taps 는 완주 뒤 화면을 누를 시각(ms)
 ARM = """taps => { const f = Game.finish, sh = UI.showSummary, W = window; W.__t0 = null; W.__S = []; W.__sum = null; UI.showSummary = function (...a) { if (W.__sum == null) W.__sum = performance.now() - W.__t0; return sh.apply(this, a); };
-  const look = () => { const r = Game.ride, F = r.fin3; if (!F || !T3.camWas || T3.camWas.fin == null) return; const c = T3.cam, me = T3.riders[0].wm.mesh.position, v = new THREE.Vector3(me.x, me.y + 1.1, me.z).project(c), g = T3.riders[0].obj.group; g.updateMatrixWorld(true); const gap = r.bots.filter(b => W.__behind.includes(b.name)).map(b => r.dist - b.pos);
-    W.__S.push({ t: F.t, back: T3.camWas.back, x: v.x, y: v.y, z: v.z, far: Math.hypot(c.position.x - me.x, c.position.z - me.z), up: c.position.y - me.y, top: new THREE.Box3().setFromObject(g, true).max.y - g.position.y, gap: Math.min(99, ...gap) }); };
+  const look = () => { const r = Game.ride, F = r.fin3; if (!F || !T3.camWas || T3.camWas.fin == null) return; const c = T3.cam, me = (T3.manOn ? T3.riders[0].mn : T3.riders[0].wm).mesh.position, v = new THREE.Vector3(me.x, me.y + 1.1, me.z).project(c), g = T3.riders[0].obj.group; g.updateMatrixWorld(true); const gap = r.bots.filter(b => W.__behind.includes(b.name)).map(b => r.dist - b.pos);
+    W.__S.push({ t: F.t, back: T3.camWas.back, x: v.x, y: v.y, z: v.z, far: Math.hypot(c.position.x - me.x, c.position.z - me.z), up: c.position.y - me.y, top: RM.span(T3.riders[0])[1], gap: Math.min(99, ...gap) }); };
   const loop = () => { if (W.__sum != null) return; look(); requestAnimationFrame(loop); };
-  Game.finish = function (c) { const x = f.call(this, c); Game.finish = f; W.__t0 = performance.now(); W.__behind = this.ride.bots.filter(b => b.pos < this.ride.dist).map(b => b.name); for (const ms of taps) setTimeout(() => { W.__at = W.__sum; document.getElementById('ride').click(); }, ms); requestAnimationFrame(loop); return x; }; }"""
+  Game.finish = function (c) { const x = f.call(this, c); Game.finish = f; W.__t0 = performance.now(); W.__behind = this.ride.bots.filter(b => b.pos < this.ride.dist).map(b => b.name); for (const ms of taps) { const tap = () => { W.__at = W.__sum; document.getElementById('ride').click(); }; if (ms) setTimeout(tap, ms); else tap(); } requestAnimationFrame(loop); return x; }; }"""
 SUM = "!document.getElementById('summary').classList.contains('hidden')"
 
 async def main(parts):
@@ -29,7 +30,7 @@ async def main(parts):
     async with async_playwright() as p:
         async def page(gfx=''):
             b = await p.chromium.launch(**LAUNCH); pg = await b.new_page(viewport={'width': 1000, 'height': 640}); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)))
-            await pg.goto(url); await pg.wait_for_timeout(300)
+            await pg.goto(url); await pg.wait_for_timeout(300); await gfxlib.ready(pg)
             await pg.evaluate(f"(() => {{ const S = Store.d.settings; Object.assign(S, {{ sound: false, voice: false, ftp: 80, ftpSet: true, laps: 1, route: 'river', mode: 'race', gfx: '{gfx}' }}); Sensors.simAuto = false; Sensors.src = 'sim'; Sensors.simTarget = 100; R.lock3d = true; UI.renderHome(); }})()"); return pg
         async def ride(pg, place, mode='race', taps=[]):
             await pg.evaluate(f"Store.d.settings.mode = '{mode}'; Store.d.settings.workout = 'rec'; UI.startRide(); 0"); await pg.wait_for_function("!!Game.ride && !Game.ride.done && !UI.prep && Game.ride.t > 0.5", timeout=60000)
@@ -40,7 +41,8 @@ async def main(parts):
         async def box(pg): return await pg.evaluate("({ on: !document.getElementById('finBox').classList.contains('hidden') && document.getElementById('ride').classList.contains('fin'), tx: document.getElementById('finBox').innerText, hud: getComputedStyle(document.querySelector('.h-left')).visibility })")
 
         async def scene():
-            pg = await page(); await ride(pg, 2); await pg.wait_for_timeout(500); a = await box(pg)
+            pg = await page(); await ride(pg, 2); await pg.wait_for_timeout(500); a = await box(pg); n = 0
+            while a['hud'] != 'hidden' and n < 20: await pg.wait_for_timeout(100); a = await box(pg); n += 1      # 걷히는 데 0.45초. PC 가 바쁘면 더 걸린다
             check('완주하면 계기판을 걷고 순위와 1위와의 차이를 크게 보여 준다', a['on'] and '2위' in a['tx'] and '1위와 +' in a['tx'] and a['hud'] == 'hidden', a)
             await pg.wait_for_function(SUM, timeout=40000); S = await pg.evaluate('__S'); ms = await pg.evaluate('__sum'); L = [S[int(i * (len(S) - 1) / 11)] for i in range(12)]
             check('카메라가 뒤에서 앞으로 돌아온다', S[0]['back'] > 0 and S[-1]['t'] > 4 and all(x['back'] < -3 for x in S if x['t'] > 2.9), [(round(x['t'], 1), round(x['back'], 1)) for x in L])
@@ -59,7 +61,7 @@ async def main(parts):
             check('다시 출발하면 계기판과 뒤쪽 카메라로 돌아온다', not b['on'] and b['hud'] == 'visible' and await pg.evaluate("T3.camWas.back > 5 && !T3.finB && !Game.ride.fin3"), b); check('오류 없음(장면)', not pg.errs, pg.errs[:3])
 
         async def skip():
-            pg = await page(); await pg.evaluate("Store.d.settings.gq = 'light'; 0"); await ride(pg, 5, taps=[300, 1900]); await pg.wait_for_function(SUM, timeout=20000); at, ms, top = await pg.evaluate('[__at, __sum, Math.max(...__S.map(x => x.top))]')
+            pg = await page(); await pg.evaluate("Store.d.settings.gq = 'light'; 0"); await ride(pg, 5, taps=[0, 1900]); await pg.wait_for_function(SUM, timeout=20000); at, ms, top = await pg.evaluate('[__at, __sum, Math.max(...__S.map(x => x.top))]')
             check('결승선에서 잘못 누른 것은 무시하고, 1.2초 뒤부터는 눌러서 건너뛴다', at is None and 1850 < ms < 4500, (at, round(ms)))
             check('일찍 건너뛰어도 마지막 구도의 완주 사진이 남는다', await pg.evaluate("(async () => { const r = Game.ride, im = document.querySelector('#sumPhoto img'); if (!r.res.photo || !im) return false; await new Promise(o => setTimeout(o, 200)); const o = await Log.get(r.res.date); return r.fin3.t > 2.6 && o.photo === r.res.photo; })()"))
             check('4위 아래는 한 팔만 든다', 1.9 < top < 2.6, round(top, 2))

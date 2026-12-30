@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parent.parent
 PAGE=(ROOT/'index.html').as_uri()
 SHOTS=ROOT/'tests'/'shots'; SHOTS.mkdir(exist_ok=True)
 CHROME=os.environ.get('CHROME')  # 비워 두면 playwright 기본 크로미움 사용
-LAUNCH=dict(args=['--no-sandbox'], **({'executable_path':CHROME} if CHROME else {}))
+LAUNCH=dict(args=['--no-sandbox', '--allow-file-access-from-files'], **({'executable_path':CHROME} if CHROME else {}))
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**LAUNCH)

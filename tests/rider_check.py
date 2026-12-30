@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / 'tests' / 'shots'; SHOTS.mkdir(exist_ok=True)
 CHROME = os.environ.get('CHROME')
-LAUNCH = dict(headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'], **({'executable_path': CHROME} if CHROME else {}))
+LAUNCH = dict(headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'], **({'executable_path': CHROME} if CHROME else {}))
 URL = (ROOT / 'tests' / 'rider_demo.html').as_uri() + '?info=0'
 ONLY = sys.argv[1:]
 fails = []

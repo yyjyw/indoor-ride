@@ -5,7 +5,7 @@ import asyncio, hashlib, mimetypes, os, pathlib, re, sys, threading, time, funct
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CHROME = os.environ.get('CHROME')
-LAUNCH = dict(args=['--no-sandbox'], **({'executable_path': CHROME} if CHROME else {}))
+LAUNCH = dict(args=['--no-sandbox', '--allow-file-access-from-files'], **({'executable_path': CHROME} if CHROME else {}))
 fails = []
 def check(name, ok, detail=''):
     print(('PASS  ' if ok else 'FAIL  ') + name + (('   → ' + str(detail)) if detail != '' else ''))

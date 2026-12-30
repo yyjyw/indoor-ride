@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parent.parent
 PAGE=(ROOT/'index.html').as_uri()
 SHOTS=ROOT/'tests'/'shots'; SHOTS.mkdir(exist_ok=True)
 CHROME=os.environ.get('CHROME')  # 비워 두면 playwright 기본 크로미움 사용
-LAUNCH=dict(args=['--no-sandbox'], **({'executable_path':CHROME} if CHROME else {}))
+LAUNCH=dict(args=['--no-sandbox', '--allow-file-access-from-files'], **({'executable_path':CHROME} if CHROME else {}))
 # usage: run.py route mode laps shots(sim-seconds comma) [w h] [workout]
 route=sys.argv[1]; mode=sys.argv[2]; laps=sys.argv[3]; marks=[float(x) for x in sys.argv[4].split(',')]
 W=int(sys.argv[5]) if len(sys.argv)>5 else 1280; H=int(sys.argv[6]) if len(sys.argv)>6 else 800

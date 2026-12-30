@@ -24,7 +24,7 @@ adhoc = [tuple(a.split('=', 1)) for a in sys.argv[1:] if '=?' in a]
 if adhoc: VIEWS = [(n, q + '&bare=1') for n, q in adhoc]; want = []
 errors = []
 with sync_playwright() as p:
-    kw = dict(headless=True, args=['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
+    kw = dict(headless=True, args=['--no-sandbox', '--allow-file-access-from-files', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
     if os.environ.get('CHROME'): kw['executable_path'] = os.environ['CHROME']
     br = p.chromium.launch(**kw)
     pg = br.new_page(viewport={'width': 1280, 'height': 720})

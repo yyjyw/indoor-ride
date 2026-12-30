@@ -11,7 +11,7 @@ GPX = '<?xml version="1.0"?><gpx><trk><name>동네 한 바퀴</name><trkseg>' + 
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=os.environ.get('CHROME') or None); errs = []
+        b = await p.chromium.launch(args=['--allow-file-access-from-files'], executable_path=os.environ.get('CHROME') or None); errs = []
 
         async def page(w, h, touch=False, block=None):
             c = await b.new_context(viewport={'width': w, 'height': h}, has_touch=touch); pg = await c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))

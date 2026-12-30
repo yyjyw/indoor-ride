@@ -99,7 +99,7 @@ const UI = {
       this.gfxLabel();
       this.keepAwake(true); Game.pause(true); Batt.start();      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
       };
-      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }, 80); }
+      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => T3Photo.ready(lv && ROUTES[lv.rtId] && ROUTES[lv.rtId].def, 0, this.prog).then(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }), 80); }
     });
     document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
@@ -239,7 +239,9 @@ const UI = {
   setTrap() { if (this.trap) return; try { history.scrollRestoration = 'manual'; history.pushState({ ride: 1 }, ''); this.trap = true; } catch (e) { } },      // 뒤로 가기를 한 번 받아 낼 자리. 스크롤 자리는 우리가 맞춘다(크롬에 맡기면 이 자리를 만들 때의 스크롤로 되돌려 놓는다)
 
   // 출발 준비 덮개: 켜 두면 Game.frame 이 화면이 고르게 나오기 시작할 때 끈다(혹시 못 끄면 20초 뒤에 저절로)
-  cover(on, name, id) { const c = $('prep'), rt = id && ROUTES[id]; clearTimeout(this.covT); c.classList.toggle('hidden', !on); if (on) { c.style.backgroundImage = rt ? 'linear-gradient(rgba(9,13,20,.2),rgba(9,13,20,.06) 40%,rgba(9,13,20,.62) 72%,rgba(9,13,20,.94)),' + this.shotCss(rt.def) : ''; $('prepName').textContent = name || ''; this.covT = setTimeout(() => c.classList.add('hidden'), 20000); } },
+  // 사진 자료를 받는 동안의 진행률(덮개를 걷는 시각도 미룬다)
+  prog(n, all) { $('prepMsg').textContent = n < all ? '그림 받는 중 ' + Math.round(n / all * 100) + '%' : '거의 다 됐어요'; clearTimeout(UI.covT); UI.covT = setTimeout(() => $('prep').classList.add('hidden'), 30000); },
+  cover(on, name, id) { const c = $('prep'), rt = id && ROUTES[id]; clearTimeout(this.covT); if (on) $('prepMsg').textContent = '처음 한 번은 조금 더 걸려요'; c.classList.toggle('hidden', !on); if (on) { c.style.backgroundImage = rt ? 'linear-gradient(rgba(9,13,20,.2),rgba(9,13,20,.06) 40%,rgba(9,13,20,.62) 72%,rgba(9,13,20,.94)),' + this.shotCss(rt.def) : ''; $('prepName').textContent = name || ''; this.covT = setTimeout(() => c.classList.add('hidden'), 20000); } },
 
   // now: 덮개를 띄운 뒤 다시 부를 때. 준비하는 사이 또 누른 것은 무시한다(두 번 출발하지 않게)
   startRide(now) {
@@ -247,9 +249,10 @@ const UI = {
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = ''; if (!now) this.autoFull();
     const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
-    if (!this.prep && ((rt0 && rt0.len > 30000) || (!this.warmed && Store.d.settings.gfx !== '2d'))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
+    const dfP = rt0 ? rt0.def : (ROUTES[((Tour.def(Tour.cur()) || {}).stages || [])[Tour.next()]?.route] || {}).def;
+    if (!this.prep && ((rt0 && rt0.len > 30000) || (Store.d.settings.gfx !== '2d' && (!this.warmed || (dfP && !T3Photo.full(dfP)))))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
       this.prep = true; const st = rt0 ? null : (Tour.def(Tour.cur()).stages || [])[Tour.next()]; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어', rt0 ? rt0.def.id : st && st.route);
-      setTimeout(() => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }, 80); return;
+      const go = () => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }; setTimeout(() => T3Photo.ready(Store.d.settings.gfx === '2d' || Store.d.settings.gfx === 'lite' ? null : dfP, 0, this.prog).then(go), 80); return;      // 하늘·땅 사진을 다 받은 뒤에
     }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');
@@ -286,7 +289,10 @@ const UI = {
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><path d="M0,' + H + d + ' L' + W + ',' + H + ' Z"/>' + (line ? '<path class="ln" d="M' + d.slice(2) + '"/>' : '') + '</svg>';
   },
 
+  // 고른 코스의 사진 자료를 한가할 때 미리 받아 둔다: 출발을 누르고 기다리는 시간이 줄어든다
+  warmSoon() { clearTimeout(this.wmT); const S = Store.d.settings; if (S.gfx === '2d' || S.gfx === 'lite' || S.t3lv >= 4) return; this.wmT = setTimeout(() => { const r = ROUTES[Store.d.settings.route]; if (!Game.running && !this.prep) T3Photo.warm(r && r.def); }, 1500); },
   renderHome() {
+    this.warmSoon();
     const D = Store.d, S = D.settings, lv = levelFor(D.xp), a = xpForLevel(lv), b = xpForLevel(lv + 1);
     $('lvNum').textContent = 'Lv.' + lv; $('xpFill').style.width = ((D.xp - a) / (b - a) * 100) + '%'; $('xpTxt').textContent = Math.round(D.xp - a) + ' / ' + (b - a) + ' XP';
     $('streak').textContent = D.streak > 1 && (D.lastDay === dayStr() || D.lastDay === dayStr(new Date(Date.now() - 864e5))) ? '🔥 ' + D.streak + '일 연속' : ''; $('streak').classList.toggle('hidden', !$('streak').textContent);
