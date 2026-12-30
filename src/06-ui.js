@@ -36,9 +36,12 @@ const UI = {
     $('easeRow').addEventListener('click', e => { const b = e.target.closest('[data-ease]'); if (!b) return; S.ease = +b.dataset.ease; Store.save(); this.renderHome(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
+    $('viewRow').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; S.view = b.dataset.view; Store.save(); this.renderHome(); });
     $('btnCam').addEventListener('click', () => this.nextCam()); $('btnCamQ').addEventListener('click', () => this.nextCam());
     document.addEventListener('keydown', e => { if ((e.key === 'c' || e.key === 'C') && Game.ride && !Game.ride.done && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) this.nextCam(); });      // C 키: 카메라 시점
     $('btnGfx').addEventListener('click', () => {      // 달리는 중에 화면 바꾸기: 고급 3D → 가벼운 3D → 2D → 고급 3D
+      if (!R.vid && !R.t3 && !R.g3 && Vid.can() && (Vid.phone() || S.view)) { S.view = 'video'; Store.save(); if (Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } this.gfxLabel(); return; }      // 2D 다음은 실사 영상
+      if (R.vid) { S.view = '3d'; S.gfx = '3d'; Store.save(); $('optGfx').checked = true; Vid.to3d(); return; }
       const next = R.t3 ? 'lite' : R.g3 ? '2d' : '3d'; S.gfx = next; Store.save(); $('optGfx').checked = next !== '2d';
       if (next === '3d') S.t3lv = 0;      // 직접 고르면 화면 단계도 처음부터 다시 맞춘다
       if (next === '3d' && R.noT3 && typeof T3 !== 'undefined' && T3.ok) R.noT3 = false;      // 느려서 내려갔던 것은 직접 고르면 다시 켜 본다
@@ -99,7 +102,7 @@ const UI = {
       this.gfxLabel();
       this.keepAwake(true); Game.pause(true); Batt.start();      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
       };
-      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => T3Photo.ready(lv && ROUTES[lv.rtId] && ROUTES[lv.rtId].def, 0, this.prog).then(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }), 80); }
+      if ((this.warmed || Store.d.settings.gfx === '2d') && !Vid.want()) go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => (Vid.want() && lv && ROUTES[lv.rtId] ? Vid.ready(ROUTES[lv.rtId].def) : Promise.resolve(false)).then(v => v || T3Photo.ready(lv && ROUTES[lv.rtId] && ROUTES[lv.rtId].def, 0, this.prog)).then(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }), 80); }
     });
     document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
@@ -217,7 +220,7 @@ const UI = {
   },
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
-  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
+  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.vid ? '실사 영상' : R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
     $('btnCam').classList.toggle('hidden', !R.t3); $('btnCamQ').classList.toggle('hidden', !R.t3); if (R.t3) $('btnCam').textContent = '카메라: ' + (T3_CAMS[Store.d.settings.cam | 0] || T3_CAMS[0]).name; },      // 시점 바꾸기는 고급 3D 에서만
   nextCam() { if (!R.t3) return; Game.iniEnd(Game.ride); const S = Store.d.settings; S.cam = T3_CAMNEXT[S.cam | 0] | 0; T3.camMode = S.cam; Store.save(); this.gfxLabel(); if (Game.ride && !Game.ride.paused) { Game.toastQ.length = 0; Game.toast('카메라: ' + T3_CAMS[S.cam].name); } },
 
@@ -249,10 +252,10 @@ const UI = {
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = ''; if (!now) this.autoFull();
     const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
-    const dfP = rt0 ? rt0.def : (ROUTES[((Tour.def(Tour.cur()) || {}).stages || [])[Tour.next()]?.route] || {}).def;
-    if (!this.prep && ((rt0 && rt0.len > 30000) || (Store.d.settings.gfx !== '2d' && (!this.warmed || (dfP && !T3Photo.full(dfP)))))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
+    const vw = Vid.want(), dfP = rt0 ? rt0.def : (ROUTES[((Tour.def(Tour.cur()) || {}).stages || [])[Tour.next()]?.route] || {}).def;
+    if (!this.prep && ((rt0 && rt0.len > 30000) || vw || (Store.d.settings.gfx !== '2d' && (!this.warmed || (dfP && !T3Photo.full(dfP)))))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
       this.prep = true; const st = rt0 ? null : (Tour.def(Tour.cur()).stages || [])[Tour.next()]; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어', rt0 ? rt0.def.id : st && st.route);
-      const go = () => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }; setTimeout(() => T3Photo.ready(Store.d.settings.gfx === '2d' || Store.d.settings.gfx === 'lite' ? null : dfP, 0, this.prog).then(go), 80); return;      // 하늘·땅 사진을 다 받은 뒤에
+      const go = () => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }; setTimeout(() => (Vid.want() && dfP ? Vid.ready(dfP) : Promise.resolve(false)).then(v => v || T3Photo.ready(Store.d.settings.gfx === '2d' || Store.d.settings.gfx === 'lite' ? null : dfP, 0, this.prog)).then(go), 80); return;      // 하늘·땅 사진을 다 받은 뒤에
     }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');
@@ -321,7 +324,7 @@ const UI = {
     $('rtMore').textContent = few ? '코스 ' + (ROUTE_DEFS.length - 4) + '개 더 보기' : '접기'; $('rtMore').classList.toggle('hidden', S.mode !== 'workout');
     $('routes').innerHTML = rtList.map(d => {
       const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps + easeTag(S.ease)];
-      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + this.shotId(d) + '.jpg),var(--g)"><i title="내 평소 파워로 한 바퀴 도는 데 걸리는 시간(어림)">' + Pack.etaTxt(Pack.eta(rt, 1)) + '</i>' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
+      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:' + (Vid.want() ? 'url(' + Vid.shot(d, '-s') + '),' : '') + 'url(thumbs/' + this.shotId(d) + '.jpg),var(--g)"><i title="내 평소 파워로 한 바퀴 도는 데 걸리는 시간(어림)">' + Pack.etaTxt(Pack.eta(rt, 1)) + '</i>' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
     }).join('');
@@ -332,7 +335,9 @@ const UI = {
     for (const el of $('easeRow').querySelectorAll('[data-ease]')) el.classList.toggle('on', +el.dataset.ease === S.ease); $('easeRow').classList.toggle('hidden', S.mode === 'workout');
     $('easeTxt').textContent = S.ease >= 100 ? '실제 자전거처럼 오르막에서 느려져요.' : '오르막에서 느려지는 정도를 실제의 ' + S.ease + '%로 줄여요. 다른 선수에게도 똑같이 적용되고, 기록은 따로 남아요.';
     for (const el of $('gqRow').querySelectorAll('[data-gq]')) el.classList.toggle('on', el.dataset.gq === (S.gq || '')); $('gqRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
-    for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
+    for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite' || Vid.want());
+    { const w = Vid.want(), rv = ROUTES[S.route]; $('viewRow').classList.toggle('hidden', !Vid.can()); for (const el of $('viewRow').querySelectorAll('[data-view]')) el.classList.toggle('on', (el.dataset.view === 'video') === w);      // 화면 고르기: 실사 영상 · 3D 게임
+      $('viewMsg').textContent = w ? '실제 도로에서 찍은 영상이 내 속도에 맞춰 흘러가요: ' + Vid.forRoute(rv ? rv.def : {}).map(k => VID.clips[k].name.replace(/ \d$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(' → ') : '컴퓨터가 그린 코스를 다른 선수들과 함께 달려요.'; }
     { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
       $('woCats').innerHTML = WO_CATS.filter(c => c[0] === 'all' || WORKOUTS.some(w => w.cat === c[0])).map(c => '<button type="button" data-wcat="' + c[0] + '"' + (this.woCat === c[0] ? ' class="on"' : '') + '>' + c[1] + (c[0] === 'all' ? ' ' + WORKOUTS.length : '') + '</button>').join(''); $('woCats').classList.toggle('hidden', S.mode !== 'workout'); }
     // 워크아웃은 6개만(고른 것은 늘 보이게) 펼치고 나머지는 「더 보기」로. 코스는 워크아웃 모드에서만 4개로 줄인다

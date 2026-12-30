@@ -27,7 +27,7 @@ const Diag = {
     if (on) {
       if (!this.looping) { this.looping = true; this.frames = -1; this.d0 = Game.drawn; const loop = () => { if (!this.looping) return; this.frames++; requestAnimationFrame(loop); }; requestAnimationFrame(loop); return; }
       const hz = this.frames, f = Game.drawn - this.d0; this.frames = 0; this.d0 = Game.drawn; if (hz < 0) return;
-      const mode = R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : '2D', lv = R.t3 ? R.qH : -1, s = this.ride || (this.ride = { n: 0, sum: 0, min: 999, slow: 0, mode0: mode, lv0: lv, route: g.rt.def.name, tris: 0, calls: 0, b0: Batt.b ? Batt.b.level : null });
+      const mode = R.vid ? '실사 영상' : R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : '2D', lv = R.t3 ? R.qH : -1, s = this.ride || (this.ride = { n: 0, sum: 0, min: 999, slow: 0, mode0: mode, lv0: lv, route: g.rt.def.name, tris: 0, calls: 0, b0: Batt.b ? Batt.b.level : null });
       if (s.n++ < 2) return;      // 처음 2초는 준비 중이라 뺀다
       if (Sensors.src === 'ble') {      // 파워미터: 끊긴 횟수와 시간, 이어져 있는데 값이 없던 시간, 회전수가 안 읽힌 시간
         const fresh = Date.now() - Sensors.tData < 3000, m = s.m || (s.m = { n: 0, c0: Sensors.cuts, cut: 0, out: 0, quiet: 0, nocad: 0, hr: 0 }); m.n++;
@@ -36,11 +36,12 @@ const Diag = {
       }
       if (Batt.b) { s.b1 = Batt.b.level; if (Batt.b.charging) s.chg = 1; } if (Batt.slow()) s.eco = 1;
       s.hz = Math.max(s.hz || 0, hz); s.sum += f; if (f < s.min) s.min = f; if (f < 30) s.slow++; s.mode = mode; s.lv = lv;
+      if (R.vid && Vid.el[Vid.cur].getVideoPlaybackQuality) { const v = Vid.el[Vid.cur], q = v.getVideoPlaybackQuality(); if (s.vk === v.dataset.k && q.totalVideoFrames >= s.vt) { s.vn = (s.vn || 0) + q.totalVideoFrames - s.vt; s.vd = (s.vd || 0) + q.droppedVideoFrames - s.vp; } s.vk = v.dataset.k; s.vt = q.totalVideoFrames; s.vp = q.droppedVideoFrames; if (v.readyState < 3) s.vw = (s.vw || 0) + 1; }      // 영상: 나온 장수, 버린 장수, 데이터를 기다린 시간
       if (R.t3 && typeof T3 !== 'undefined') { s.tris = Math.max(s.tris, T3.tris || 0); try { s.calls = Math.max(s.calls, T3.rd.info.render.calls || 0); } catch (e) { } }
     } else {
       this.looping = false;
       const s = this.ride; this.ride = null;
-      if (s && s.n >= 12) { const m = s.n - 2; try { localStorage.setItem(this.KEY, JSON.stringify({ at: Date.now(), sec: m, fps: Math.round(s.sum / m), hz: s.hz, min: s.min, slow: Math.round(s.slow / m * 100), mode0: s.mode0, mode: s.mode, lv0: s.lv0, lv: s.lv, route: s.route, tris: s.tris, calls: s.calls, m: s.m, b0: s.b0, b1: s.b1, chg: s.chg, eco: s.eco })); } catch (e) { } }
+      if (s && s.n >= 12) { const m = s.n - 2; try { localStorage.setItem(this.KEY, JSON.stringify({ at: Date.now(), sec: m, fps: Math.round(s.sum / m), hz: s.hz, min: s.min, slow: Math.round(s.slow / m * 100), mode0: s.mode0, mode: s.mode, lv0: s.lv0, lv: s.lv, route: s.route, tris: s.tris, calls: s.calls, m: s.m, b0: s.b0, b1: s.b1, chg: s.chg, eco: s.eco, vn: s.vn, vd: s.vd, vw: s.vw })); } catch (e) { } }
     }
   },
   gpuName() {
@@ -69,6 +70,7 @@ const Diag = {
     let last = null; try { last = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { }
     if (last && last.sec) { const t = new Date(last.at);
       L.push('마지막 주행의 화면: ' + last.mode0 + (last.lv0 >= 0 ? ' 단계 ' + last.lv0 : '') + (last.mode !== last.mode0 || last.lv !== last.lv0 ? ' → ' + last.mode + (last.lv >= 0 ? ' 단계 ' + last.lv : '') : '') + ' · 평균 초당 ' + last.fps + '장' + (last.hz > 70 ? '(화면은 초당 약 ' + last.hz + '번)' : '') + ' · 가장 느릴 때 ' + last.min + '장 · 초당 30장 아래였던 시간 ' + last.slow + '%' + (last.tris ? ' · 삼각형 ' + Math.round(last.tris / 1000) + '천 · 그리기 ' + last.calls + '번' : '') + ' · ' + last.route + ' ' + Math.floor(last.sec / 60) + '분 ' + (last.sec % 60) + '초 (' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ')');
+      if (last.vn) L.push('마지막 주행의 영상: ' + last.vn + '장 가운데 ' + (last.vd || 0) + '장을 건너뜀 · 와이파이를 기다린 시간 ' + (last.vw || 0) + '초');
       if (last.b1 != null) L.push('마지막 주행의 기기 배터리: ' + Math.round(last.b0 * 100) + '% → ' + Math.round(last.b1 * 100) + '%' + (last.chg ? ' (충전하면서)' : '') + (last.eco ? ' · 배터리 아끼기(초당 30장) 켜짐' : ''));
       if (last.m) L.push('마지막 주행의 파워미터: 끊김 ' + last.m.cut + '번' + (last.m.out ? '(모두 ' + last.m.out + '초)' : '') + ' · 이어져 있는데 3초 넘게 값이 없던 시간 ' + last.m.quiet + '초 · 파워는 있는데 회전수가 없던 시간 ' + last.m.nocad + '초 · 심박이 들어온 시간 ' + last.m.hr + '초 / ' + last.m.n + '초');
     } else L.push('마지막 주행의 화면: 아직 없음 (12초 넘게 달리면 생겨요)');

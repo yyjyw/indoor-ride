@@ -115,3 +115,11 @@
 - 밤 도심의 간판 글씨(그림으로 만들어 넣음): [Google Fonts](https://fonts.google.com/) 의 한글 글꼴 — SIL Open Font License 1.1. 가게 이름은 지어낸 것이다.
 - 먼 산의 모양: 실제 지형의 높이 자료 [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)(Mapzen·[자료 출처 목록](https://github.com/tilezen/joerd/blob/master/docs/attribution.md): SRTM, ETOPO1, EU-DEM(Produced using Copernicus data and information funded by the European Union), data.gv.at Austria DEM(CC BY 3.0 AT) 등)를 받아 그 자리에서 보이는 산줄기를 그렸다.
 - 도구(앱에는 들어 있지 않음): [meshoptimizer](https://github.com/zeux/meshoptimizer)(MIT), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh)(MIT).
+
+`video/` 안의 도로 영상은 위키미디어 공용에서 내려받아 **고친** 것이다(쓸 구간만 자르고, 위아래를 잘라 내고, 크기와 색을 바꾸고, 자전거 속도로 틀어도 매끄럽게 중간 장면을 만들어 넣거나 흔들림을 줄였다. 소리는 뺐다). 만드는 스크립트는 `tools/ride_video.py`. CC BY-SA 영상을 고친 것은 같은 라이선스(CC BY-SA 4.0)로 나눈다.
+
+- `br1~3.mp4, hill1~3.mp4`: [(Vale do Rio Doce) Campanário, Frei Inocêncio e Mathias Lobato - Minas Gerais](https://commons.wikimedia.org/wiki/File:%28Vale_do_Rio_Doce%29_Campan%C3%A1rio%2C_Frei_Inoc%C3%AAncio_e_Mathias_Lobato_-_Minas_Gerais.webm) — Muito Além das Fronteiras, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- `conor.mp4`: [Conor Pass-1014700](https://commons.wikimedia.org/wiki/File:Conor_Pass-1014700.webm) — Maoileann, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- `coast1~2.mp4`: [Driving through Kapetani 170309](https://commons.wikimedia.org/wiki/File:Driving_through_Kapetani_170309.webm) — Quahadi, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- `dusk1~2.mp4`: [肃北 肃阿公路之日落大道](https://commons.wikimedia.org/wiki/File:%E8%82%83%E5%8C%97_%E8%82%83%E9%98%BF%E5%85%AC%E8%B7%AF%E4%B9%8B%E6%97%A5%E8%90%BD%E5%A4%A7%E9%81%93.webm) — Liuxingy, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- `krk1~2.mp4`: [City Driving 4K- Kraków Poland 2024](https://commons.wikimedia.org/wiki/File:City_Driving_4K-_Krak%C3%B3w_Poland_2024.webm) — Relaxing Roads 4K, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)

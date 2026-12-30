@@ -161,6 +161,9 @@ pre { white-space:pre-wrap; font-size:12px; line-height:1.5; margin:4px 0 0; }
 #ride { position:fixed; inset:0; overflow:hidden; background:#000; }
 /* 달리면서 화면을 닦거나 땀 묻은 손이 닿아도 확대되거나 글자가 선택되지 않게(왼발 비율 재기 화면도) */
 #ride, #leg { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } #ride .sheet, #leg { touch-action:pan-y; }
+#vid { position:absolute; inset:0; z-index:0; isolation:isolate; background:#000; overflow:hidden; } #vid video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+#vid small { position:absolute; z-index:3; left:50%; bottom:24%; transform:translateX(-50%); font-size:12.5px; color:#fff; background:rgba(8,12,17,.5); padding:4px 10px; border-radius:8px; transition:opacity .8s; white-space:nowrap; pointer-events:none; }
+#viewMsg { color:var(--dim); flex-basis:100%; }
 #view { position:absolute; inset:0; width:100%; height:100%; display:block; }
 #hud { position:absolute; inset:0; pointer-events:none; font-variant-numeric:tabular-nums; --u:clamp(10px,1.25vw + .4vh,18px); font-size:var(--u); --dim:#c3cedb; --glass:rgba(10,14,19,.62); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); }
 #hud button, #hud input { pointer-events:auto; }
@@ -403,6 +406,7 @@ a.btn { display:inline-block; text-decoration:none; } .first-pc { display:flex; 
         <small id="myWoInfo" class="gpx-msg"></small>
         <div class="row end"><button id="myWoCancel" class="btn ghost" type="button">취소</button><button id="myWoSave" class="btn" type="button">저장</button></div>
       </div>
+      <div id="viewRow" class="opt-row"><span>화면</span><button data-view="video">실사 영상</button><button data-view="3d">3D 게임</button><small id="viewMsg"></small></div>
       <div id="todRow" class="opt-row"><span>시간·날씨</span><button data-tod="">코스 기본</button><button data-tod="morning">아침</button><button data-tod="noon">한낮</button><button data-tod="sunset">노을</button><button data-tod="fog">안개</button><button data-tod="rain">비</button></div>
       <details class="fold sub" id="cardSet"><summary><b>화면·소리·안내 설정</b><small id="setSum"></small></summary>
       <div id="gqRow" class="opt-row"><span>화질</span><button data-gq="">자동</button><button data-gq="best">선명하게</button><button data-gq="smooth">부드럽게</button><button data-gq="light">가볍게</button></div>
@@ -547,7 +551,7 @@ a.btn { display:inline-block; text-decoration:none; } .first-pc { display:flex; 
 
 <script>
 'use strict';
-const BUILD = '2026-12-31 cffa4de';      // 앱 버전: build.py 가 「만든 날 + 내용의 해시 7자」로 바꿔 넣는다
+const BUILD = '2026-12-31 9af6f58';      // 앱 버전: build.py 가 「만든 날 + 내용의 해시 7자」로 바꿔 넣는다
 /* ===== 공통 도구 ===== */
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1266,6 +1270,7 @@ const R = {
     this.route = rt; this.theme = THEMES[rt.def.theme]; this.mix.clear(); this.sky = 0; this.pitch = 0; this.bgY = null; this.draw = DRAW_MAX;
     if (!rt.spr) buildScenery(rt);
     this.buildLayers();
+    this.vid = Vid.want() && Vid.open(rt); if (this.vid) { this.use3d(false); return; } Vid.close();      // 실사 영상 화면: 08-video.js
     if (this.use3d(Store.d.settings.gfx !== '2d')) this.build3d();
   },
 
@@ -1312,6 +1317,7 @@ const R = {
 
   /* --- 한 프레임 그리기 --- */
   frame(v) {
+    if (this.vid) return Vid.frame(v);
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
     if (this.t3) {      // 고급 3D: 장면 전체를 three.js 가 그리고, 맨 위 캔버스에는 이름표·바람만
       {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로
@@ -5366,22 +5372,27 @@ Object.assign(T3, {
 const T3Tower = (() => {
   const FT = { front: 0, back: 1, end: 2, core: 3, glass: 4, stone: 5, louv: 6, roof: 7, plain: 8 };
   const box = (o, x0, x1, y0, y1, z0, z1, px, nx, pz, nz) => {
-    const q = (a, b, c, d, n, t) => { const k = o.p.length / 3; o.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) o.n.push(...n); for (const v of t) o.t.push(...v); o.ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const q = (a, b, c, d, n, t) => { if (t[0][3] < 0) return; const k = o.p.length / 3; o.p.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) o.n.push(...n); for (const v of t) o.t.push(...v); o.ix.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const f = (w, ty) => [[0, y0, w, ty], [w, y0, w, ty], [w, y1, w, ty], [0, y1, w, ty]], X = x1 - x0, Z = z1 - z0;
     q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], f(Z, px)); q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], f(Z, nx));
     q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], f(X, pz)); q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], f(X, nz));
     const r = FT.roof; q([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [[0, 0, X, r], [X, 0, X, r], [X, Z, X, r], [0, Z, X, r]]);
   };
   const A = FT, FH = 2.85;
+  // 거실마다 앞으로 0.7 m 나온 칸(+x 쪽). 칸 나누기는 셰이더의 ty == 0 과 같다: 둘씩 거울처럼 맞붙는다
+  const bays = (o, x, z0, z1, y1) => { const W = z1 - z0, nu = Math.max(1, Math.floor(W / 10.3 + 0.5)), uw = W / nu; for (let b = 0; b < nu; b++) { const m = ((b + 0.5) * 0.5) % 1 >= 0.5, u0 = m ? (b + 0.57) * uw : b * uw, u1 = m ? (b + 1) * uw : (b + 0.43) * uw; box(o, x - 0.1, x + 0.7, -3, y1, z1 - u1 + 0.06, z1 - u0 - 0.06, A.front, -1, A.plain, A.plain); } };
+  // 옥상: 테두리 갓돌, 물탱크·환풍기·실외기, 피뢰침과 안테나
+  const cap = (o, x0, x1, z0, z1, y) => box(o, x0 - 0.22, x1 + 0.22, y - 0.45, y + 0.12, z0 - 0.22, z1 + 0.22, A.plain, A.plain, A.plain, A.plain);
+  const junk = (o, y, L) => { for (const [k, x, z, w, d, h] of L) { const t = k ? A.louv : A.plain; box(o, x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, t, t, t, t); } }, rod = (o, x, z, y, h, w) => { w = w || 0.09; box(o, x - w, x + w, y, y + h, z - w, z + w, A.louv, A.louv, A.louv, A.louv); };
   const MK = {
     aptP: [
-      o => { const H = 22 * FH, L = 21; box(o, -6, 6, -3, H + 1.2, -L, L, A.front, A.back, A.end, A.end); for (const z of [-L / 2, L / 2]) { box(o, -7.3, -5.9, -3, H + 3.6, z - 2, z + 2, A.core, A.core, A.core, A.core); box(o, -5.9, -0.6, H + 1.2, H + 5.4, z - 3, z + 3, A.plain, A.plain, A.plain, A.plain); } for (const z of [-L, 0, L]) box(o, 5.9, 6.35, -3, H + 2.2, z - 0.28, z + 0.28, A.plain, A.plain, A.plain, A.plain); return H; },
-      o => { const H = 27 * FH; box(o, -13, 0.5, -3, H + 1.2, -12.5, -1, A.back, A.end, A.back, A.front); box(o, -0.5, 13, -3, H - 2 * FH + 1.2, -1, 12.5, A.front, A.back, A.front, A.back); box(o, -11, 2, -3, H - 2 * FH + 1.2, 1, 12, A.back, A.front, A.front, A.back); box(o, 0, 12.4, -3, H + 1.2, -13, -1.6, A.front, A.back, A.back, A.front); box(o, -4, 4, -3, H + 6, -4, 4, A.core, A.core, A.core, A.core); box(o, -5.4, 5.4, H + 6, H + 6.7, -5.4, 5.4, A.plain, A.plain, A.plain, A.plain); return H; },
-      o => { const H = 17 * FH, L = 24; box(o, -5.8, 5.8, -3, H + 1.1, -L, 8, A.front, A.back, A.end, A.end); box(o, -5.8, 5.8, -3, H - 2 * FH + 1.1, 8, L, A.front, A.back, A.end, A.end); for (const [z, h] of [[-16, H], [0, H], [16, H - 2 * FH]]) { box(o, -7, -5.7, -3, h + 3.2, z - 1.7, z + 1.7, A.core, A.core, A.core, A.core); box(o, -5.7, -1.2, h + 1.1, h + 4.6, z - 2.4, z + 2.4, A.plain, A.plain, A.plain, A.plain); } return H; }],
+      o => { const H = 22 * FH, L = 21; box(o, -6, 6, -3, H + 1.2, -L, L, A.front, A.back, A.end, A.end); for (const z of [-L / 2, L / 2]) { box(o, -7.3, -5.9, -3, H + 3.6, z - 2, z + 2, A.core, A.core, A.core, A.core); box(o, -5.9, -0.6, H + 1.2, H + 5.4, z - 3, z + 3, A.plain, A.plain, A.plain, A.plain); } cap(o, -6, 6, -L, L, H + 1.2); bays(o, 6, -L, L, H + 0.1); box(o, 5.9, 6.95, -3, H + 2.2, -0.24, 0.24, A.plain, -1, A.plain, A.plain); junk(o, H + 1.2, [[0, 2.6, -17, 2.6, 3.4, 2.6], [0, 1.5, 3, 2.2, 2.2, 2.1], [1, 3.4, 16.5, 1.4, 3.2, 1.7]]); rod(o, -3, -L / 2, H + 5.4, 4.5); rod(o, -2, L / 2 + 1.5, H + 5.4, 3); return H; },
+      o => { const H = 27 * FH; box(o, -13, 0.5, -3, H + 1.2, -12.5, -1, A.back, A.end, A.back, A.front); box(o, -0.5, 13, -3, H - 2 * FH + 1.2, -1, 12.5, A.front, A.back, A.front, A.back); box(o, -11, 2, -3, H - 2 * FH + 1.2, 1, 12, A.back, A.front, A.front, A.back); box(o, 0, 12.4, -3, H + 1.2, -13, -1.6, A.front, A.back, A.back, A.front); box(o, -4, 4, -3, H + 6, -4, 4, A.core, A.core, A.core, A.core); box(o, -5.4, 5.4, H + 6, H + 6.7, -5.4, 5.4, A.plain, A.plain, A.plain, A.plain); cap(o, -13, 0.5, -12.5, -1, H + 1.2); cap(o, 0, 12.4, -13, -1.6, H + 1.2); cap(o, -0.5, 13, -1, 12.5, H - 2 * FH + 1.2); cap(o, -11, 2, 1, 12, H - 2 * FH + 1.2); junk(o, H + 1.2, [[0, -9, -8, 2.6, 2.6, 2.4], [1, 9, -9, 3, 1.4, 1.7]]); rod(o, 2, 2, H + 6.7, 5); rod(o, -3, -1, H + 6.7, 3); return H; },
+      o => { const H = 17 * FH, L = 24; box(o, -5.8, 5.8, -3, H + 1.1, -L, 8, A.front, A.back, A.end, A.end); box(o, -5.8, 5.8, -3, H - 2 * FH + 1.1, 8, L, A.front, A.back, A.end, A.end); for (const [z, h] of [[-16, H], [0, H], [16, H - 2 * FH]]) { box(o, -7, -5.7, -3, h + 3.2, z - 1.7, z + 1.7, A.core, A.core, A.core, A.core); box(o, -5.7, -1.2, h + 1.1, h + 4.6, z - 2.4, z + 2.4, A.plain, A.plain, A.plain, A.plain); rod(o, -3.4, z, h + 4.6, 3.2); } cap(o, -5.8, 5.8, -L, 8, H + 1.1); cap(o, -5.8, 5.8, 8, L, H - 2 * FH + 1.1); bays(o, 5.8, -L, 8, H + 0.1); bays(o, 5.8, 8, L, H - 2 * FH + 0.1); junk(o, H + 1.1, [[0, 2, -8, 2.4, 3, 2.3], [1, 3, 3.5, 1.4, 2.8, 1.6]]); return H; }],
     officeP: [
-      o => { const H = 24 * 3.9; box(o, -16, 16, -3, 9.5, -16, 16, A.stone, A.stone, A.stone, A.stone); box(o, -13, 13, 9.5, H, -13, 13, A.glass, A.glass, A.glass, A.glass); for (const x of [-13, 13]) for (const z of [-13, 13]) box(o, x - 0.9, x + 0.9, 9.5, H + 3, z - 0.9, z + 0.9, A.plain, A.plain, A.plain, A.plain); box(o, -11, 11, H, H + 6.5, -11, 11, A.louv, A.louv, A.louv, A.louv); box(o, -3, 3, H + 6.5, H + 10, -4, 4, A.plain, A.plain, A.plain, A.plain); return H; },
-      o => { const H = 29 * 3.9; box(o, -13.5, 13.5, -3, H * 0.55, -13.5, 13.5, A.glass, A.glass, A.glass, A.glass); box(o, -11, 13.5, H * 0.55, H * 0.82, -13.5, 11, A.glass, A.glass, A.glass, A.glass); box(o, -8, 11, H * 0.82, H, -11, 8, A.glass, A.glass, A.glass, A.glass); box(o, -6, 9, H, H + 5, -9, 6, A.louv, A.louv, A.louv, A.louv); box(o, 1.3, 1.7, H + 5, H + 17, -1.7, -1.3, A.plain, A.plain, A.plain, A.plain); return H; },
-      o => { const H = 17 * 3.9; box(o, -9.5, 9.5, -3, H + 1.2, -20.5, 20.5, A.stone, A.stone, A.plain, A.plain); box(o, 9.4, 10.6, -3, H + 3, -4, 4, A.glass, A.plain, A.plain, A.plain); box(o, -6, 6, H + 1.2, H + 5.6, -8, 8, A.louv, A.louv, A.louv, A.louv); return H; }]
+      o => { const H = 24 * 3.9; box(o, -16, 16, -3, 9.5, -16, 16, A.stone, A.stone, A.stone, A.stone); box(o, -13, 13, 9.5, H, -13, 13, A.glass, A.glass, A.glass, A.glass); for (const x of [-13, 13]) for (const z of [-13, 13]) box(o, x - 0.9, x + 0.9, 9.5, H + 3, z - 0.9, z + 0.9, A.plain, A.plain, A.plain, A.plain); box(o, -11, 11, H, H + 6.5, -11, 11, A.louv, A.louv, A.louv, A.louv); box(o, -3, 3, H + 6.5, H + 10, -4, 4, A.plain, A.plain, A.plain, A.plain); junk(o, H + 6.5, [[1, -8, -7, 4, 4, 2.2], [1, 8, 6, 3.4, 5, 1.9], [0, 6, -8, 7, 0.7, 2.8]]); rod(o, 1, 2, H + 10, 7, 0.17); rod(o, -2, -3, H + 10, 4); return H; },
+      o => { const H = 29 * 3.9; box(o, -13.5, 13.5, -3, H * 0.55, -13.5, 13.5, A.glass, A.glass, A.glass, A.glass); box(o, -11, 13.5, H * 0.55, H * 0.82, -13.5, 11, A.glass, A.glass, A.glass, A.glass); box(o, -8, 11, H * 0.82, H, -11, 8, A.glass, A.glass, A.glass, A.glass); box(o, -6, 9, H, H + 5, -9, 6, A.louv, A.louv, A.louv, A.louv); box(o, 1.3, 1.7, H + 5, H + 17, -1.7, -1.3, A.plain, A.plain, A.plain, A.plain); junk(o, H + 5, [[1, 5, 2, 3, 4, 1.8], [0, -3, -5, 2.6, 2.6, 2.4], [1, 5.5, -6, 2.4, 2.4, 1.6]]); junk(o, H * 0.82, [[1, 12.2, -8, 1.8, 5, 1.9], [0, -9.6, 5, 1.6, 7, 1.4]]); rod(o, 4.5, -4, H + 5, 6); return H; },
+      o => { const H = 17 * 3.9; box(o, -9.5, 9.5, -3, H + 1.2, -20.5, 20.5, A.stone, A.stone, A.plain, A.plain); box(o, 9.4, 10.6, -3, H + 3, -4, 4, A.glass, A.plain, A.plain, A.plain); box(o, -6, 6, H + 1.2, H + 5.6, -8, 8, A.louv, A.louv, A.louv, A.louv); cap(o, -9.5, 9.5, -20.5, 20.5, H + 1.2); junk(o, H + 1.2, [[1, 4, 14, 3, 5, 2.1], [0, -4, -14, 3.4, 4, 2.8], [1, 5, -15.5, 2.4, 3.4, 1.7]]); rod(o, -2, 5, H + 5.6, 6); return H; }]
   };
   const SZ = { aptP: [[14, 70, 42], [27, 84, 27], [13, 54, 48]], officeP: [[32, 104, 32], [27, 130, 27], [21, 73, 41]] }, G = {}; let M = null, numT = null;
   function geo(k, v) {
@@ -5393,51 +5404,72 @@ const T3Tower = (() => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d', T3_RD); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#fff'; g.font = 'bold 116px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 10; i++) g.fillText(String(i), (i + 0.5) * 102.4, 68);
     const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; return t;
   }
-  const VS = 'attribute vec4 aT; attribute vec2 aH; varying vec2 vTu; flat varying vec4 vTf, vTg;\n';
-  const BEG = '#include <begin_vertex>\n { float sy = length( instanceMatrix[ 1 ].xyz ); vec2 q = instanceMatrix[ 0 ].xz; vTu = vec2( aT.x, aT.w > 6.5 && aT.w < 7.5 ? aT.y : aT.y * sy ); vTf = vec4( aT.z, aT.w, aH.x * sy, aH.y ); vTg = vec4( fract( sin( dot( q, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), sy, fract( sin( dot( q, vec2( 39.346, 11.135 ) ) ) * 24634.6345 ), 0.0 ); }';
-  const PARS = `varying vec2 vTu; flat varying vec4 vTf, vTg; uniform sampler2D tRk, tNum; uniform vec3 uSnW; vec3 twE;
+  // 동마다의 벽·강조·난간·창틀 색은 꼭짓점 셰이더에서 고른다(화소마다 배열을 뒤지면 몇 배 느리다)
+  const VS = `attribute vec4 aT; attribute vec2 aH; varying vec2 vTu; flat varying vec4 vTf, vTg; flat varying vec3 vCw, vCa, vCb, vCf;
+const vec3 CW[ 6 ] = vec3[ 6 ]( vec3( 0.62, 0.61, 0.575 ), vec3( 0.58, 0.53, 0.45 ), vec3( 0.55, 0.555, 0.55 ), vec3( 0.42, 0.41, 0.39 ), vec3( 0.34, 0.35, 0.36 ), vec3( 0.52, 0.48, 0.42 ) );
+const vec3 CA[ 6 ] = vec3[ 6 ]( vec3( 0.14, 0.185, 0.24 ), vec3( 0.23, 0.145, 0.09 ), vec3( 0.29, 0.15, 0.10 ), vec3( 0.16, 0.165, 0.17 ), vec3( 0.11, 0.12, 0.13 ), vec3( 0.20, 0.185, 0.17 ) );
+const vec3 CB[ 6 ] = vec3[ 6 ]( vec3( 0.40, 0.41, 0.41 ), vec3( 0.41, 0.34, 0.26 ), vec3( 0.33, 0.35, 0.37 ), vec3( 0.30 ), vec3( 0.25 ), vec3( 0.35 ) );
+const vec3 CF[ 3 ] = vec3[ 3 ]( vec3( 0.50, 0.51, 0.51 ), vec3( 0.10, 0.085, 0.07 ), vec3( 0.15, 0.16, 0.17 ) );
+`;
+  const BEG = '#include <begin_vertex>\n { float sy = length( instanceMatrix[ 1 ].xyz ); vec2 q = instanceMatrix[ 0 ].xz; vTu = vec2( aT.x, aT.w > 6.5 && aT.w < 7.5 ? aT.y : aT.y * sy ); vTf = vec4( aT.z, aT.w, aH.x * sy, aH.y ); vTg = vec4( fract( sin( dot( q, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), sy, fract( sin( dot( q, vec2( 39.346, 11.135 ) ) ) * 24634.6345 ), 0.0 ); int st = int( aH.y + 0.5 ); vCw = CW[ st ] * ( 0.94 + 0.10 * vTg.x ); vCa = CA[ st ]; vCb = CB[ st ]; vCf = CF[ min( st, 2 ) ]; }';
+  // 창은 벽에서 dp m 들어가 있다: 비스듬히 보면 옆면·윗면이 드러나고(vo), 해가 드리운 그늘이 유리에 걸친다(so). 모두 화소 하나가 덮는 넓이로 계산해 멀리서도 자글거리지 않는다
+  const PARS = `varying vec2 vTu; flat varying vec4 vTf, vTg; flat varying vec3 vCw, vCa, vCb, vCf; uniform sampler2D tRk, tNum; uniform vec3 uSnW; vec3 twE; float twS, twA;
 float bx( float x, float a, float b, float w ) { return max( 0.0, min( b, x + w * 0.5 ) - max( a, x - w * 0.5 ) ) / w; }
 float h1( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
-const vec3 CW[ 6 ] = vec3[ 6 ]( vec3( 0.66, 0.655, 0.63 ), vec3( 0.63, 0.585, 0.51 ), vec3( 0.60, 0.61, 0.615 ), vec3( 0.42, 0.41, 0.39 ), vec3( 0.34, 0.35, 0.36 ), vec3( 0.52, 0.48, 0.42 ) );
-const vec3 CA[ 6 ] = vec3[ 6 ]( vec3( 0.13, 0.20, 0.31 ), vec3( 0.23, 0.145, 0.09 ), vec3( 0.36, 0.17, 0.10 ), vec3( 0.16, 0.165, 0.17 ), vec3( 0.11, 0.12, 0.13 ), vec3( 0.20, 0.185, 0.17 ) );
-const vec3 CB[ 6 ] = vec3[ 6 ]( vec3( 0.47, 0.48, 0.48 ), vec3( 0.47, 0.40, 0.31 ), vec3( 0.40, 0.42, 0.44 ), vec3( 0.30 ), vec3( 0.25 ), vec3( 0.35 ) );
 float num( vec2 p, float d ) { vec2 q = vec2( ( d + clamp( p.x, 0.02, 0.98 ) ) * 0.1, 1.0 - p.y ); return p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0 ? textureLod( tNum, q, 1.0 ).r : 0.0; }\n`;
   const MAP = `
- int ty = int( vTf.y + 0.5 ), st = int( vTf.w + 0.5 ); float u = vTu.x, v = vTu.y, W = vTf.x, H = vTf.z, sd = vTg.x * 97.0, wx = max( fwidth( u ), 1e-4 ), wy = max( fwidth( v ), 1e-4 ), cd = length( vViewPosition ); vec3 wl = CW[ st ], ac = CA[ st ], w2 = CB[ st ], al = wl, ic = vec3( 0.03 ); float cov = 0.0, fr = 0.0, F0 = 0.07, rg = 0.10; vec2 jt = vec2( 0.0 ); vec3 fc = vec3( 0.62 ), gt = vec3( 1.0 ); twE = vec3( 0.0 );
- vec4 n1 = texture2D( tRk, vec2( u, v ) / 37.0 + sd ), n2 = texture2D( tRk, vec2( u * 0.35 + sd, v * 0.022 ) );
- if ( ty == 0 ) {      // 베란다 쪽: 층마다 난간벽과 긴 창
-  float f = floor( v / ${FH} ), y = v - f * ${FH}, nu = max( 1.0, floor( W / 10.3 + 0.5 ) ), uw = W / nu, b = clamp( floor( u / uw ), 0.0, nu - 1.0 ), x = u - b * uw, m = step( 0.5, fract( ( b + 0.5 ) * 0.5 ) ); x = m > 0.5 ? uw - x : x; float hu = h1( vec3( f, b, sd ) );
-  float e1 = 0.43 * uw, e2 = 0.71 * uw, o = x < e1 ? 0.0 : x < e2 ? 1.0 : 2.0, a0 = o < 0.5 ? 0.30 : o < 1.5 ? e1 + 0.12 : e2 + 0.12, a1 = o < 0.5 ? e1 - 0.12 : o < 1.5 ? e2 - 0.12 : uw - 0.30, y0 = st == 1 && o < 0.5 ? 0.42 : 1.02, hw = h1( vec3( f, b * 7.0 + o, sd + 3.0 ) );
-  cov = bx( x, a0, a1, wx ) * bx( y, y0, 2.52, wy ) * step( 0.0, f ) * step( v, H ); float pw = ( a1 - a0 ) / ( o < 0.5 ? 4.0 : 2.0 ), px = mod( x - a0, pw );
-  fr = max( 1.0 - bx( px, 0.045, pw - 0.045, wx ), 1.0 - bx( y, y0 + 0.05, 2.46, wy ) ); al = mix( wl, w2, bx( y, 0.0, y0 - 0.05, wy ) * ( st == 0 ? 0.55 : 0.9 ) ); if ( st == 2 ) al = mix( al, ac, 0.75 * step( e2, x ) * bx( y, 0.0, 1.0, wy ) );
-  al *= 1.0 - 0.30 * bx( y, 2.52, 2.70, wy ); al = mix( al, vec3( 0.20 ), 0.8 * bx( x, uw - 1.35, uw - 0.45, wx ) * bx( y, 0.22, 0.88, wy ) * step( 0.35, hu ) );      // 실외기 자리
-  ic = hw < 0.30 ? vec3( 0.50, 0.485, 0.45 ) * ( 0.72 + 0.28 * sin( x * 21.0 + hw * 40.0 ) * ( 1.0 - smoothstep( 0.05, 0.2, wx ) ) ) : hw < 0.46 ? vec3( 0.36, 0.33, 0.28 ) : mix( vec3( 0.055, 0.052, 0.048 ), vec3( 0.16, 0.15, 0.135 ), smoothstep( 1.9, 2.5, y ) * 0.7 + 0.3 * fract( hw * 77.0 ) ); if ( hw < 0.30 && fract( hw * 131.0 ) < 0.5 ) ic = mix( vec3( 0.06 ), ic, step( fract( hw * 61.0 ), abs( ( x - a0 ) / ( a1 - a0 ) * 2.0 - 1.0 ) ) );
-  jt = vec2( h1( vec3( floor( ( x - a0 ) / pw ), f, b + o * 3.0 + sd ) ), fract( hw * 917.0 ) ) - 0.5; }
+ int ty = int( vTf.y + 0.5 ), st = int( vTf.w + 0.5 ); float u = vTu.x, v = vTu.y, W = vTf.x, H = vTf.z, sd = vTg.x * 97.0, wx = max( fwidth( u ), 1e-4 ), wy = max( fwidth( v ), 1e-4 ); vec3 wl = vCw, ac = vCa, w2 = vCb, al = wl, ic = vec3( 0.03 ); float F0 = 0.13, rg = 0.08, dp = 0.0, mx = 1.0, pw = 1.0, fw = 0.05, cv = 0.0, hr = 1.0, cm = 1.0, ov = 0.0, oy = 2.55; vec2 jt = vec2( 0.0 ), lp = vec2( 0.0 ); vec4 op = vec4( 0.0 ); vec3 fc = vec3( 0.55 ), gt = vec3( 1.0 ); twE = vec3( 0.0 ); twS = twA = 1.0;
+ vec3 tV = normalize( vViewPosition ), tN = normalize( vNormal ), tY = mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), tX = normalize( cross( tY, tN ) + 1e-5 ), tS = mat3( viewMatrix ) * uSnW; vec3 vd = vec3( dot( tV, tX ), dot( tV, tY ), max( dot( tV, tN ), 0.07 ) ), sn = vec3( dot( tS, tX ), dot( tS, tY ), max( dot( tS, tN ), 0.06 ) ); vec2 vk = vd.xy / vd.z, sk = sn.xy / sn.z;
+ vec4 n1 = texture2D( tRk, vec2( u, v ) / 37.0 + sd ), n2 = texture2D( tRk, vec2( u * 0.21 + sd, v * 0.013 ) );
+ if ( ty == 0 ) {      // 베란다 쪽: 층마다 난간벽과 긴 창, 튀어나온 바닥판. 폭이 좁은 면(W < 9)은 거실 하나가 앞으로 나온 것
+  float f = floor( v / FH0 ), y = v - f * FH0, one = step( W, 9.0 ), nu = max( 1.0, floor( W / 10.3 + 0.5 ) ), uw = W / nu, b = clamp( floor( u / uw ), 0.0, nu - 1.0 ), x = u - b * uw, m = step( 0.5, fract( ( b + 0.5 ) * 0.5 ) ); x = m > 0.5 ? uw - x : x; mx = 1.0 - 2.0 * m; float hu = h1( vec3( f, b, sd ) );
+  float e1 = one > 0.5 ? uw : 0.43 * uw, e2 = 0.71 * uw, o = x < e1 ? 0.0 : x < e2 ? 1.0 : 2.0, a0 = o < 0.5 ? 0.30 : o < 1.5 ? e1 + 0.16 : e2 + 0.16, a1 = o < 0.5 ? e1 - 0.16 : o < 1.5 ? e2 - 0.16 : uw - 0.30, y0 = st == 1 && o < 0.5 ? 0.42 : 1.02, hw = h1( vec3( f, b * 7.0 + o, sd + 3.0 ) );
+  op = vec4( a0, a1, y0, 2.50 ); lp = vec2( x, y ); cv = step( 0.0, f ) * step( v, H ); pw = ( a1 - a0 ) / ( o < 0.5 && one < 0.5 ? 4.0 : one > 0.5 ? floor( uw / 1.1 ) : 2.0 ); dp = o < 0.5 ? 0.30 : hu < 0.22 ? 1.15 : 0.42; ov = 0.20; fc = vCf * ( hu < 0.18 ? 0.45 : 1.0 );      // 군데군데 새로 갈아 끼운 어두운 창틀
+  al = mix( wl, w2, bx( y, 0.0, y0 - 0.05, wy ) * ( st == 0 ? 0.45 : 0.85 ) ); if ( st == 2 ) al = mix( al, ac, 0.70 * step( e2, x ) * ( 1.0 - one ) * bx( y, 0.0, 1.0, wy ) );
+  al = mix( al, vec3( 0.13 ), 0.85 * bx( x, uw - 1.35, uw - 0.45, wx ) * bx( y, 0.22, 0.88, wy ) * step( 0.35, hu ) * ( 1.0 - one ) );      // 실외기 자리
+  cm = hw < 0.34 ? 0.9 : hw < 0.48 ? 0.5 : 0.0; hr = hw; if ( hw < 0.34 && fract( hw * 131.0 ) < 0.6 ) cm *= step( fract( hw * 61.0 ), abs( ( x - a0 ) / ( a1 - a0 ) * 2.0 - 1.0 ) ); jt = vec2( h1( vec3( floor( ( x - a0 ) / pw ), f, b + o * 3.0 + sd ) ), fract( hw * 917.0 ) ) - 0.5; }
  else if ( ty == 1 ) {      // 뒤쪽: 부엌·작은방 창
-  float f = floor( v / ${FH} ), y = v - f * ${FH}, nu = max( 1.0, floor( W / 5.1 + 0.5 ) ), uw = W / nu, b = floor( u / uw ), x = u - b * uw, hw = h1( vec3( f, b, sd + 11.0 ) ), bg = step( 0.5, fract( b * 0.5 + 0.25 ) ), hwd = mix( 0.55, 1.05, bg ), y0 = mix( 1.25, 0.95, bg );
-  cov = bx( abs( x - uw * 0.5 ), - 1.0, hwd, wx ) * bx( y, y0, 2.35, wy ) * step( 0.0, f ) * step( v, H ); fr = max( 1.0 - bx( abs( x - uw * 0.5 ), 0.03, hwd - 0.05, wx ), 1.0 - bx( y, y0 + 0.05, 2.30, wy ) ); ic = hw < 0.4 ? vec3( 0.34, 0.33, 0.30 ) : vec3( 0.06 + 0.07 * fract( hw * 31.0 ) ); jt = vec2( fract( hw * 53.0 ), fract( hw * 97.0 ) ) - 0.5; al *= 1.0 - 0.10 * bx( y, 0.0, 0.10, wy ); }
+  float f = floor( v / FH0 ), y = v - f * FH0, nu = max( 1.0, floor( W / 5.1 + 0.5 ) ), uw = W / nu, b = floor( u / uw ), x = u - b * uw, hw = h1( vec3( f, b, sd + 11.0 ) ), bg = step( 0.5, fract( b * 0.5 + 0.25 ) ), hwd = mix( 0.55, 1.05, bg );
+  op = vec4( uw * 0.5 - hwd, uw * 0.5 + hwd, mix( 1.25, 0.95, bg ), 2.35 ); lp = vec2( x, y ); cv = step( 0.0, f ) * step( v, H ); pw = hwd; dp = 0.24; fc = vCf; hr = hw; cm = hw < 0.4 ? 0.8 : 0.0; jt = vec2( fract( hw * 53.0 ), fract( hw * 97.0 ) ) - 0.5; al *= 1.0 - 0.16 * bx( y, 0.0, 0.10, wy ); al = mix( al, vec3( 0.17 ), 0.8 * bx( x, uw * 0.5 + hwd + 0.35, uw * 0.5 + hwd + 1.15, wx ) * bx( y, 0.9, 1.5, wy ) * step( 0.62, hw ) * cv ); }      // 벽에 건 실외기
  else if ( ty == 2 ) {      // 옆벽: 색 띠와 동 번호
-  float t = u / W; if ( st == 0 ) al = mix( wl, ac, max( bx( u, 0.0, W * 0.30, wx ) * step( v, H + 9.0 ), bx( v, H - 7.5, H - 6.6, wy ) ) ); else if ( st == 1 ) al = mix( mix( wl, w2, bx( v, 0.0, H * 0.36, wy ) ), ac, bx( u, W * 0.42, W * 0.58, wx ) * step( v, H * 0.80 ) ); else al = mix( wl, ac, max( bx( u, W * 0.74, W, wx ), bx( v, - 3.0, 9.0, wy ) ) );
-  float nh = 4.6, nw = 2.9, bs = H - 6.0, id = floor( vTg.z * 18.0 ) + 101.0; vec2 p = vec2( ( u - W * ( st == 0 ? 0.64 : st == 1 ? 0.5 : 0.38 ) ) / nw + 1.5, ( v - bs ) / nh ); float k = floor( p.x ), d = k < 0.5 ? 1.0 : k < 1.5 ? floor( mod( id / 10.0, 10.0 ) ) : mod( id, 10.0 ); if ( k >= 0.0 && k < 3.0 ) { float q = num( vec2( fract( p.x ), p.y ), d ); al = mix( al, st == 1 && v < H * 0.8 ? wl : ac, q ); } }
+  if ( st == 0 ) al = mix( wl, ac, max( bx( u, 0.0, W * 0.30, wx ) * step( v, H + 9.0 ), bx( v, H - 7.5, H - 6.6, wy ) ) ); else if ( st == 1 ) al = mix( mix( wl, w2, bx( v, 0.0, H * 0.36, wy ) ), ac, bx( u, W * 0.42, W * 0.58, wx ) * step( v, H * 0.80 ) ); else al = mix( wl, ac, max( bx( u, W * 0.74, W, wx ), bx( v, - 3.0, 9.0, wy ) ) );
+  float nh = 4.6, nw = 2.9, bs = H - 6.0, id = floor( vTg.z * 18.0 ) + 101.0; vec2 p = vec2( ( u - W * ( st == 0 ? 0.64 : st == 1 ? 0.5 : 0.38 ) ) / nw + 1.5, ( v - bs ) / nh ); float k = floor( p.x ), d = k < 0.5 ? 1.0 : k < 1.5 ? floor( mod( id / 10.0, 10.0 ) ) : mod( id, 10.0 ); if ( k >= 0.0 && k < 3.0 ) { float q = num( vec2( fract( p.x ), p.y ), d ); al = mix( al, st == 1 && v < H * 0.8 ? wl : ac, q ); }
+  al *= 1.0 - 0.16 * bx( mod( v, FH0 ), 0.0, 0.05, wy ); }      // 층마다 이어 친 콘크리트의 이음매
  else if ( ty == 3 ) {      // 계단실: 층계참의 작은 창
-  float f = floor( v / ${FH} ), y = v - f * ${FH}, hw = h1( vec3( f, 5.0, sd ) ); al = mix( wl, ac, 0.55 ); float hwd = min( W * 0.32, 0.85 ); cov = bx( abs( u - W * 0.5 ), - 1.0, hwd, wx ) * bx( y, 0.5, 1.7, wy ) * step( 0.0, f ) * step( v, H ); fr = 1.0 - bx( abs( u - W * 0.5 ), 0.03, hwd - 0.05, wx ); ic = vec3( 0.10 + 0.08 * hw ); }
- else if ( ty == 4 ) {      // 유리벽
-  float f = floor( v / 3.9 ), y = v - f * 3.9, n = max( 1.0, floor( W / 1.5 + 0.5 ) ), pw = W / n, b = floor( u / pw ), x = u - b * pw, hw = h1( vec3( f, b, sd ) ), hr = h1( vec3( f, floor( b / 4.0 ), sd + 2.0 ) ); cov = 1.0; float sp = bx( y, 0.0, 0.95, wy ); fr = max( 1.0 - bx( x, 0.035, pw - 0.035, wx ), max( bx( y, 0.92, 0.99, wy ), bx( y, 3.83, 3.9, wy ) ) ) * 0.8;
-  gt = st == 3 ? vec3( 0.80, 0.93, 1.0 ) : vec3( 0.82, 0.97, 0.94 ); ic = mix( vec3( 0.022, 0.028, 0.032 ), vec3( 0.24, 0.235, 0.22 ), step( 0.42, hr ) * step( 3.9 - 2.7 * fract( hr * 13.0 ), y ) * 0.55 ); ic = mix( ic, vec3( 0.035, 0.042, 0.048 ), sp ); F0 = mix( 0.24, 0.16, sp ); rg = 0.08; fc = vec3( 0.26, 0.27, 0.28 ); jt = ( vec2( hw, fract( hw * 71.0 ) ) - 0.5 ) * 1.2; al = fc; }
+  float f = floor( v / FH0 ), y = v - f * FH0, hw = h1( vec3( f, 5.0, sd ) ), hwd = min( W * 0.32, 0.85 ); al = mix( wl, ac, 0.55 ); op = vec4( W * 0.5 - hwd, W * 0.5 + hwd, 0.5, 1.7 ); lp = vec2( u, y ); cv = step( 0.0, f ) * step( v, H ); pw = hwd; dp = 0.22; fc = vCf; hr = hw; cm = 0.0; }
+ else if ( ty == 4 ) {      // 유리벽: 앞으로 나온 세로 창살은 비스듬히 볼수록 넓게 보인다
+  float f = floor( v / 3.9 ), y = v - f * 3.9, n = max( 1.0, floor( W / 1.5 + 0.5 ) ), qw = W / n, b = floor( u / qw ), x = u - b * qw, hw = h1( vec3( f, b, sd ) ), h2 = h1( vec3( f, floor( b / 4.0 ), sd + 2.0 ) ), sp = bx( y, 0.0, 0.95, wy ), fo = clamp( - vk.x * 0.16, - qw * 0.6, qw * 0.6 ), fy = clamp( - vk.y * 0.10, - 0.5, 0.5 );
+  float mu = min( 1.0, bx( x, 0.0, 0.035 + max( fo, 0.0 ), wx ) + bx( x, qw - 0.035 + min( fo, 0.0 ), qw, wx ) ), tr = min( 1.0, bx( y, 0.90 + min( fy, 0.0 ), 0.99 + max( fy, 0.0 ), wy ) + bx( y, 3.82 + min( fy, 0.0 ), 3.9, wy ) + bx( y, 0.0, max( fy, 0.0 ), wy ) );
+  gt = st == 3 ? vec3( 0.80, 0.93, 1.0 ) : vec3( 0.82, 0.97, 0.94 ); ic = mix( vec3( 0.018, 0.023, 0.027 ), vec3( 0.24, 0.235, 0.22 ), step( 0.42, h2 ) * step( 3.9 - 2.7 * fract( h2 * 13.0 ), y ) * 0.5 ); ic += vec3( 0.16, 0.16, 0.15 ) * exp( - max( 3.6 - y, 0.0 ) / max( - vk.y, 0.03 ) * 0.55 ) * ( 1.0 - sp );      // 올려다보면 방 천장이 보인다
+  ic = mix( ic, vec3( 0.030, 0.037, 0.043 ), sp ); F0 = mix( 0.30, 0.15, sp ) * ( 0.88 + 0.24 * hw ); rg = 0.07 + 0.10 * sp; fc = vec3( 0.20, 0.21, 0.22 ); jt = ( vec2( hw, fract( hw * 71.0 ) ) - 0.5 ) * 0.9 + ( n1.rg - 0.5 ) * 1.6; float fr = max( mu * 0.85, tr * 0.7 ); al = mix( ic, fc, fr ); cv = 0.0; dp = - 1.0; op.x = 1.0 - fr; op.y = 1.0 - 0.6 * bx( x, qw - 0.30 * clamp( sk.x * 0.5, 0.0, 1.0 ), qw, wx ); }
  else if ( ty == 5 ) {      // 돌벽과 창
-  float f = floor( v / 3.9 ), y = v - f * 3.9, n = max( 1.0, floor( W / 3.1 + 0.5 ) ), pw = W / n, b = floor( u / pw ), x = u - b * pw, hw = h1( vec3( f, b, sd ) ); cov = bx( x, 0.42, pw - 0.42, wx ) * bx( y, 0.85, 3.25, wy ) * step( v, H ); fr = max( 1.0 - bx( mod( x - 0.42, ( pw - 0.84 ) * 0.5 ), 0.04, ( pw - 0.84 ) * 0.5 - 0.04, wx ), 1.0 - bx( y, 0.92, 3.18, wy ) ); fc = vec3( 0.14 ); ic = hw < 0.35 ? vec3( 0.26, 0.25, 0.235 ) : vec3( 0.035, 0.038, 0.042 ); F0 = 0.13; gt = vec3( 0.86, 0.95, 1.0 ); jt = vec2( hw, fract( hw * 71.0 ) ) - 0.5;
-  al *= 1.0 - 0.35 * max( bx( mod( u, pw * 0.5 ), 0.0, 0.02, wx ), bx( mod( y, 0.65 ), 0.0, 0.02, wy ) ); }
- else if ( ty == 6 ) al = vec3( 0.30, 0.305, 0.31 ) * ( 1.0 - 0.55 * bx( mod( v, 0.45 ), 0.0, 0.2, wy ) );
+  float f = floor( v / 3.9 ), y = v - f * 3.9, n = max( 1.0, floor( W / 3.1 + 0.5 ) ), qw = W / n, b = floor( u / qw ), x = u - b * qw, hw = h1( vec3( f, b, sd ) ); op = vec4( 0.42, qw - 0.42, 0.85, 3.25 ); lp = vec2( x, y ); cv = step( v, H ); pw = ( qw - 0.84 ) * 0.5; fw = 0.045; dp = 0.45; fc = vec3( 0.10 ); hr = hw; cm = hw < 0.35 ? 0.6 : 0.0; F0 = 0.17; gt = vec3( 0.86, 0.95, 1.0 ); jt = vec2( hw, fract( hw * 71.0 ) ) - 0.5;
+  al *= 1.0 - 0.35 * max( bx( mod( u, qw * 0.5 ), 0.0, 0.02, wx ), bx( mod( y, 0.65 ), 0.0, 0.02, wy ) ); al *= 0.94 + 0.12 * h1( vec3( floor( u / qw * 2.0 ), floor( v / 0.65 ), sd ) ); }
+ else if ( ty == 6 ) { float q = clamp( vk.y * 0.12, - 0.2, 0.2 ); al = vec3( 0.30, 0.305, 0.31 ) * ( 1.0 - 0.70 * bx( mod( v, 0.45 ), 0.0, 0.2 - q, wy ) ) * ( 1.0 - 0.35 * bx( mod( u, 3.2 ), 0.0, 0.12, wx ) ); }
  else if ( ty == 7 ) al = vec3( 0.21, 0.22, 0.21 );
  else al = mix( wl, w2, 0.5 );
- al *= ( 0.86 + 0.28 * n1.g ) * ( ty < 4 || ty == 8 ? 0.80 + 0.40 * n2.g : 1.0 ) * mix( 0.72, 1.0, smoothstep( 0.0, 14.0, v ) ); if ( ty != 7 ) al *= 1.0 - 0.25 * bx( v, H + 0.9, H + 1.3, wy );
- al = mix( al, mix( ic * 0.72, fc, fr ), cov ); diffuseColor.rgb = al;
- if ( cov * ( 1.0 - fr ) > 0.004 ) { vec3 V = normalize( vViewPosition ), N = normalize( vNormal ), Y = mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), X = normalize( cross( Y, N ) ), n = normalize( N + ( X * jt.x + Y * jt.y ) * 0.028 ), R = ( vec4( reflect( - V, n ), 0.0 ) * viewMatrix ).xyz; float nv = clamp( dot( N, V ), 0.0, 1.0 ), F = F0 + ( 1.0 - F0 ) * pow( 1.0 - nv, 5.0 );
-  R.y = abs( R.y ); twE = gt * envR( R, rg ) * F * cov * ( 1.0 - fr ); float s = max( dot( R, uSnW ), 0.0 ); twE += vec3( 1.0, 0.94, 0.84 ) * ( smoothstep( 0.99985, 0.99996, s ) * 26.0 + pow( s, 900.0 ) * 0.5 ) * F * cov * ( 1.0 - fr ); diffuseColor.rgb *= 1.0 - F * cov * ( 1.0 - fr ); }
-`;
+ // 풍화: 넓은 얼룩, 난간 꼭대기와 창 아래로 흘러내린 때, 땅에 가까운 곳의 어둠
+ { float str = smoothstep( 0.42, 0.74, n2.g ), top = exp( - max( H + 1.2 - v, 0.0 ) * 0.16 ), sil = cv * bx( lp.x, op.x, op.y, wx ) * smoothstep( op.z - 1.1, op.z, lp.y ) * step( lp.y, op.z ); if ( ty != 7 && ty != 4 ) al *= ( 0.84 + 0.32 * n1.g ) * ( 1.0 - str * ( 0.13 + 0.30 * top + 0.16 * sil ) * ( ty == 6 ? 0.4 : 1.0 ) ) * mix( vec3( 1.0 ), vec3( 0.97, 0.95, 0.90 ), str );
+  if ( ty != 7 ) { al *= 1.0 - 0.22 * bx( v, H + 0.9, H + 1.3, wy ); float gd = smoothstep( - 1.0, 16.0, v ); twA *= mix( 0.42, 1.0, gd ); twS *= mix( 0.55, 1.0, smoothstep( 0.0, 9.0, v ) ); } }
+ float gl = 0.0; if ( dp < 0.0 ) { gl = op.x; twS *= op.y; }
+ else {
+  float us = ov * ( 1.0 - step( v, 0.0 ) ), sl = clamp( ov * sk.y, 0.0, 1.6 ), sh = bx( lp.y, oy - sl, oy, wy ) * step( 0.001, us ), se = clamp( - vk.y * ov, - 0.4, 0.4 ) * step( 0.001, us );      // 바닥판(0.2 m 나와 있다): 그 아래 그늘, 올려다보이는 밑면
+  if ( us > 0.0 ) { float eg = bx( lp.y, oy + min( se, 0.0 ), 2.85, wy ), un = se < 0.0 ? bx( lp.y, oy + se, oy, wy ) : 0.0; al = mix( al, wl * 0.97, eg ); al *= 1.0 - 0.55 * un; twS *= 1.0 - 0.92 * sh; twA *= 1.0 - 0.28 * bx( lp.y, oy - 0.7, oy, wy ); }
+  if ( cv > 0.0 ) {
+   vec2 md = vec2( op.y - op.x, op.w - op.z ), vo = clamp( vk * dp, - md, md ), so = clamp( sk * dp, - md * 1.2, md * 1.2 ); vo.x *= mx; so.x *= mx; vec2 q = lp - vo;
+   float cw = bx( lp.x, op.x, op.y, wx ) * bx( lp.y, op.z, op.w, wy ), li = bx( q.x + so.x, op.x, op.y, wx ) * bx( q.y + so.y, op.z, op.w, wy ); gl = bx( lp.x, max( op.x, op.x + vo.x ), min( op.y, op.y + vo.x ), wx ) * bx( lp.y, max( op.z, op.z + vo.y ), min( op.w, op.w + vo.y ), wy ); gl = min( gl, cw );
+   float fr = max( 1.0 - bx( mod( q.x - op.x, pw ), fw, pw - fw, wx ), 1.0 - bx( q.y, op.z + fw, op.w - fw, wy ) ), up = max( - vk.y, 0.04 );
+   ic = vec3( 0.022, 0.023, 0.024 ) + vec3( 0.20, 0.19, 0.17 ) * exp( - max( op.w - q.y, 0.0 ) / up * 0.7 ) * ( 0.4 + 0.6 * fract( hr * 77.0 ) );      // 어두운 방, 올려다보면 천장
+   ic = mix( ic, mix( vec3( 0.40, 0.385, 0.35 ), vec3( 0.27, 0.24, 0.20 ), fract( hr * 17.0 ) ) * ( 0.80 + 0.20 * sin( q.x * 21.0 + hr * 40.0 ) * ( 1.0 - smoothstep( 0.05, 0.2, wx ) ) ), cm );
+   al = mix( al, al * 0.62, cw - gl ); al = mix( al, mix( ic * 0.72, fc, fr ), gl ); twS *= mix( 1.0, li, cw ); twA *= mix( 1.0, 0.60, cw ); gl *= 1.0 - fr; } }
+ diffuseColor.rgb = al;
+ if ( gl > 0.004 ) { vec3 n = normalize( tN + ( tX * jt.x + tY * jt.y ) * ( cv > 0.0 ? 0.045 : 0.022 ) ), R = ( vec4( reflect( - tV, n ), 0.0 ) * viewMatrix ).xyz; float F = F0 + ( 1.0 - F0 ) * pow( 1.0 - clamp( dot( tN, tV ), 0.0, 1.0 ), 5.0 ); if ( cv > 0.0 ) F *= fract( hr * 41.0 + jt.x * 3.0 ) < 0.24 ? 0.30 : 0.85 + 0.3 * fract( hr * 23.0 );      // 열어 둔 창은 비치지 않고 어둡다
+  R.y = abs( R.y ); vec3 ev = envR( R, rg ); { float az = atan( R.x, R.z ) * 9.0 + sd, k0 = floor( az ), sy0 = 0.035 + 0.17 * pow( h1( vec3( k0, 3.0, 9.0 ) ), 2.0 ); ev = mix( ev, ev * vec3( 0.40, 0.43, 0.47 ) + vec3( 0.010, 0.012, 0.013 ), smoothstep( sy0 + 0.012, sy0 - 0.012, R.y ) * 0.85 ); }      // 맞은편 건물과 나무의 윤곽이 낮은 곳에 비친다
+  twE = gt * ev * F * gl; float s = max( dot( R, uSnW ), 0.0 ); twE += vec3( 1.0, 0.94, 0.84 ) * ( smoothstep( 0.99985, 0.99996, s ) * 26.0 + pow( s, 900.0 ) * 0.5 ) * F * gl; diffuseColor.rgb *= 1.0 - F * gl; }
+`.replace(/FH0/g, String(FH));
   function mat() {
     if (M) return M; M = new THREE.MeshLambertMaterial({ color: 0xffffff }); M.customProgramCacheKey = () => 't3tw';
-    M.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tRk: T3.rkT, tNum: { value: numT || (numT = nums()) }, tEnv: T3Man.env.tEnv, uEaz: T3Man.env.uEaz, uSnW: { get value() { return T3.sunDir; } } }); sh.vertexShader = VS + sh.vertexShader.replace('#include <begin_vertex>', BEG); sh.fragmentShader = PARS + T3City.ENV + sh.fragmentShader.replace('#include <map_fragment>', MAP).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += twE;'); }; return M;
+    M.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tRk: T3.rkT, tNum: { value: numT || (numT = nums()) }, tEnv: T3Man.env.tEnv, uEaz: T3Man.env.uEaz, uSnW: { get value() { return T3.sunDir; } } }); sh.vertexShader = VS + sh.vertexShader.replace('#include <begin_vertex>', BEG); sh.fragmentShader = PARS + T3City.ENV + sh.fragmentShader.replace('#include <map_fragment>', MAP).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += twE;').replace('#include <aomap_fragment>', ' reflectedLight.directDiffuse *= twS; reflectedLight.indirectDiffuse *= twA;'); }; return M;
   }
   const info = k => SZ[k] ? { unit: 'm', variants: 3, lods: 2, shadow: false, rot: false, size: SZ[k][0] } : null;
   return { FT, info, geo, mat, swap: k => T3City.on && SZ[k + 'P'] ? k + 'P' : k };
@@ -5489,10 +5521,12 @@ const T3_TN_FS = ' vec2 tgx = dFdx(vTu), tgy = dFdy(vTu); vec4 tt; float bark = 
 const T3_TF_POS = ' vec3 ip = instanceMatrix[3].xyz; vec4 I0 = instanceMatrix[0], I1 = instanceMatrix[1]; float cy = cos(I0.z), sy = sin(I0.z); vec3 c3 = ip + vec3(uOx.x * cy + uOx.y * sy, 0.0, uOx.y * cy - uOx.x * sy) * I0.x;\n' +
   ' vec2 T = normalize(cameraPosition.xz - c3.xz); vT2 = T; vTk = mod((atan(T.x, T.y) - I0.z) * 1.27323954, 8.0); vec3 transformed = c3 - ip + (vec3(T.y, 0.0, -T.x) * position.x + vec3(0.0, (position.y - 0.01) * I0.y, 0.0)) * I0.x * uOx.z; transformed.xz += vec2(1.0, 0.55) * sin(uT * 1.05 + ip.x * 0.11 + ip.z * 0.09) * 0.0045 * position.y * position.y * I0.x;\n' +
   ' vTu = vec2(position.x + 0.5, 1.0 - position.y); vTn = vec3(I1.xy, 0.9 + 0.2 * I0.w); if (distance(cameraPosition.xz, ip.xz) < uNr.x) transformed = vec3(0.0, -50.0, 0.0);\n';
+// T3_FIR(침엽수): 사진 속 가지 사이가 휑하므로 다른 쪽에서 본 사진을 뒤에 한 겹 더 깔아 빈틈을 그늘진 뒷가지로 메운다(t3bd = 메운 정도). 가까운 그림판은 뭉개져 보이므로 가지 그림(tL)을 잘게 되풀이해 바늘잎의 결을 얹는다(t3nd, 멀어지면 저절로 고르게 된다)
 const T3_TF_FS = ' float vk = floor(vTk), vw = smoothstep(0.36, 0.64, vTk - vk); if (vw > 0.99) { vk = mod(vk + 1.0, 8.0); vw = 0.0; } vec2 tg = vec2(0.125, 1.0) * uTs, tgx = dFdx(vTu) * tg, tgy = dFdy(vTu) * tg, tu = vec2((vk + clamp(vTu.x, 0.004, 0.996)) * 0.125, clamp(vTu.y, 0.002, 0.998)); float mp = max(0.0, 0.5 * log2(max(dot(tgx, tgx), dot(tgy, tgy))));\n' +      // mp: 읽을 단계. textureGrad 는 그래픽 칩에서 몇 배 느리다
   ' vec4 tt = textureLod(tF, tu, mp); vec2 tv = tu; float t3q = 0.0; if (vw > 0.01) { tv.x += vk > 6.5 ? -0.875 : 0.125; vec4 a = textureLod(tF, tv, mp); t3q = vw * a.a / max(1e-3, mix(tt.a, a.a, vw)); tt = vec4(mix(tt.rgb, a.rgb, t3q), mix(tt.a, a.a, vw)); }\n' +      // 보는 방향이 두 사진 사이면 섞는다
+  ' float t3bd = 0.0, t3nd = 0.0;\n#ifdef T3_FIR\n { float a0 = tt.a; if (a0 < 0.6) { vec4 b = textureLod(tF, vec2((mod(vk + 3.0, 8.0) + clamp(1.0 - vTu.x, 0.004, 0.996)) * 0.125, tu.y), mp); t3bd = b.a * (1.0 - smoothstep(0.25, 0.60, a0)); tt.a = max(a0, b.a); tt.rgb = mix(tt.rgb, b.rgb * 0.62, t3bd); } vec2 dx = dFdx(vTu) * 4.2 * uTl, dy = dFdy(vTu) * 4.2 * uTl, dq = mat2(0.84, 0.54, -0.54, 0.84) * vTu * 4.2 + vTn.z * vec2(37.0, 53.0) + vk * 0.37; dq.x += floor(dq.y) * 0.37; float dm = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); if (dm < 5.0) { vec4 d = textureLod(tL, fract(dq), dm); float dl = dot(d.rgb, vec3(0.2126, 0.7152, 0.0722)) / uMc; t3nd = (d.a - 0.36) * (1.0 - smoothstep(2.0, 5.0, dm)); tt.a *= 1.0 + 0.75 * t3nd; tt.rgb *= max(0.45, 1.0 + 0.62 * t3nd + 0.35 * d.a * (dl - 1.0)); } }\n#endif\n' +
   ' { float al = tt.a * (1.0 + 0.24 * mp); al = (al - 0.42) / max(fwidth(al), 0.03) + 0.5; if (al < 0.3) discard; diffuseColor.a = min(al, 1.0); }\n' +
-  ' vec4 tn = textureLod(tN, tu, mp - 1.0); if (t3q > 0.02) tn = mix(tn, textureLod(tN, tv, mp - 1.0), t3q);\n' +
+  ' vec4 tn = textureLod(tN, tu, mp - 1.0); if (t3q > 0.02) tn = mix(tn, textureLod(tN, tv, mp - 1.0), t3q);\n#ifdef T3_FIR\n tn = mix(tn, vec4(0.5, 0.45, 0.34, 1.0), t3bd * 0.8); tn.b = clamp(mix(tn.b, 0.52, 0.35) + 0.20 * t3nd, 0.0, 1.0);\n#endif\n' +
   ' float lf = smoothstep(0.35, 0.8, tn.a), tao = mix(uTg.y, 1.0, tn.b), l = dot(tt.rgb, vec3(0.2126, 0.7152, 0.0722)) / uMc; vec2 nx = (tn.rg * 2.0 - 1.0) * 1.5; t3M = tn.b; t3C = vec3(vT2.y, 0.0, -vT2.x) * nx.x + vec3(0.0, nx.y, 0.0) + vec3(vT2.x, 0.0, vT2.y) * 0.12; tt.rgb = mix(tt.rgb, mix(tt.rgb, vec3(l), vTn.x) * vColor * vTn.z, lf) * t3Dp(nx.y, 1.0 - vTu.y, lf); tao *= 0.5 + 0.5 * smoothstep(0.0, 0.14, 1.0 - vTu.y); tt.rgb = mix(tt.rgb, vec3(0.56, 0.59, 0.64) * (0.62 + 0.38 * min(l, 1.4)), min(1.0, vTn.y * 1.5) * lf * smoothstep(0.50, 0.95, t3M + 0.5 * nx.y + (l - 1.0) * 0.35)); tt.rgb += T3_SHEEN * lf;\n' +
   ' t3Lf = vec2(1.0, uLf.y * lf); diffuseColor.rgb *= tt.rgb * uTg.w;\n';
 
@@ -5539,9 +5573,20 @@ Object.assign(T3, {
         const fir = u < K.fir ? 4 : 0, c = 0.88 + t * 0.24, s = (fir ? 17 : 15) + sz * 7; out.push(w.x, w.z, y - s * (0.08 + 0.10 * Math.min(1, Math.abs(g))), s, fir + Math.floor(h * 3.999) + (v > 0.5 ? 8 : 0), -(q0.x - w.x) / 9 * g * 0.9, -(q0.z - w.z) / 9 * g * 0.9, c, c, c, P.snow ? g3step(0.44, 0.74, (y - rt.minE) / span + (t - 0.5) * 0.16) : 0, hm); } }
     return out;
   },
+  // 침엽수의 속을 채운다: 잎 판을 가운데에서 키우고, 줄기 둘레에 어두운 속가지 판을 더한다(삼각형 약 10%). 자료 G 에 고친 배열(P·U·B·F·I)을 달아 둔다
+  firFill(G, D) {
+    if (G.P) return; const P = D(G.pos, Int16Array), U = D(G.uv, Uint16Array), B = D(G.nb, Int8Array), F = D(G.fl, Uint8Array), I = D(G.idx, Uint16Array), n = F.length, r = rng(41), cl = v => Math.max(-32767, Math.min(32767, Math.round(v))), R = new Float32Array(20), cards = [];
+    for (let i = 0; i < n; i++) { if (F[i] >= 252) continue; const c = [0, 1, 2].map(q => (P[i * 3 + q] + P[i * 3 + 3 + q] + P[i * 3 + 6 + q] + P[i * 3 + 9 + q]) / 4), y = c[1] / 32767 * 2, e = Math.max(0, Math.min(19, Math.floor(y * 20))), k = 1.30; R[e] = Math.max(R[e], Math.hypot(c[0], c[2])); cards.push(i); for (let v = 0; v < 4; v++) for (let q = 0; q < 3; q++) P[(i + v) * 3 + q] = cl(c[q] + (P[(i + v) * 3 + q] - c[q]) * k); i += 3; }
+    let lo = 0; while (lo < 19 && R[lo] < 1) lo++; const m = Math.round(I.length / 6 * 0.105), O = { P: [], U: [], B: [], F: [], I: [] };
+    for (let j = 0; j < m; j++) { const t = (j + r()) / m, y = (lo + 0.6 + (19 - lo) * (1 - Math.pow(1 - t, 0.72))) / 20, e = Math.min(19, Math.floor(y * 20)), rd = Math.max(R[e], 700), a = j * 2.39996 + r(), ca = Math.cos(a), sa = Math.sin(a), w = Math.min(2600, rd * (0.34 + 0.16 * r())), h = w * (0.7 + 0.3 * r()), d = rd * (0.12 + 0.30 * r()), tl = 0.35 + 0.5 * r(), cy = y * 16383, src = cards[Math.floor(r() * cards.length)], b0 = n + j * 4;      // ca, sa: 바깥쪽. 판은 바깥으로 가며 처진다
+      for (let v = 0; v < 4; v++) { const x = v === 1 || v === 2 ? w : -w, z = v > 1 ? h : -h; O.P.push(cl(ca * (d + z * tl) - sa * x), cl(cy - z * (1 - tl * 0.4)), cl(sa * (d + z * tl) + ca * x)); O.U.push(U[(src + v) * 2], U[(src + v) * 2 + 1]); O.B.push(Math.round(ca * 40), -8, Math.round(sa * 40), 60); O.F.push(Math.floor(r() * 150)); }
+      O.I.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3); }
+    const J = (T, a, b) => { const o = new T(a.length + b.length); o.set(a); o.set(b, a.length); return o; }; G.P = J(Int16Array, P, O.P); G.U = J(Uint16Array, U, O.U); G.B = J(Int8Array, B, O.B); G.F = J(Uint8Array, F, O.F); G.I = J(Uint16Array, I, O.I);
+  },
   treeMake(k) {
     const G = T3Photo.im('trees/' + k + '.json'), D = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }, U = this.pgU();
-    const g = new THREE.BufferGeometry(), pos = D(G.pos, Int16Array); g.setAttribute('position', new THREE.BufferAttribute(pos, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(D(G.uv, Uint16Array), 2, true)); g.setAttribute('aB', new THREE.BufferAttribute(D(G.nb, Int8Array), 4, true)); g.setAttribute('aF', new THREE.BufferAttribute(D(G.fl, Uint8Array), 1, true)); g.setIndex(new THREE.BufferAttribute(D(G.idx, Uint16Array), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.2);
+    if (k[0] === 'f') this.firFill(G, D);
+    const g = new THREE.BufferGeometry(), pos = G.P || D(G.pos, Int16Array); g.setAttribute('position', new THREE.BufferAttribute(pos, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(G.U || D(G.uv, Uint16Array), 2, true)); g.setAttribute('aB', new THREE.BufferAttribute(G.B || D(G.nb, Int8Array), 4, true)); g.setAttribute('aF', new THREE.BufferAttribute(G.F || D(G.fl, Uint8Array), 1, true)); g.setIndex(new THREE.BufferAttribute(G.I || D(G.idx, Uint16Array), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.2);
     // 둘레: 높이 16칸 × 방향 24칸에서 가지가 뻗은 거리(길을 덮지 않게 자리를 정할 때 쓴다)
     const H = new Float32Array(16 * 24); let rad = 0; for (let i = 0; i < pos.length; i += 3) { const x = pos[i] / 32767 * 2, y = pos[i + 1] / 32767 * 2, z = pos[i + 2] / 32767 * 2, b = Math.max(0, Math.min(15, Math.floor(y * 16))); rad = Math.max(rad, Math.hypot(x, z)); for (let d = 0; d < 24; d++) { const q = x * Math.cos(d / 24 * 6.2832) + z * Math.sin(d / 24 * 6.2832), j = b * 24 + d; if (q > H[j]) H[j] = q; } }
     // 잎 판(꼭짓점 넷)을 가운데 + 모서리까지의 거리로 바꾼다. 한 뭉치에 두 장씩이라 둘째 장은 비껴 놓는다. 침엽수와 야자수는 가지의 방향이 모양이라 그대로 둔다
@@ -5556,9 +5601,9 @@ Object.assign(T3, {
     mn.onBeforeCompile = sh => { Object.assign(sh.uniforms, UT(), { tL: u.tL, tK: u.tK, uMc: u.uMc, uTs: un, uBk: u.uBk }); sh.vertexShader = T3_TN_PARS + sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = aB.xyz;').replace('#include <defaultnormal_vertex>', T3_TN_NOR).replace('#include <begin_vertex>', T3_TN_POS + T3_TN_SWAY + ' { float nv = 1.0 - smoothstep(uNr.x, uNr.y, distance(cameraPosition.xz, ip.xz)); if (nv < 0.01 || lf * aF * 1.34 > nv * 1.02) transformed = vec3(0.0); } vTd = vec2(clamp(aB.w, 0.0, 1.0), 1.0 - lf); vTh = position.y * 2.0; vTn = vec3(instanceMatrix[0][3], instanceMatrix[1][3], (0.9 + 0.2 * instanceMatrix[2][3]) * (0.80 + 0.40 * aF * 1.275));\n')
         .replace('#include <project_vertex>', ' vec4 mvPosition = viewMatrix * vec4(ip + transformed, 1.0); gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', '#ifdef USE_SHADOWMAP\n vec4 worldPosition = vec4(ip + transformed, 1.0);\n#endif');
       fs(sh, 'uniform sampler2D tL, tK; uniform float uMc; uniform vec2 uTs, uLf; uniform vec4 uTg; varying vec2 vTu, vTd; varying vec3 vTn, vC; varying float vTh;\n', T3_TN_FS, ' vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); };
-    const mf = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mf.alphaToCoverage = true; if (k === 'ch') mf.defines = { T3_PETAL: 1 }; mf.customProgramCacheKey = () => 't3tf';
-    mf.onBeforeCompile = sh => { Object.assign(sh.uniforms, UT(), { tF: u.tF, tN: u.tN, uMc: u.uMc, uTs: uf, uOx: u.uOx }); sh.vertexShader = 'uniform float uT; uniform vec2 uNr; uniform vec3 uOx; varying vec2 vTu, vT2; varying float vTk; varying vec3 vTn;\n' + sh.vertexShader.replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>', T3_TF_POS).replace('#include <project_vertex>', ' vec4 mvPosition = viewMatrix * vec4(ip + transformed, 1.0); gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', '#ifdef USE_SHADOWMAP\n vec4 worldPosition = vec4(ip + transformed, 1.0);\n#endif');
-      fs(sh, 'uniform sampler2D tF, tN; uniform float uMc; uniform vec2 uTs, uLf; uniform vec4 uTg; varying vec2 vTu, vT2; varying float vTk; varying vec3 vTn;\n', T3_TF_FS, ' vec3 normal = normalize(mat3(viewMatrix) * (t3C * 0.8 + vec3(vT2.x * 0.3, 0.5, vT2.y * 0.3))), nonPerturbedNormal = normal;'); };
+    const mf = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mf.alphaToCoverage = true; if (k === 'ch') mf.defines = { T3_PETAL: 1 }; else if (k[0] === 'f') mf.defines = { T3_FIR: 1 }; mf.customProgramCacheKey = () => 't3tf';
+    mf.onBeforeCompile = sh => { Object.assign(sh.uniforms, UT(), { tF: u.tF, tN: u.tN, uMc: u.uMc, uTs: uf, uOx: u.uOx }, k[0] === 'f' ? { tL: u.tL, uTl: un } : {}); sh.vertexShader = 'uniform float uT; uniform vec2 uNr; uniform vec3 uOx; varying vec2 vTu, vT2; varying float vTk; varying vec3 vTn;\n' + sh.vertexShader.replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>', T3_TF_POS).replace('#include <project_vertex>', ' vec4 mvPosition = viewMatrix * vec4(ip + transformed, 1.0); gl_Position = projectionMatrix * mvPosition;').replace('#include <worldpos_vertex>', '#ifdef USE_SHADOWMAP\n vec4 worldPosition = vec4(ip + transformed, 1.0);\n#endif');
+      fs(sh, '#ifdef T3_FIR\n uniform sampler2D tL; uniform vec2 uTl;\n#endif\nuniform sampler2D tF, tN; uniform float uMc; uniform vec2 uTs, uLf; uniform vec4 uTg; varying vec2 vTu, vT2; varying float vTk; varying vec3 vTn;\n', T3_TF_FS, ' vec3 normal = normalize(mat3(viewMatrix) * (t3C * 0.8 + vec3(vT2.x * 0.3, 0.5, vT2.y * 0.3))), nonPerturbedNormal = normal;'); };
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); if (BB) dm.defines = { T3_BB: 1 }; dm.colorWrite = false; dm.customProgramCacheKey = () => 't3td';
     dm.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tL: u.tL, uBk: u.uBk }); sh.vertexShader = T3_TN_PARS + sh.vertexShader.replace('#include <begin_vertex>', '#ifdef T3_BB\n vec3 bbX = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), bbY = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);\n#endif\n' + T3_TN_POS + ' vTd = vec2(lf);').replace('#include <project_vertex>', ' vec4 mvPosition = viewMatrix * vec4(ip + transformed, 1.0); gl_Position = projectionMatrix * mvPosition;'); sh.fragmentShader = 'uniform sampler2D tL; varying vec2 vTu, vTd;\n' + sh.fragmentShader.replace('#include <map_fragment>', ' if (vTd.x > 0.5 && texture2D(tL, vTu).a < 0.42) discard;'); };
     const mk = (geo, mat, cap) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = m.matrixAutoUpdate = false; m.count = 0; m.visible = false; this.scene.add(m); return m; }, q = this.trOut(k);
@@ -10085,9 +10130,12 @@ const UI = {
     $('easeRow').addEventListener('click', e => { const b = e.target.closest('[data-ease]'); if (!b) return; S.ease = +b.dataset.ease; Store.save(); this.renderHome(); });
     $('optCoach').checked = S.coach !== false; $('optCoach').addEventListener('change', e => { S.coach = e.target.checked; Store.save(); });
     $('optGfx').checked = S.gfx !== '2d'; $('optGfx').addEventListener('change', e => { S.gfx = e.target.checked ? '3d' : '2d'; Store.save(); this.renderHome(); });
+    $('viewRow').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; S.view = b.dataset.view; Store.save(); this.renderHome(); });
     $('btnCam').addEventListener('click', () => this.nextCam()); $('btnCamQ').addEventListener('click', () => this.nextCam());
     document.addEventListener('keydown', e => { if ((e.key === 'c' || e.key === 'C') && Game.ride && !Game.ride.done && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) this.nextCam(); });      // C 키: 카메라 시점
     $('btnGfx').addEventListener('click', () => {      // 달리는 중에 화면 바꾸기: 고급 3D → 가벼운 3D → 2D → 고급 3D
+      if (!R.vid && !R.t3 && !R.g3 && Vid.can() && (Vid.phone() || S.view)) { S.view = 'video'; Store.save(); if (Game.ride) { R.setRoute(Game.ride.rt); R.resize(); } this.gfxLabel(); return; }      // 2D 다음은 실사 영상
+      if (R.vid) { S.view = '3d'; S.gfx = '3d'; Store.save(); $('optGfx').checked = true; Vid.to3d(); return; }
       const next = R.t3 ? 'lite' : R.g3 ? '2d' : '3d'; S.gfx = next; Store.save(); $('optGfx').checked = next !== '2d';
       if (next === '3d') S.t3lv = 0;      // 직접 고르면 화면 단계도 처음부터 다시 맞춘다
       if (next === '3d' && R.noT3 && typeof T3 !== 'undefined' && T3.ok) R.noT3 = false;      // 느려서 내려갔던 것은 직접 고르면 다시 켜 본다
@@ -10148,7 +10196,7 @@ const UI = {
       this.gfxLabel();
       this.keepAwake(true); Game.pause(true); Batt.start();      // 이어 타기는 일시정지로 열린다 → 「계속 타기」
       };
-      if (this.warmed || Store.d.settings.gfx === '2d') go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => T3Photo.ready(lv && ROUTES[lv.rtId] && ROUTES[lv.rtId].def, 0, this.prog).then(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }), 80); }
+      if ((this.warmed || Store.d.settings.gfx === '2d') && !Vid.want()) go(); else { const lv = Game.saved(); this.cover(true, lv && lv.rtName, lv && lv.rtId); setTimeout(() => (Vid.want() && lv && ROUTES[lv.rtId] ? Vid.ready(ROUTES[lv.rtId].def) : Promise.resolve(false)).then(v => v || T3Photo.ready(lv && ROUTES[lv.rtId] && ROUTES[lv.rtId].def, 0, this.prog)).then(() => { try { go(); this.warmed = true; } catch (e) { this.cover(false); throw e; } if (!Game.running) this.cover(false); }), 80); }
     });
     document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h) Game.snap(); Game.hide(h); });      // 가려진 동안에도 달리기는 이어 간다
     window.addEventListener('pagehide', () => Game.snap());
@@ -10266,7 +10314,7 @@ const UI = {
   },
 
   // 화면 꺼짐 방지. 라이드를 시작할 때 걸고, 결과 화면에서 푼다. 요청이 늦게 끝났는데 그사이 라이드가 끝났으면 바로 푼다
-  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
+  gfxLabel() { $('btnGfx').textContent = '화면: ' + (R.vid ? '실사 영상' : R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : R.no3d ? '2D (이 기기는 3D를 쓸 수 없어요)' : '2D');
     $('btnCam').classList.toggle('hidden', !R.t3); $('btnCamQ').classList.toggle('hidden', !R.t3); if (R.t3) $('btnCam').textContent = '카메라: ' + (T3_CAMS[Store.d.settings.cam | 0] || T3_CAMS[0]).name; },      // 시점 바꾸기는 고급 3D 에서만
   nextCam() { if (!R.t3) return; Game.iniEnd(Game.ride); const S = Store.d.settings; S.cam = T3_CAMNEXT[S.cam | 0] | 0; T3.camMode = S.cam; Store.save(); this.gfxLabel(); if (Game.ride && !Game.ride.paused) { Game.toastQ.length = 0; Game.toast('카메라: ' + T3_CAMS[S.cam].name); } },
 
@@ -10298,10 +10346,10 @@ const UI = {
     if (!Sensors.ready()) { $('startMsg').textContent = '먼저 파워미터를 연결하거나 시뮬레이션을 켜 주세요.'; $('cardSensor').scrollIntoView({ behavior: 'smooth' }); return; }
     $('startMsg').textContent = ''; if (!now) this.autoFull();
     const rt0 = !Tour.pending && ROUTES[Store.d.settings.route];
-    const dfP = rt0 ? rt0.def : (ROUTES[((Tour.def(Tour.cur()) || {}).stages || [])[Tour.next()]?.route] || {}).def;
-    if (!this.prep && ((rt0 && rt0.len > 30000) || (Store.d.settings.gfx !== '2d' && (!this.warmed || (dfP && !T3Photo.full(dfP)))))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
+    const vw = Vid.want(), dfP = rt0 ? rt0.def : (ROUTES[((Tour.def(Tour.cur()) || {}).stages || [])[Tour.next()]?.route] || {}).def;
+    if (!this.prep && ((rt0 && rt0.len > 30000) || vw || (Store.d.settings.gfx !== '2d' && (!this.warmed || (dfP && !T3Photo.full(dfP)))))) {      // 앱을 켜고 처음 출발할 때(그래픽 준비)와 아주 긴 내 코스는 몇 초 걸린다 → 먼저 알리고 다음 화면에서 시작한다
       this.prep = true; const st = rt0 ? null : (Tour.def(Tour.cur()).stages || [])[Tour.next()]; this.cover(true, rt0 ? rt0.def.name : '스테이지 투어', rt0 ? rt0.def.id : st && st.route);
-      const go = () => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }; setTimeout(() => T3Photo.ready(Store.d.settings.gfx === '2d' || Store.d.settings.gfx === 'lite' ? null : dfP, 0, this.prog).then(go), 80); return;      // 하늘·땅 사진을 다 받은 뒤에
+      const go = () => { try { this.startRide(true); this.warmed = true; } catch (e) { this.cover(false); throw e; } finally { this.prep = false; if ($('ride').classList.contains('hidden')) Tour.pending = false; } }; setTimeout(() => (Vid.want() && dfP ? Vid.ready(dfP) : Promise.resolve(false)).then(v => v || T3Photo.ready(Store.d.settings.gfx === '2d' || Store.d.settings.gfx === 'lite' ? null : dfP, 0, this.prog)).then(go), 80); return;      // 하늘·땅 사진을 다 받은 뒤에
     }
     $('btnSound').textContent = '소리 ' + (Store.d.settings.sound ? '켜짐' : '꺼짐'); this.gfxLabel();
     this.show('ride'); $('pause').classList.add('hidden');
@@ -10370,7 +10418,7 @@ const UI = {
     $('rtMore').textContent = few ? '코스 ' + (ROUTE_DEFS.length - 4) + '개 더 보기' : '접기'; $('rtMore').classList.toggle('hidden', S.mode !== 'workout');
     $('routes').innerHTML = rtList.map(d => {
       const rt = ROUTES[d.id], gh = D.ghosts[d.id + ':' + S.laps + easeTag(S.ease)];
-      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:url(thumbs/' + this.shotId(d) + '.jpg),var(--g)"><i title="내 평소 파워로 한 바퀴 도는 데 걸리는 시간(어림)">' + Pack.etaTxt(Pack.eta(rt, 1)) + '</i>' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
+      return '<button class="route' + (S.route === d.id ? ' on' : '') + ' th-' + d.theme + '" data-route="' + d.id + '"><div class="r-top"><b>' + esc(d.name) + '</b><span class="tag">' + d.tag + '</span></div><div class="r-shot" style="background-image:' + (Vid.want() ? 'url(' + Vid.shot(d, '-s') + '),' : '') + 'url(thumbs/' + this.shotId(d) + '.jpg),var(--g)"><i title="내 평소 파워로 한 바퀴 도는 데 걸리는 시간(어림)">' + Pack.etaTxt(Pack.eta(rt, 1)) + '</i>' + this.miniProfile(rt) + '</div>' +      // 코스 사진(못 받으면 풍경 색 바탕) 위에 고도 그림
         '<div class="r-num">' + (rt.len / 1000).toFixed(1) + ' km · ↑' + Math.round(rt.gain) + ' m</div><div class="r-desc">' + esc(d.desc) + '</div>' +
         '<div class="r-pr">' + (S.mode === 'race' ? (gh ? '최고 기록 ' + fmtTime(gh.time) : '아직 기록 없음') : (D.routesDone[d.id] ? '완주함 ✓' : '')) + '</div>' + (d.custom ? '<span class="r-del" data-del="' + d.id + '" role="button" aria-label="코스 지우기">지우기</span>' : '') + '</button>';
     }).join('');
@@ -10381,7 +10429,9 @@ const UI = {
     for (const el of $('easeRow').querySelectorAll('[data-ease]')) el.classList.toggle('on', +el.dataset.ease === S.ease); $('easeRow').classList.toggle('hidden', S.mode === 'workout');
     $('easeTxt').textContent = S.ease >= 100 ? '실제 자전거처럼 오르막에서 느려져요.' : '오르막에서 느려지는 정도를 실제의 ' + S.ease + '%로 줄여요. 다른 선수에게도 똑같이 적용되고, 기록은 따로 남아요.';
     for (const el of $('gqRow').querySelectorAll('[data-gq]')) el.classList.toggle('on', el.dataset.gq === (S.gq || '')); $('gqRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
-    for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite');
+    for (const el of $('todRow').querySelectorAll('[data-tod]')) el.classList.toggle('on', el.dataset.tod === (S.tod || '')); $('todRow').classList.toggle('hidden', S.gfx === '2d' || S.gfx === 'lite' || Vid.want());
+    { const w = Vid.want(), rv = ROUTES[S.route]; $('viewRow').classList.toggle('hidden', !Vid.can()); for (const el of $('viewRow').querySelectorAll('[data-view]')) el.classList.toggle('on', (el.dataset.view === 'video') === w);      // 화면 고르기: 실사 영상 · 3D 게임
+      $('viewMsg').textContent = w ? '실제 도로에서 찍은 영상이 내 속도에 맞춰 흘러가요: ' + Vid.forRoute(rv ? rv.def : {}).map(k => VID.clips[k].name.replace(/ \d$/, '')).filter((x, i, a) => a.indexOf(x) === i).join(' → ') : '컴퓨터가 그린 코스를 다른 선수들과 함께 달려요.'; }
     { if (!this.woCat || (this.woCat !== 'all' && !WORKOUTS.some(w => w.cat === this.woCat))) this.woCat = 'all';      // 워크아웃 분류 탭
       $('woCats').innerHTML = WO_CATS.filter(c => c[0] === 'all' || WORKOUTS.some(w => w.cat === c[0])).map(c => '<button type="button" data-wcat="' + c[0] + '"' + (this.woCat === c[0] ? ' class="on"' : '') + '>' + c[1] + (c[0] === 'all' ? ' ' + WORKOUTS.length : '') + '</button>').join(''); $('woCats').classList.toggle('hidden', S.mode !== 'workout'); }
     // 워크아웃은 6개만(고른 것은 늘 보이게) 펼치고 나머지는 「더 보기」로. 코스는 워크아웃 모드에서만 4개로 줄인다
@@ -10644,7 +10694,7 @@ const Diag = {
     if (on) {
       if (!this.looping) { this.looping = true; this.frames = -1; this.d0 = Game.drawn; const loop = () => { if (!this.looping) return; this.frames++; requestAnimationFrame(loop); }; requestAnimationFrame(loop); return; }
       const hz = this.frames, f = Game.drawn - this.d0; this.frames = 0; this.d0 = Game.drawn; if (hz < 0) return;
-      const mode = R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : '2D', lv = R.t3 ? R.qH : -1, s = this.ride || (this.ride = { n: 0, sum: 0, min: 999, slow: 0, mode0: mode, lv0: lv, route: g.rt.def.name, tris: 0, calls: 0, b0: Batt.b ? Batt.b.level : null });
+      const mode = R.vid ? '실사 영상' : R.t3 ? '고급 3D' : R.g3 ? '가벼운 3D' : '2D', lv = R.t3 ? R.qH : -1, s = this.ride || (this.ride = { n: 0, sum: 0, min: 999, slow: 0, mode0: mode, lv0: lv, route: g.rt.def.name, tris: 0, calls: 0, b0: Batt.b ? Batt.b.level : null });
       if (s.n++ < 2) return;      // 처음 2초는 준비 중이라 뺀다
       if (Sensors.src === 'ble') {      // 파워미터: 끊긴 횟수와 시간, 이어져 있는데 값이 없던 시간, 회전수가 안 읽힌 시간
         const fresh = Date.now() - Sensors.tData < 3000, m = s.m || (s.m = { n: 0, c0: Sensors.cuts, cut: 0, out: 0, quiet: 0, nocad: 0, hr: 0 }); m.n++;
@@ -10653,11 +10703,12 @@ const Diag = {
       }
       if (Batt.b) { s.b1 = Batt.b.level; if (Batt.b.charging) s.chg = 1; } if (Batt.slow()) s.eco = 1;
       s.hz = Math.max(s.hz || 0, hz); s.sum += f; if (f < s.min) s.min = f; if (f < 30) s.slow++; s.mode = mode; s.lv = lv;
+      if (R.vid && Vid.el[Vid.cur].getVideoPlaybackQuality) { const v = Vid.el[Vid.cur], q = v.getVideoPlaybackQuality(); if (s.vk === v.dataset.k && q.totalVideoFrames >= s.vt) { s.vn = (s.vn || 0) + q.totalVideoFrames - s.vt; s.vd = (s.vd || 0) + q.droppedVideoFrames - s.vp; } s.vk = v.dataset.k; s.vt = q.totalVideoFrames; s.vp = q.droppedVideoFrames; if (v.readyState < 3) s.vw = (s.vw || 0) + 1; }      // 영상: 나온 장수, 버린 장수, 데이터를 기다린 시간
       if (R.t3 && typeof T3 !== 'undefined') { s.tris = Math.max(s.tris, T3.tris || 0); try { s.calls = Math.max(s.calls, T3.rd.info.render.calls || 0); } catch (e) { } }
     } else {
       this.looping = false;
       const s = this.ride; this.ride = null;
-      if (s && s.n >= 12) { const m = s.n - 2; try { localStorage.setItem(this.KEY, JSON.stringify({ at: Date.now(), sec: m, fps: Math.round(s.sum / m), hz: s.hz, min: s.min, slow: Math.round(s.slow / m * 100), mode0: s.mode0, mode: s.mode, lv0: s.lv0, lv: s.lv, route: s.route, tris: s.tris, calls: s.calls, m: s.m, b0: s.b0, b1: s.b1, chg: s.chg, eco: s.eco })); } catch (e) { } }
+      if (s && s.n >= 12) { const m = s.n - 2; try { localStorage.setItem(this.KEY, JSON.stringify({ at: Date.now(), sec: m, fps: Math.round(s.sum / m), hz: s.hz, min: s.min, slow: Math.round(s.slow / m * 100), mode0: s.mode0, mode: s.mode, lv0: s.lv0, lv: s.lv, route: s.route, tris: s.tris, calls: s.calls, m: s.m, b0: s.b0, b1: s.b1, chg: s.chg, eco: s.eco, vn: s.vn, vd: s.vd, vw: s.vw })); } catch (e) { } }
     }
   },
   gpuName() {
@@ -10686,6 +10737,7 @@ const Diag = {
     let last = null; try { last = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { }
     if (last && last.sec) { const t = new Date(last.at);
       L.push('마지막 주행의 화면: ' + last.mode0 + (last.lv0 >= 0 ? ' 단계 ' + last.lv0 : '') + (last.mode !== last.mode0 || last.lv !== last.lv0 ? ' → ' + last.mode + (last.lv >= 0 ? ' 단계 ' + last.lv : '') : '') + ' · 평균 초당 ' + last.fps + '장' + (last.hz > 70 ? '(화면은 초당 약 ' + last.hz + '번)' : '') + ' · 가장 느릴 때 ' + last.min + '장 · 초당 30장 아래였던 시간 ' + last.slow + '%' + (last.tris ? ' · 삼각형 ' + Math.round(last.tris / 1000) + '천 · 그리기 ' + last.calls + '번' : '') + ' · ' + last.route + ' ' + Math.floor(last.sec / 60) + '분 ' + (last.sec % 60) + '초 (' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ')');
+      if (last.vn) L.push('마지막 주행의 영상: ' + last.vn + '장 가운데 ' + (last.vd || 0) + '장을 건너뜀 · 와이파이를 기다린 시간 ' + (last.vw || 0) + '초');
       if (last.b1 != null) L.push('마지막 주행의 기기 배터리: ' + Math.round(last.b0 * 100) + '% → ' + Math.round(last.b1 * 100) + '%' + (last.chg ? ' (충전하면서)' : '') + (last.eco ? ' · 배터리 아끼기(초당 30장) 켜짐' : ''));
       if (last.m) L.push('마지막 주행의 파워미터: 끊김 ' + last.m.cut + '번' + (last.m.out ? '(모두 ' + last.m.out + '초)' : '') + ' · 이어져 있는데 3초 넘게 값이 없던 시간 ' + last.m.quiet + '초 · 파워는 있는데 회전수가 없던 시간 ' + last.m.nocad + '초 · 심박이 들어온 시간 ' + last.m.hr + '초 / ' + last.m.n + '초');
     } else L.push('마지막 주행의 화면: 아직 없음 (12초 넘게 달리면 생겨요)');
@@ -10879,7 +10931,7 @@ const Fit = {
 Object.assign(UI, {
   // 코스 사진의 이름. 내 코스(GPX)는 풍경이 같은 코스의 사진을 쓴다
   shotId(d) { return d.custom ? ({ river: 'river', hills: 'hills', forest: 'bugak', alpine: 'alpine' }[d.theme] || 'hills') : d.id; },
-  shotCss(d) { const k = this.shotId(d); return 'url(thumbs/' + k + '-l.jpg),url(thumbs/' + k + '.jpg),linear-gradient(#2a5f9e,#9fc6e4)'; },
+  shotCss(d) { const k = this.shotId(d); return (Vid.want() ? 'url(' + Vid.shot(d, '') + '),' : '') + 'url(thumbs/' + k + '-l.jpg),url(thumbs/' + k + '.jpg),linear-gradient(#2a5f9e,#9fc6e4)'; },
   heroInit() {
     const H = $('hero'); let x0 = 0, y0 = 0, on = false;
     H.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.hero) this.heroGo(+b.dataset.hero); if (b.dataset.hm) { Store.d.settings.mode = b.dataset.hm; Store.save(); this.renderHome(); } });
@@ -10898,7 +10950,7 @@ Object.assign(UI, {
     $('heroProf').innerHTML = wo ? '<div class="wo-bars">' + wo.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('') + '</div>' : this.miniProfile(rt, 1);
     if (this.heroK === d.id) return; const P = $('hero').querySelectorAll('.hero-pic'), a = this.heroN = this.heroK ? 1 - this.heroN : 0; this.heroK = d.id;      // 두 장을 번갈아 쓰며 서서히 바꾼다
     P[a].style.backgroundImage = this.shotCss(d); P[a].classList.add('on'); P[1 - a].classList.remove('on');
-    clearTimeout(this.heroT); this.heroT = setTimeout(() => { if (!$('home').classList.contains('hidden')) for (const s of [1, n - 1]) new Image().src = 'thumbs/' + this.shotId(ROUTE_DEFS[(i + s) % n]) + '-l.jpg'; }, 900);      // 옆 코스의 사진은 미리 받아 둔다
+    clearTimeout(this.heroT); this.heroT = setTimeout(() => { if (!$('home').classList.contains('hidden')) for (const s of [1, n - 1]) { const d = ROUTE_DEFS[(i + s) % n]; new Image().src = Vid.want() ? Vid.shot(d, '') : 'thumbs/' + this.shotId(d) + '-l.jpg'; }; }, 900);      // 옆 코스의 사진은 미리 받아 둔다
   }
 });
 
@@ -11826,6 +11878,100 @@ const MyWo = {
     D.myWo.splice(i, 1); const k = WORKOUTS.findIndex(w => w.id === id); if (k >= 0) WORKOUTS.splice(k, 1);
     if (D.settings.workout === id) D.settings.workout = 'tempo'; Store.save(); return true;
   }
+};
+
+/* ===== 실사 영상 화면 =====
+   실제 도로를 달리며 찍은 영상을 틀고, 내 속도에 맞춰 빠르고 느리게 재생한다. 페달을 멈추면 영상도 선다.
+   영상은 video/ 에 있다(출처와 라이선스는 README 「가져다 쓴 것」). 서비스 워커는 영상을 담아 두지 않는다: 크고, 조금씩 나눠 받아야 하기 때문이다.
+   kmh: 원래 빠르기(1배)로 틀었을 때 자전거로 느껴지는 속도. 이 속도로 달리면 1배로 재생된다. */
+const VID = {
+  clips: {
+    br1: { f: 'br1.mp4', s: 160, kmh: 20, name: '브라질 도세강 골짜기 1', by: 'Muito Além das Fronteiras (CC BY 4.0)' },
+    br2: { f: 'br2.mp4', s: 160, kmh: 20, name: '브라질 도세강 골짜기 2', by: 'Muito Além das Fronteiras (CC BY 4.0)' },
+    br3: { f: 'br3.mp4', s: 158, kmh: 20, name: '브라질 도세강 골짜기 3', by: 'Muito Além das Fronteiras (CC BY 4.0)' },
+    hill1: { f: 'hill1.mp4', s: 152, kmh: 20, name: '브라질 대나무 언덕길 1', by: 'Muito Além das Fronteiras (CC BY 4.0)' },
+    hill2: { f: 'hill2.mp4', s: 153, kmh: 20, name: '브라질 대나무 언덕길 2', by: 'Muito Além das Fronteiras (CC BY 4.0)' },
+    hill3: { f: 'hill3.mp4', s: 148, kmh: 20, name: '브라질 대나무 언덕길 3', by: 'Muito Além das Fronteiras (CC BY 4.0)' },
+    conor: { f: 'conor.mp4', s: 222, kmh: 18, name: '아일랜드 코너패스', by: 'Maoileann (CC BY-SA 4.0)' },
+    coast1: { f: 'coast1.mp4', s: 49, kmh: 16, name: '크로아티아 바닷가 절벽길 1', by: 'Quahadi (CC BY-SA 4.0)' },
+    coast2: { f: 'coast2.mp4', s: 114, kmh: 16, name: '크로아티아 바닷가 절벽길 2', by: 'Quahadi (CC BY-SA 4.0)' },
+    dusk1: { f: 'dusk1.mp4', s: 80, kmh: 22, name: '해 질 녘 초원길 1', by: 'Liuxingy (CC BY-SA 4.0)' },
+    dusk2: { f: 'dusk2.mp4', s: 80, kmh: 22, name: '해 질 녘 초원길 2', by: 'Liuxingy (CC BY-SA 4.0)' },
+    krk1: { f: 'krk1.mp4', s: 57, kmh: 15, name: '폴란드 크라쿠프 시내 1', by: 'Relaxing Roads 4K (CC BY 3.0)' },
+    krk2: { f: 'krk2.mp4', s: 44, kmh: 15, name: '폴란드 크라쿠프 시내 2', by: 'Relaxing Roads 4K (CC BY 3.0)' }
+  },
+  // 코스 → 이어서 트는 영상들(끝까지 가면 처음부터 다시)
+  list: {
+    river: ['br1', 'br2', 'br3', 'hill1', 'hill2', 'hill3'], hills: ['hill1', 'hill2', 'hill3', 'br2', 'br3', 'br1'], alpine: ['conor', 'coast1'], crit: ['krk1', 'krk2'],
+    namsan: ['hill3', 'conor', 'hill2'], bugak: ['hill2', 'hill3', 'conor'], jeju: ['coast1', 'conor', 'coast2'], hangang: ['krk2', 'krk1', 'br3', 'br1', 'br2'],
+    gyeongju: ['br3', 'hill3', 'br1', 'br2'], saemangeum: ['dusk1', 'dusk2', 'coast1', 'br1', 'br3'], dongbu: ['hill2', 'hill1', 'hill3', 'conor', 'br3'], jirisan: ['conor', 'hill1', 'hill2', 'hill3']
+  }
+};
+const Vid = {
+  el: [], cur: 0, box: null, q: [], k: 0, rate: 0, fading: 0, bad: 0, on: false,
+
+  can() { return typeof HTMLVideoElement !== 'undefined' && Object.keys(VID.clips).length > 0 && !this.bad; },
+  phone() { return navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent); },
+  // 화면 고르기: 직접 고르지 않았으면 폰·태블릿은 실사 영상, PC 는 3D
+  want() { const s = Store.d.settings.view; return this.can() && (s ? s === 'video' : this.phone()); },
+  // 코스마다 트는 영상. 내 코스(GPX)는 풍경이 같은 코스의 것
+  forRoute(def) { const L = VID.list; return (L[def.id] || L[{ river: 'river', hills: 'hills', alpine: 'alpine', forest: 'bugak' }[def.theme]] || L.river || Object.keys(VID.clips)).filter(k => VID.clips[k]); },
+
+  // 홈 화면의 사진: 그 코스에서 틀 영상의 한 장면(큰 것 '', 카드용 '-s')
+  shot(d, z) { return 'video/' + (VID.list[d.id] ? d.id : UI.shotId(d)) + z + '.jpg'; },
+
+  make() {
+    if (this.box) return;
+    const b = this.box = document.createElement('div'); b.id = 'vid'; b.className = 'hidden';
+    for (let i = 0; i < 2; i++) {
+      const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto'; v.disableRemotePlayback = true; v.setAttribute('playsinline', ''); v.tabIndex = -1;
+      v.addEventListener('error', () => { if (v.dataset.k) this.fail(v); }); this.el.push(v); b.appendChild(v);
+    }
+    const c = this.cap = document.createElement('small'); b.appendChild(c); R.c.insertAdjacentElement('afterend', b);
+  },
+  load(v, k, at) { if (v.dataset.k === k && !v.error) { v.currentTime = at || 0; return; } v.dataset.k = k; v.src = 'video/' + VID.clips[k].f; if (at) v.currentTime = at; v.load(); },
+  // 출발 전에: 첫 영상을 틀 수 있을 때까지(길어야 12초) 기다린다. 못 틀면 false → 3D 로 달린다
+  ready(def) {
+    this.make(); const q = this.forRoute(def); if (!q.length) return Promise.resolve(false);
+    const v = this.el[this.cur]; this.load(v, q[0]);
+    return new Promise(ok => { let t = 0; const end = r => { clearInterval(t); ok(r); }, t0 = performance.now(); t = setInterval(() => { if (v.error || this.bad) end(false); else if (v.readyState > 2) end(true); else if (performance.now() - t0 > 12000) { this.bad = 1; end(false); } }, 60); });
+  },
+  // 코스를 시작할 때(R.setRoute)
+  open(rt) {
+    this.make(); this.q = this.forRoute(rt.def); if (!this.q.length) return false;
+    const r = typeof Game !== 'undefined' && Game.ride; let k = 0, at = 0, d = r && r.dist > 60 ? r.dist : 0;      // 이어 타기, 달리다가 화면을 바꿨을 때: 달린 거리만큼 앞에서 시작한다
+    if (d) { const m = this.q.map(x => VID.clips[x].s * VID.clips[x].kmh / 3.6); d %= m.reduce((a, b) => a + b, 0); while (d > m[k]) d -= m[k++]; at = d / m[k] * VID.clips[this.q[k]].s; }
+    this.k = k; const v = this.el[this.cur], o = this.el[1 - this.cur]; this.load(v, this.q[k], at); this.rate = 0; this.fading = 0; this.stall = 0; this.on = true;
+    v.style.transition = o.style.transition = 'none'; v.style.opacity = 1; v.style.zIndex = 1; o.style.opacity = 0; o.style.zIndex = 0; o.pause(); this.box.classList.remove('hidden'); this.credit(this.q[k]); return true;
+  },
+  close() { if (!this.on) return; this.on = false; for (const v of this.el) v.pause(); this.box.classList.add('hidden'); },
+  credit(k) { const c = VID.clips[k]; this.cap.textContent = c.name + ' · 영상 ' + c.by; this.cap.style.opacity = 1; clearTimeout(this.capT); this.capT = setTimeout(() => { this.cap.style.opacity = 0; }, 9000); },
+
+  frame(o) {
+    const now = performance.now(), v = this.el[this.cur], c = VID.clips[v.dataset.k]; if (!c) return;
+    const r = Game.ride, go = r && !r.paused && o.speed > 0.35, want = go ? clamp(o.speed * 3.6 / c.kmh, 0.12, 4) : 0;
+    this.set(v, want);
+    const left = v.duration ? v.duration - v.currentTime : 1e9, nx = this.el[1 - this.cur], nk = this.q[(this.k + 1) % this.q.length];
+    if (left < 45 && !this.fading && nx.dataset.k0 !== nk + '@' + this.k) { nx.dataset.k0 = nk + '@' + this.k; this.load(nx, nk); }      // 다음 영상을 미리 받아 둔다
+    if (left < 0.9 * Math.max(want, 0.3) && !this.fading && nx.readyState > 2) {      // 다음 영상으로 서서히 바꾼다. 앞 영상은 그동안 위에서 옅어진다
+      this.fading = now; this.cur = 1 - this.cur; this.k = (this.k + 1) % this.q.length; nx.dataset.k0 = ''; nx.style.transition = 'none'; nx.style.opacity = 1; nx.style.zIndex = 0; v.style.zIndex = 1; v.style.transition = 'opacity .8s linear'; v.style.opacity = 0; this.set(nx, want); if (this.q.length > 1) this.credit(nk);
+    }
+    if (this.fading && now - this.fading > 900) { this.fading = 0; v.style.zIndex = 1; nx.pause(); nx.style.zIndex = 0; }
+    // 와이파이가 느려 영상이 밀리면: 잠깐은 멈춘 그림으로 기다리고, 오래 가면 3D 로 바꾼다
+    if (go && v.readyState < 3) { if (!this.stall) this.stall = now; else if (now - this.stall > 15000) this.fail(v); } else this.stall = 0;
+  },
+  set(v, want) {
+    if (want <= 0) { if (!v.paused) v.pause(); return; }
+    if (Math.abs(v.playbackRate - want) > want * 0.025) v.playbackRate = want;
+    if (v.paused && !v.ended) { const p = v.play(); if (p) p.catch(() => { }); }
+  },
+  // 영상을 못 받거나 못 트는 기기: 이번에는 3D 로 달린다(설정은 그대로 둔다)
+  fail(v) {
+    if (this.bad) return; this.bad = 1; console.warn('영상을 틀지 못해 3D 화면으로 바꿉니다: ' + (v && v.error ? v.error.message : '느린 연결')); if (!this.on) return;
+    if (Game.running && Game.ride) { this.to3d(); if (Game.toast) Game.toast('영상을 받지 못해 3D 화면으로 바꿨어요'); }
+  },
+  // 달리는 중에 3D 로: 3D 에 쓰는 사진을 받는 동안은 영상(또는 멈춘 그림)을 그대로 둔다
+  to3d() { const r = Game.ride, go = () => { if (Game.ride === r && r && !Vid.want()) { R.setRoute(r.rt); R.resize(); } UI.gfxLabel(); }; if (!r) return; $('btnGfx').textContent = '화면: 3D 준비 중…'; T3Photo.ready(Store.d.settings.gfx === '2d' || Store.d.settings.gfx === 'lite' ? null : r.rt.def).then(go, go); }
 };
 </script>
 </body>

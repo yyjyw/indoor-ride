@@ -31,7 +31,7 @@ async def opened(b, h, tab=True, route='river', wait=True):
     return c, pg
 async def page(c, h, route='river'):
     pg = await c.new_page(); pg.er = []; pg.on('pageerror', lambda e: pg.er.append(str(e)[:300])); pg.on('console', lambda m: pg.er.append(m.text[:300]) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
-    await pg.goto(h.url); await pg.wait_for_load_state('load'); await pg.evaluate(f"R.lock3d = true; Sensors.useSim(true); Sensors.simAuto = true; Object.assign(Store.d.settings, {{ sound: false, quest: false, gfx: '3d', fs: false, mode: 'race', route: '{route}' }}); UI.renderHome(); 0"); return pg
+    await pg.goto(h.url); await pg.wait_for_load_state('load'); await pg.evaluate(f"R.lock3d = true; Sensors.useSim(true); Sensors.simAuto = true; Object.assign(Store.d.settings, {{ sound: false, quest: false, gfx: '3d', view: '3d', fs: false, mode: 'race', route: '{route}' }}); UI.renderHome(); 0"); return pg
 async def ride(pg, ms=1200):      # 출발하고 조금 달린다 → 사진 화면인지, 그린 도형, 오류
     await pg.click('#btnStart'); await pg.wait_for_function('!!Game.ride && !UI.prep && !Game.warm', timeout=100000); n = await pg.evaluate('Game.drawn'); await pg.wait_for_function(f'Game.drawn > {n + 20}', timeout=60000); await pg.wait_for_timeout(ms)
     return await pg.evaluate("({ t3: !!R.t3, photo: !!T3.photo, tris: T3.tris, bad: [...new Set(T3Photo.list(Game.ride.rt.def))].filter(n => !T3Photo.has(n)) })")

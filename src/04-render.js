@@ -121,6 +121,7 @@ const R = {
     this.route = rt; this.theme = THEMES[rt.def.theme]; this.mix.clear(); this.sky = 0; this.pitch = 0; this.bgY = null; this.draw = DRAW_MAX;
     if (!rt.spr) buildScenery(rt);
     this.buildLayers();
+    this.vid = Vid.want() && Vid.open(rt); if (this.vid) { this.use3d(false); return; } Vid.close();      // 실사 영상 화면: 08-video.js
     if (this.use3d(Store.d.settings.gfx !== '2d')) this.build3d();
   },
 
@@ -167,6 +168,7 @@ const R = {
 
   /* --- 한 프레임 그리기 --- */
   frame(v) {
+    if (this.vid) return Vid.frame(v);
     let g = this.g; const g0 = g, W = this.W, H = this.H, rt = this.route, th = this.theme, N = rt.n, L = rt.len, f = this.f, draw = this.g3 ? DRAW_MAX : this.draw;
     if (this.t3) {      // 고급 3D: 장면 전체를 three.js 가 그리고, 맨 위 캔버스에는 이름표·바람만
       {      // 초당 48장 아래가 이어지면 단계를 내린다: 후처리 끔 → 해상도 0.75 → 해상도 0.6·그림자 끔. 그래도 초당 25장이 안 되면 가벼운 3D 로

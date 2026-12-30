@@ -20,6 +20,7 @@ async function asset(e, req, url) {
 }
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url); if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('/version.txt')) return;      // 버전 확인은 저장해 둔 것으로 답하지 않는다
+  if (url.pathname.includes('/video/')) return;      // 실사 영상은 크롬이 조금씩 나눠 받게 그대로 둔다
   if (url.pathname.includes('/assets/')) return e.respondWith(asset(e, req, url));
   const app = req.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname), key = app ? './' : req;      // 앱 화면은 주소 뒤에 무엇이 붙었든 한 벌만 저장한다
   const saved = () => caches.match(key, { ignoreSearch: !app }).then(r => r || (req.mode === 'navigate' ? caches.match('./') : undefined));

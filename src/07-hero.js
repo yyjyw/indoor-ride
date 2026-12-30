@@ -5,7 +5,7 @@
 Object.assign(UI, {
   // 코스 사진의 이름. 내 코스(GPX)는 풍경이 같은 코스의 사진을 쓴다
   shotId(d) { return d.custom ? ({ river: 'river', hills: 'hills', forest: 'bugak', alpine: 'alpine' }[d.theme] || 'hills') : d.id; },
-  shotCss(d) { const k = this.shotId(d); return 'url(thumbs/' + k + '-l.jpg),url(thumbs/' + k + '.jpg),linear-gradient(#2a5f9e,#9fc6e4)'; },
+  shotCss(d) { const k = this.shotId(d); return (Vid.want() ? 'url(' + Vid.shot(d, '') + '),' : '') + 'url(thumbs/' + k + '-l.jpg),url(thumbs/' + k + '.jpg),linear-gradient(#2a5f9e,#9fc6e4)'; },
   heroInit() {
     const H = $('hero'); let x0 = 0, y0 = 0, on = false;
     H.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.hero) this.heroGo(+b.dataset.hero); if (b.dataset.hm) { Store.d.settings.mode = b.dataset.hm; Store.save(); this.renderHome(); } });
@@ -24,6 +24,6 @@ Object.assign(UI, {
     $('heroProf').innerHTML = wo ? '<div class="wo-bars">' + wo.steps.map(s => '<i style="flex:' + s[0] + ';height:' + clamp(s[1] * 70, 18, 100) + '%;background:' + ZONES[zoneOf(s[1] * 100, 100)].c + '"></i>').join('') + '</div>' : this.miniProfile(rt, 1);
     if (this.heroK === d.id) return; const P = $('hero').querySelectorAll('.hero-pic'), a = this.heroN = this.heroK ? 1 - this.heroN : 0; this.heroK = d.id;      // 두 장을 번갈아 쓰며 서서히 바꾼다
     P[a].style.backgroundImage = this.shotCss(d); P[a].classList.add('on'); P[1 - a].classList.remove('on');
-    clearTimeout(this.heroT); this.heroT = setTimeout(() => { if (!$('home').classList.contains('hidden')) for (const s of [1, n - 1]) new Image().src = 'thumbs/' + this.shotId(ROUTE_DEFS[(i + s) % n]) + '-l.jpg'; }, 900);      // 옆 코스의 사진은 미리 받아 둔다
+    clearTimeout(this.heroT); this.heroT = setTimeout(() => { if (!$('home').classList.contains('hidden')) for (const s of [1, n - 1]) { const d = ROUTE_DEFS[(i + s) % n]; new Image().src = Vid.want() ? Vid.shot(d, '') : 'thumbs/' + this.shotId(d) + '-l.jpg'; }; }, 900);      // 옆 코스의 사진은 미리 받아 둔다
   }
 });
