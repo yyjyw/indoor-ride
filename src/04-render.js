@@ -44,7 +44,7 @@ const R = {
 
   resize() {
     const w = this.c.clientWidth, h = this.c.clientHeight; if (!w || !h) return;
-    let s = Math.min(window.devicePixelRatio || 1, 2); if (w * s > 1500) s = 1500 / w;
+    let s = Math.min(window.devicePixelRatio || 1, 2.7); if (w * s > 1920) s = 1920 / w;      // 폰의 촘촘한 화면에서 흐릿하지 않게(예전 1500). 느리면 화질 단계가 내려가며 0.75배·0.6배가 된다
     this.c.width = Math.round(w * s); this.c.height = Math.round(h * s);
     this.W = this.c.width; this.H = this.c.height; this.px = s;
     this.f = DEPTH * Math.max(Math.min(this.W, this.H * 1.7), this.H * 1.25) / 2;      // 가로로 아주 긴 화면(폰 가로)은 시야를 넓혀, 내 라이더가 아래 계기판에 가려지지 않게 한다

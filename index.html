@@ -547,7 +547,7 @@ a.btn { display:inline-block; text-decoration:none; } .first-pc { display:flex; 
 
 <script>
 'use strict';
-const BUILD = '2026-12-30 41f8c8d';      // 앱 버전: build.py 가 「만든 날 + 내용의 해시 7자」로 바꿔 넣는다
+const BUILD = '2026-12-31 f7e2acb';      // 앱 버전: build.py 가 「만든 날 + 내용의 해시 7자」로 바꿔 넣는다
 /* ===== 공통 도구 ===== */
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1186,7 +1186,7 @@ const R = {
 
   resize() {
     const w = this.c.clientWidth, h = this.c.clientHeight; if (!w || !h) return;
-    let s = Math.min(window.devicePixelRatio || 1, 2); if (w * s > 1500) s = 1500 / w;
+    let s = Math.min(window.devicePixelRatio || 1, 2.7); if (w * s > 1920) s = 1920 / w;      // 폰의 촘촘한 화면에서 흐릿하지 않게(예전 1500). 느리면 화질 단계가 내려가며 0.75배·0.6배가 된다
     this.c.width = Math.round(w * s); this.c.height = Math.round(h * s);
     this.W = this.c.width; this.H = this.c.height; this.px = s;
     this.f = DEPTH * Math.max(Math.min(this.W, this.H * 1.7), this.H * 1.25) / 2;      // 가로로 아주 긴 화면(폰 가로)은 시야를 넓혀, 내 라이더가 아래 계기판에 가려지지 않게 한다
@@ -4425,13 +4425,13 @@ const T3_GP_VL = 'varying vec3 vIa, vId; uniform vec2 uLf; uniform vec3 ambientL
 const T3_GP_LIT = ' { vec3 n = normalize(vec3(-I1.x, 1.0, -I1.y)); vIa = (ambientLightColor + lightProbe[0] * 0.886227 + (lightProbe[1] * n.y + lightProbe[2] * n.z + lightProbe[3] * n.x) * 1.023328 + (lightProbe[4] * n.x * n.y + lightProbe[5] * n.y * n.z + lightProbe[7] * n.x * n.z) * 0.858086 + lightProbe[6] * (0.743125 * n.z * n.z - 0.247708) + lightProbe[8] * 0.429043 * (n.x * n.x - n.y * n.y)) * RECIPROCAL_PI; vId = vec3(0.0);\n' +
   '#if NUM_DIR_LIGHTS > 0\n vec3 l = directionalLights[0].direction; vId = directionalLights[0].color * RECIPROCAL_PI * (clamp((dot(transformedNormal, l) + uLf.x) / (1.0 + uLf.x), 0.0, 1.0) + uLf.y * pow(clamp(-dot(normalize(vViewPosition), l) * 0.6 + 0.4, 0.0, 1.0), 3.0));\n#endif\n }\n';
 const T3_GP_SUM = ' float t3s = 1.0;\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n if (receiveShadow) t3s = 0.30 + 0.70 * getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);\n#endif\n reflectedLight.directDiffuse = diffuseColor.rgb * vId * t3s; reflectedLight.indirectDiffuse = diffuseColor.rgb * vIa;\n';
-const T3_GP_FS = ' vec4 gt = texture2D(tG, vGu); gt.a *= smoothstep(0.0, 0.10, vH + (gt.g - 0.12) * 0.35); gt.rgb = mix(vec3(dot(gt.rgb, vec3(0.2126, 0.7152, 0.0722))), gt.rgb, 0.80); { vec2 q = vGu * uGs, a = dFdx(q), b = dFdy(q); float mp = max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b)))), al = gt.a * (1.0 + 0.22 * mp); al = (al - 0.42) / max(fwidth(al), 0.02) + 0.5; if (al < 0.3) discard; diffuseColor.a = min(al, 1.0); }\n diffuseColor.rgb *= gt.rgb * mix(mix(vSh, 1.0, uGk.x), uGk.y, smoothstep(0.0, 0.75, vH));\n';
+const T3_GP_FS = ' vec4 gt = texture2D(tG, vGu); gt.a *= smoothstep(0.0, 0.10, vH + (gt.g - 0.12) * 0.35); gt.rgb = mix(vec3(dot(gt.rgb, vec3(0.2126, 0.7152, 0.0722))), gt.rgb, 0.96); { vec2 q = vGu * uGs, a = dFdx(q), b = dFdy(q); float mp = max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b)))), al = gt.a * (1.0 + 0.22 * mp); al = (al - 0.42) / max(fwidth(al), 0.02) + 0.5; if (al < 0.3) discard; diffuseColor.a = min(al, 1.0); }\n diffuseColor.rgb *= gt.rgb * mix(mix(vSh, 1.0, uGk.x), uGk.y, smoothstep(0.0, 0.75, vH));\n';
 
 Object.assign(T3, {
   // 사진 땅에 쓰는 유니폼(재질들이 함께 쓴다)
   pgU() {
     if (this._pg) return this._pg; const v3 = () => ({ value: new THREE.Vector3(1, 1, 1) }), t = () => ({ value: null });
-    return this._pg = { tPB: t(), tPC: t(), tPE: t(), tPD: t(), tPM: t(), tPA: t(), tPG: t(), uPA: v3(), uPB: v3(), uPC: v3(), uPE: v3(), uPD: v3(), uPM: v3(), uPS: v3(), uGn: v3(), uPq: { value: new THREE.Vector4(0, 0.075, 0, 0) }, uFt: { value: new THREE.Vector4(0, 0, 0, 0) }, uFar: this.gvF, uPG: v3(), uRA: v3(), uPw: v3(), uPy: v3(), uMk: { value: new THREE.Vector4(0, 0, 0.3, 0.02) }, tG: t(), uGs: { value: new THREE.Vector2(2048, 1024) }, uLf: { value: new THREE.Vector2(0.45, 0.55) }, uGk: { value: new THREE.Vector2(0.7, 1.03) } };
+    return this._pg = { tPB: t(), tPC: t(), tPE: t(), tPD: t(), tPM: t(), tPA: t(), tPG: t(), uPA: v3(), uPB: v3(), uPC: v3(), uPE: v3(), uPD: v3(), uPM: v3(), uPS: v3(), uGn: v3(), uPq: { value: new THREE.Vector4(0, 0.075, 0, 0) }, uFt: { value: new THREE.Vector4(0, 0, 0, 0) }, uFar: this.gvF, uPG: v3(), uRA: v3(), uPw: v3(), uPy: v3(), uMk: { value: new THREE.Vector4(0, 0, 0.3, 0.02) }, tG: t(), uGs: { value: new THREE.Vector2(2048, 1024) }, uLf: { value: new THREE.Vector2(0.45, 0.55) }, uGk: { value: new THREE.Vector2(0.4, 0.9) } };
   },
   // 재질마다의 정의(단계·사진)
   gdDef() { const g = {}, r = {}; if (this.q > 1) { g.T3_RKL = 1; r.T3_NOD = 1; } if (this.photo) g.T3_PH = r.T3_PH = 1; for (const m of [this.matT, this.matTf, ...this.matTe]) { m.defines = Object.assign({}, g); m.needsUpdate = true; } this.matR.defines = r; this.matR.needsUpdate = true; T3Night.def(this); },
